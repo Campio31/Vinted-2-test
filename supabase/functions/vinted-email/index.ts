@@ -1,12 +1,12 @@
-// Edge Function « vinted-email » : webhook des e-mails entrants (Postmark Inbound).
-// Chaque utilisateur transfère ses e-mails Vinted vers <adresse Postmark>+<inbox_id>@inbound.postmarkapp.com ; Postmark appelle
-// https://max:<VINTED_EMAIL_SECRET>@<projet>.supabase.co/functions/v1/vinted-email (authentification HTTP Basic, Postmark ne signe pas ses webhooks).
+// Edge Function « vinted-email » : reçoit les e-mails entrants.
+// Par défaut : Cloudflare Email Routing. Chaque utilisateur transfère ses e-mails Vinted vers <inbox_id>@<ton domaine> ; le Worker
+// cloudflare-email/worker.js envoie l'e-mail brut ici avec « Authorization: Basic max:<VINTED_EMAIL_SECRET> ». Le format Postmark reste accepté.
 // Pas de JWT utilisateur : déployer avec --no-verify-jwt. Toujours 200 rapidement (sauf authentification refusée) pour éviter les renvois en boucle.
 // Secrets : VINTED_EMAIL_SECRET, SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY (fournis par Supabase).
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { parseVintedEmail } from "../_shared/vintedEmailParser.ts";
-import { applyEvent, applySaleToPiece, basicAuthOk, eventPayload, fromDb, gmailConfirmationCode, readInbound, toDb, vintedDkimPass } from "../_shared/vintedLogic.ts";
+import { applyEvent, applySaleToPiece, basicAuthOk, eventPayload, fromDb, gmailConfirmationCode, readAnyInbound, toDb, vintedDkimPass } from "../_shared/vintedLogic.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const SECRET = Deno.env.get("VINTED_EMAIL_SECRET");
@@ -17,7 +17,7 @@ Deno.serve(async (req) => {
   if (!basicAuthOk(req.headers.get("authorization"), SECRET)) return new Response("non autorisé", { status: 401 });
   const pathInbox = new URL(req.url).pathname.split("/").filter(Boolean).pop();
   let p: any; try { p = await req.json(); } catch { return ok({ ok: true, ignored: "json" }); }
-  const mail = readInbound(p, pathInbox && pathInbox !== "vinted-email" ? pathInbox : null);
+  const mail = readAnyInbound(p, pathInbox && pathInbox !== "vinted-email" ? pathInbox : null);
   if (!mail.inboxId || !/^[0-9a-f]{32}$/.test(mail.inboxId)) return ok({ ok: true, ignored: "boite" });
   const { data: con } = await db.from("vinted_connexions").select("user_id, retention_mois").eq("inbox_id", mail.inboxId).maybeSingle();
   if (!con) return ok({ ok: true, ignored: "boite" });
