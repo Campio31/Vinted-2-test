@@ -200,3 +200,4 @@ as $$
   update public.vinted_connexions set gmail_code = null, gmail_code_at = null where gmail_code_at < now() - interval '1 day';
 $$;
 revoke all on function public.vinted_purger() from public, anon, authenticated;
+grant execute on function public.vinted_purger() to service_role;   -- appelée par la fonction vinted-email
