@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "Max – Synchro Vinted",
+  "version": "0.1.0",
+  "description": "Importe dans Max les annonces de ton dressing Vinted, en lecture seule et seulement quand tu cliques.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": [
+    "https://www.vinted.fr/*",
+    "https://www.vinted.be/*",
+    "https://www.vinted.de/*",
+    "https://www.vinted.es/*",
+    "https://www.vinted.it/*",
+    "https://www.vinted.nl/*",
+    "https://www.vinted.co.uk/*",
+    "https://akbwyxbllrfeibmtwdbh.supabase.co/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.vinted.fr/*",
+        "https://www.vinted.be/*",
+        "https://www.vinted.de/*",
+        "https://www.vinted.es/*",
+        "https://www.vinted.it/*",
+        "https://www.vinted.nl/*",
+        "https://www.vinted.co.uk/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_popup": "popup.html", "default_title": "Synchro Vinted" }
+}
