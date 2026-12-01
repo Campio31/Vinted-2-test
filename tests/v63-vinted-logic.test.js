@@ -66,6 +66,15 @@ describe('sécurité des entrées', () => {
     expect(L.gmailConfirmationCode('Équipe Gmail <forwarding-noreply@google.com>', '(#123456789) Confirmation de transfert Gmail - Recevoir des e-mails de x@gmail.com')).toBe('123456789');
     expect(L.gmailConfirmationCode('pirate@exemple.com', '(#123456789) Confirmation')).toBe(null);
   });
+  it('confirmation Gmail par lien (format actuel, sans code dans le sujet) ; jamais un lien hors google.com', () => {
+    const subj = '(Gmail) Confirmation de transfert – Recevez les messages de moi@gmail.com', from = 'Gmail <noreply@google.com>';
+    const html = '<p>Pour confirmer : <a href="https://mail-settings.google.com/mail/vf-%5BANGjdJ%5D-abc?x=1&amp;y=2">ce lien</a></p>';
+    expect(L.gmailConfirmationLink(from, subj, '', html)).toBe('https://mail-settings.google.com/mail/vf-%5BANGjdJ%5D-abc?x=1&y=2');
+    expect(L.gmailConfirmationCode(from, subj, 'Code de confirmation : 987654321')).toBe('987654321');
+    expect(L.gmailConfirmationLink(from, subj, 'https://pirate.example/vf-confirm')).toBe(null);
+    expect(L.gmailConfirmationLink('pirate@exemple.com', subj, 'https://mail-settings.google.com/mail/vf-x')).toBe(null);
+    expect(L.gmailConfirmationLink('noreply@google.com', 'Alerte de sécurité', 'https://accounts.google.com/vf-x')).toBe(null);
+  });
   it('le journal ne garde ni coordonnées acheteur ni code de retrait', () => {
     expect(L.eventPayload({ type: 'x', buyerContact: { email: 'a@b' }, pickupCode: '123456', title: 'T' })).toEqual({ type: 'x', title: 'T' });
   });
