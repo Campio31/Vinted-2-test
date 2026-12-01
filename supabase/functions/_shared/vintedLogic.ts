@@ -1,0 +1,137 @@
+// Logique pure de la synchro Vinted (sans base, sans réseau) : testable avec vitest, utilisée par les Edge Functions.
+// deno-lint-ignore-file no-explicit-any
+import { findStockMatch, isFromVinted, fromAddress } from "./vintedEmailParser.ts";
+
+export type Item = Record<string, any>;            // annonce en camelCase (vintedId, title, price, saleStatus…)
+export type Update = { vintedId: string; patch: Record<string, any> };
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Applique un événement e-mail aux annonces (spécification : prototype server.js). Renvoie les modifications, sans rien écrire.
+ *  Cycle d'une vente : sold → label_created → shipped → awaiting_buyer_pickup → completed. */
+export function applyEvent(event: Record<string, any>, items: Item[], nowIso: string, nowMs = Date.parse(nowIso)): { updates: Update[]; matched: string[] } {
+  const list = items.map((i) => ({ ...i }));      // copie : les mises à jour successives se voient (ex. lot)
+  const updates: Update[] = [];
+  const up = (it: Item | null, patch: Record<string, any>) => { if (!it) return; Object.assign(it, patch); const u = updates.find((x) => x.vintedId === it.vintedId); if (u) Object.assign(u.patch, patch); else updates.push({ vintedId: it.vintedId, patch: { ...patch } }); };
+  switch (event.type) {
+    case "item_sold":
+      up(findStockMatch(event, list), { isSold: true, saleStatus: "sold", soldAt: nowIso, soldPrice: event.price ?? null, buyer: event.buyer ?? null,
+        shipBefore: event.shipWithinDays ? new Date(nowMs + event.shipWithinDays * 864e5).toISOString() : null });
+      break;
+    case "shipping_label":
+      for (const title of event.titles || []) up(findStockMatch(event, list, title), { saleStatus: "label_created", trackingNumber: event.trackingNumber ?? null, transactionId: event.transactionId ?? null, shipBefore: event.shipBefore ?? null });
+      break;
+    case "parcel_dropped": {
+      const byTrack = list.filter((i) => i.trackingNumber && i.trackingNumber === event.trackingNumber);
+      byTrack.forEach((it) => up(it, { saleStatus: "shipped", shippedAt: nowIso }));
+      if (!byTrack.length) up(findStockMatch(event, list), { saleStatus: "shipped", shippedAt: nowIso, trackingNumber: event.trackingNumber ?? null });
+      break;
+    }
+    case "order_update":
+      if (event.status === "awaiting_buyer_pickup") up(findStockMatch(event, list), { saleStatus: "awaiting_buyer_pickup" });
+      break;
+    case "sale_completed": {
+      // Un lot partage le même n° de transaction : tous ses articles sont clôturés, le montant est réparti au prorata des prix.
+      const first = findStockMatch(event, list);
+      const lot = event.transactionId ? list.filter((i) => i.transactionId === event.transactionId && i.saleStatus !== "completed") : [];
+      const group = lot.length ? lot : first ? [first] : [];
+      const total = group.reduce((s, i) => s + (i.price ?? 0), 0);
+      for (const it of group) {
+        const share = group.length === 1 || !total ? 1 : (it.price ?? 0) / total;
+        up(it, { isSold: true, saleStatus: "completed", completedAt: event.date ?? nowIso, transactionId: event.transactionId ?? it.transactionId ?? null,
+          soldPrice: event.price != null ? r2(event.price * share) : null, payout: event.payout != null ? r2(event.payout * share) : null, lotSize: group.length });
+      }
+      break;
+    }
+    case "offer_received": { const it = findStockMatch(event, list); up(it, { offersCount: (it?.offersCount ?? 0) + 1, lastOffer: event.offer ?? null }); break; }
+    case "favourited": { const it = findStockMatch(event, list); up(it, { favourites: (it?.favourites ?? 0) + 1 }); break; }
+    case "new_message": { const it = findStockMatch(event, list); up(it, { messagesCount: (it?.messagesCount ?? 0) + 1 }); break; }
+  }
+  return { updates, matched: updates.map((u) => u.vintedId) };
+}
+
+/* ---------- correspondance camelCase ↔ colonnes ---------- */
+const COLS: Record<string, string> = { vintedId: "vinted_id", title: "title", price: "price", currency: "currency", brand: "brand", size: "size", status: "status", url: "url", photo: "photo", favourites: "favourites", views: "views",
+  isSold: "is_sold", isReserved: "is_reserved", isHidden: "is_hidden", pieceId: "piece_id", saleStatus: "sale_status", transactionId: "transaction_id", trackingNumber: "tracking_number", buyer: "buyer", soldPrice: "sold_price",
+  payout: "payout", lotSize: "lot_size", shipBefore: "ship_before", soldAt: "sold_at", shippedAt: "shipped_at", completedAt: "completed_at", offersCount: "offers_count", messagesCount: "messages_count", lastOffer: "last_offer", missing: "missing" };
+const REV: Record<string, string> = Object.fromEntries(Object.entries(COLS).map(([k, v]) => [v, k]));
+export const toDb = (p: Record<string, any>) => Object.fromEntries(Object.entries(p).filter(([k]) => COLS[k]).map(([k, v]) => [COLS[k], v]));
+export const fromDb = (row: Record<string, any>): Item => { const o: Item = {}; for (const [k, v] of Object.entries(row)) o[REV[k] || k] = typeof v === "string" && ["price", "sold_price", "payout", "last_offer"].includes(k) ? Number(v) : v; return o; };
+
+/* ---------- vente → fiche Max (pieces.data) ---------- */
+/** Date de la transaction au format de Max (AAAA-MM-JJ, heure de Paris). */
+export const parisDate = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+/** Champs écrits dans la fiche pour une vente Vinted terminée. */
+export const salePatch = (a: Item) => ({ statut: "Vendu", pv: a.soldPrice ?? a.price ?? null, dv: parisDate(a.completedAt || new Date().toISOString()), canal: "Vinted", acheteur: a.buyer || undefined });
+/** Fusionne la vente dans `data` d'une pièce, comme le fait l'appli (historique `h` : { t, e }, 40 entrées au plus). Une pièce déjà vendue n'est jamais écrasée. */
+export function applySaleToPiece(data: Record<string, any>, a: Item, nowMs: number): { data: Record<string, any> | null; patch: Record<string, any>; warn: string | null } {
+  const patch: Record<string, any> = salePatch(a); Object.keys(patch).forEach((k) => patch[k] === undefined && delete patch[k]);
+  if (data && data.statut === "Vendu") return { data: null, patch, warn: "deja_vendue" };
+  const pv = typeof patch.pv === "number" ? patch.pv.toFixed(2).replace(".", ",") + " €" : "";
+  const h = [...(Array.isArray(data?.h) ? data.h : []), { t: nowMs, e: ("Vendue " + pv + " sur Vinted (synchro e-mail)").replace("  ", " ") }].slice(-40);
+  return { data: { ...data, ...patch, h }, patch, warn: null };
+}
+
+/* ---------- payload de l'extension ---------- */
+const S = (v: any, max = 2000) => typeof v === "string" && v.length <= max;
+const SN = (v: any, max = 2000) => v === null || S(v, max);
+const NN = (v: any) => v === null || (typeof v === "number" && Number.isFinite(v));
+const B = (v: any) => typeof v === "boolean";
+/** Validation stricte (types, tailles, 10 000 annonces au plus). */
+export function validateSyncPayload(b: any): { ok: true; data: any } | { ok: false; error: string } {
+  if (!b || typeof b !== "object") return { ok: false, error: "corps manquant" };
+  if (!S(b.vintedUserId, 40) || !/^\d+$/.test(b.vintedUserId)) return { ok: false, error: "vintedUserId invalide" };
+  if (!S(b.country, 60) || !S(b.syncedAt, 40) || isNaN(Date.parse(b.syncedAt))) return { ok: false, error: "country ou syncedAt invalide" };
+  if (!Array.isArray(b.items) || b.items.length > 10000) return { ok: false, error: "items invalide (10 000 au plus)" };
+  for (let i = 0; i < b.items.length; i++) {
+    const it = b.items[i];
+    const ok = it && typeof it === "object" && S(it.vintedId, 40) && /^\d+$/.test(it.vintedId) && S(it.title, 500) && NN(it.price) && S(it.currency, 8) && SN(it.brand, 200) && SN(it.size, 100) && SN(it.status, 100)
+      && SN(it.url, 2000) && SN(it.photo, 2000) && NN(it.favourites) && NN(it.views) && B(it.isSold) && B(it.isReserved) && B(it.isHidden)
+      && (it.url === null || /^https:\/\/([a-z0-9-]+\.)*vinted\.[a-z.]+\//i.test(it.url)) && (it.photo === null || /^https:\/\//i.test(it.photo));
+    if (!ok) return { ok: false, error: "annonce " + i + " invalide" };
+  }
+  const ids = new Set(b.items.map((x: any) => x.vintedId)); if (ids.size !== b.items.length) return { ok: false, error: "annonces en double" };
+  return { ok: true, data: b };
+}
+
+/* ---------- e-mails entrants (Postmark Inbound) ---------- */
+/** Adaptation du payload du fournisseur. Postmark : From, FromFull, Subject, TextBody, HtmlBody, Headers[{Name,Value}], MessageID, MailboxHash. */
+export function readInbound(p: any, pathInbox: string | null) {
+  const headers: { name: string; value: string }[] = Array.isArray(p?.Headers) ? p.Headers.map((h: any) => ({ name: String(h.Name || ""), value: String(h.Value || "") })) : [];
+  const hdr = (n: string) => headers.find((h) => h.name.toLowerCase() === n.toLowerCase())?.value ?? null;
+  return {
+    inboxId: (pathInbox || String(p?.MailboxHash || "")).trim() || null,
+    from: String(p?.FromFull?.Email ? `${p.FromFull.Name || ""} <${p.FromFull.Email}>` : p?.From || ""),
+    subject: String(p?.Subject || ""),
+    text: typeof p?.TextBody === "string" ? p.TextBody : undefined,
+    html: typeof p?.HtmlBody === "string" ? p.HtmlBody : undefined,
+    messageId: hdr("Message-ID") || (p?.MessageID ? String(p.MessageID) : null),
+    headers,
+  };
+}
+/** Vrai si un serveur de réception (Gmail lors du transfert) atteste une signature DKIM valide d'un domaine Vinted.
+ *  Lit Authentication-Results et ARC-Authentication-Results. Ces en-têtes ne sont pas vérifiés cryptographiquement ici : ils réduisent le risque, sans l'annuler. */
+export function vintedDkimPass(headers: { name: string; value: string }[], from: string): boolean {
+  if (!isFromVinted(from)) return false;
+  return headers.some((h) => /^(arc-)?authentication-results$/i.test(h.name) && /dkim=pass/i.test(h.value) &&
+    /header\.(d=|i=@)([a-z0-9.-]+\.)?vinted\.(fr|com|be|de|es|it|nl|co\.uk|lu|at|pl|cz|lt|pt|se|fi|dk|sk|hu|ro|hr|gr|ie)\b/i.test(h.value));
+}
+/** E-mail de confirmation du transfert Gmail : renvoie le code (affiché dans Réglages › Vinted). */
+export function gmailConfirmationCode(from: string, subject: string): string | null {
+  if (fromAddress(from) !== "forwarding-noreply@google.com") return null;
+  return subject.match(/\(#(\d{6,12})\)/)?.[1] ?? null;
+}
+/** Événement à journaliser : jamais de coordonnées acheteur ni de code de retrait. */
+export function eventPayload(e: Record<string, any>) { const { buyerContact: _b, pickupCode: _p, ...rest } = e; return rest; }
+
+/** Vérifie l'authentification HTTP Basic du webhook (le fournisseur l'envoie depuis l'URL https://user:secret@…). Comparaison à temps constant. */
+export function basicAuthOk(header: string | null, secret: string | undefined): boolean {
+  if (!secret || !header || !/^Basic /i.test(header)) return false;
+  let dec = ""; try { dec = atob(header.slice(6).trim()); } catch { return false; }
+  const pass = dec.slice(dec.indexOf(":") + 1); if (pass.length !== secret.length) return false;
+  let d = 0; for (let i = 0; i < pass.length; i++) d |= pass.charCodeAt(i) ^ secret.charCodeAt(i); return d === 0;
+}
+export async function sha256Hex(s: string): Promise<string> {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
