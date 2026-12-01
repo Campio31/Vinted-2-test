@@ -71,6 +71,30 @@ export function pieceFromAnnonce(a, o) {
   Object.keys(p).forEach(k => p[k] === undefined && delete p[k]); return p;
 }
 
+/* ---------- importer les ventes passées ---------- */
+const saleDate = a => a.completed_at || a.sold_at || null;
+const daysApart = (x, y) => Math.abs(Date.parse(x) - Date.parse(y)) / 864e5;
+/** Ventes Vinted à importer comme fiches vendues : pas encore liées, pas ignorées. Décochées par défaut si :
+    la vente est peut-être déjà notée dans Max (même marque, prix à 1 € près, date à 10 jours près), la pièce semble encore en stock
+    (mieux vaut l'associer, elle passera en « Vendu »), ou la date de vente est inconnue. */
+export function salesImportCandidates(annonces, pieces, linked) {
+  const sold = pieces.filter(p => p.statut === 'Vendu');
+  return annonces.filter(a => !a.piece_id && !a.ignoree && (a.is_sold || a.sale_status)).map(a => {
+    const when = saleDate(a), pv = a.sold_price != null ? Number(a.sold_price) : a.price != null ? Number(a.price) : null, title = ' ' + normTxt(a.title) + ' ', brand = normTxt(a.brand);
+    const dup = when && sold.find(p => { const b = normTxt(p.marque); return b && (b === brand || title.includes(' ' + b + ' ')) && isN(p.pv) && pv != null && Math.abs(p.pv - pv) <= 1 && p.dv && daysApart(p.dv, when) <= 10; });
+    const stock = !dup && suggestPieces(a, pieces, linked, 1).find(s => s.why.includes('taille'));
+    const reason = !when ? 'sans_date' : dup ? 'deja_notee' : stock ? 'en_stock' : '';
+    return { vintedId: a.vinted_id, checked: !reason, reason, similarId: dup ? dup.id : stock ? stock.id : null };
+  });
+}
+/** Fiche vendue créée depuis une vente Vinted : prix de vente, date de vente, canal Vinted, acheteur (pseudo). Sans date de publication connue, entrée et publication restent vides (pas de faux délai de vente). */
+export function salePieceFromAnnonce(a, o) {
+  const p = pieceFromAnnonce(a, o), when = saleDate(a);
+  if (!a.published_at) { delete p.pub; delete p.entree; }
+  delete p.pvise;
+  return Object.assign(p, { statut: 'Vendu', pv: a.sold_price != null ? Number(a.sold_price) : a.price != null ? Number(a.price) : undefined, dv: when ? parisDate(when) : undefined, canal: 'Vinted' }, a.buyer ? { acheteur: a.buyer } : {});
+}
+
 /** Fiches importées dont la date de publication est encore celle de la première synchro (faute de mieux) alors que Vinted a fourni la vraie date.
     Seules les fiches créées par l'import (vt-…) et dont la date n'a pas été modifiée à la main sont corrigées. Renvoie [{ id, pub, entree }]. */
 export function dateFixes(annonces, pieces) {
