@@ -35,6 +35,20 @@ describe('Vinted (écrans)', () => {
     await VV.openVinted('reglages'); document.querySelector('[data-vt="gen"]').click(); for (let i = 0; i < 50 && !$('vt_tok'); i++) await new Promise(r => setTimeout(r, 10)); expect($('vt_tok').value).toMatch(/^max_[0-9a-f]{48}$/);
     app.remove('vt-p1'); app.cloud = c; app.sb = s; app.user = u;
   });
+  it('association en masse : relecture, vente terminée décochée par défaut, validation en une fois', async () => {
+    const c = app.cloud, s = app.sb, u = app.user;
+    app.save({ id: 'vb-1', statut: 'Disponible', marque: 'Carhartt', taille: 'M' }); app.save({ id: 'vb-2', statut: 'Disponible', marque: 'Patagonia', taille: 'L' });
+    const db = { vinted_connexions: [{ user_id: 'u1', inbox_id: 'f'.repeat(32) }], vinted_evenements: [], vinted_achats: [], vinted_annonces: [
+      { user_id: 'u1', vinted_id: '31', title: 'Veste Carhartt', brand: 'Carhartt', size: 'M', price: 40, piece_id: null, ignoree: false, last_seen_at: '2026-12-01' },
+      { user_id: 'u1', vinted_id: '32', title: 'Polaire Patagonia', brand: 'Patagonia', size: 'L', price: 35, sale_status: 'completed', sold_price: 35, completed_at: '2026-11-30T10:00:00Z', piece_id: null, ignoree: false, last_seen_at: '2026-12-01' }] };
+    app.cloud = true; app.sb = fakeSb('u1', db); app.user = { id: 'u1' };
+    await VV.openVinted('associer'); expect($('shc').textContent).toContain(t('{n} association(s) sûre(s) proposée(s)', { n: 2 }));
+    document.querySelector('[data-vt="bulk"]').click();
+    expect(document.querySelector('[data-bk="31"]').checked).toBe(true); expect(document.querySelector('[data-bk="32"]').checked).toBe(false);
+    document.querySelector('[data-vt="bkgo"]').click(); for (let i = 0; i < 50 && !db.vinted_annonces[0].piece_id; i++) await new Promise(r => setTimeout(r, 10));
+    expect(db.vinted_annonces[0].piece_id).toBe('vb-1'); expect(db.vinted_annonces[1].piece_id).toBe(null); expect(app.P.find(x => x.id === 'vb-2').statut).toBe('Disponible');
+    app.remove('vb-1'); app.remove('vb-2'); app.cloud = c; app.sb = s; app.user = u;
+  });
   it('garde : une vente écrasée par une modification locale est réappliquée, puis accusée', async () => {
     const c = app.cloud, s = app.sb, u = app.user; app.save({ id: 'vt-p2', statut: 'Disponible', marque: 'X' });
     const db = { vinted_annonces: [{ user_id: 'u1', vinted_id: '20', piece_id: 'vt-p2', app_ack: false, piece_patch: { statut: 'Vendu', pv: 12, dv: '2026-11-27', canal: 'Vinted' } }] };

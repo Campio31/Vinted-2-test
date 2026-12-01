@@ -87,6 +87,23 @@ describe('appli : suggestions, garde, vente appliquée', () => {
     expect(s.map(x => x.id)).toEqual(['a', 'd']); expect(s[0].why).toEqual(['marque', 'taille', 'prix']);
     expect(V.suggestPieces({ title: 'Tommy Hilfiger', size: 'M', price: 29 }, P, new Set(['a']), 5).map(x => x.id)).toEqual(['d']);
   });
+  it('association en masse : seulement marque + taille, sans ex aequo, une pièce pour une seule annonce ; ventes terminées signalées', () => {
+    const pieces = [
+      { id: 'p1', statut: 'Disponible', marque: 'Levi\'s', taille: 'M', sub: 'Jean' },
+      { id: 'p2', statut: 'Disponible', marque: 'Nike', taille: 'L' }, { id: 'p3', statut: 'Disponible', marque: 'Nike', taille: 'L' },
+      { id: 'p4', statut: 'Disponible', marque: 'Zara', taille: 'S' },
+      { id: 'p5', statut: 'Disponible', marque: 'Adidas', taille: 'XL' }];
+    const ann = [
+      { vinted_id: '1', title: 'Jean Levi\'s 501', brand: 'Levi\'s', size: 'M', price: 20 },                 /* sûre */
+      { vinted_id: '2', title: 'Sweat Nike', brand: 'Nike', size: 'L', price: 15 },                         /* deux pièces Nike L : ex aequo */
+      { vinted_id: '3', title: 'Robe Zara', brand: 'Zara', size: 'S', price: 10 }, { vinted_id: '4', title: 'Top Zara', brand: 'Zara', size: 'S', price: 8 },   /* deux annonces pour p4 */
+      { vinted_id: '5', title: 'Veste Adidas', brand: 'Adidas', size: 'M', price: 30 },                     /* taille différente */
+      { vinted_id: '6', title: 'Jean Levi\'s', brand: 'Levi\'s', size: 'M', piece_id: 'p9' }];              /* déjà liée */
+    const r = V.bulkProposals(ann, pieces, new Set());
+    expect(r.map(x => [x.vintedId, x.pieceId])).toEqual([['1', 'p1']]); expect(r[0].why).toContain('type');
+    const s = V.bulkProposals([{ vinted_id: '7', title: 'Jean Levi\'s', brand: 'Levi\'s', size: 'M', sale_status: 'completed' }], pieces, new Set()); expect(s[0].sells).toBe(true);
+    expect(V.bulkProposals(ann, pieces, new Set(['p1'])).length).toBe(0);
+  });
   it('garde : réapplique une vente écrasée, accuse réception sinon', () => {
     const row = { piece_id: 'a', piece_patch: { statut: 'Vendu' }, app_ack: false };
     expect(V.guardDecision(row, { statut: 'Disponible' })).toBe('apply'); expect(V.guardDecision(row, { statut: 'Vendu' })).toBe('ack'); expect(V.guardDecision(row, null)).toBe('wait'); expect(V.guardDecision({ ...row, app_ack: true }, {})).toBe('none');
