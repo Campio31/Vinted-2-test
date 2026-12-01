@@ -5,8 +5,8 @@
 // Secrets : VINTED_EMAIL_SECRET, SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY (fournis par Supabase).
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { parseVintedEmail } from "../_shared/vintedEmailParser.ts";
-import { applyEvent, applySaleToPiece, basicAuthOk, eventPayload, fromDb, gmailConfirmationCode, readAnyInbound, toDb, vintedDkimPass } from "../_shared/vintedLogic.ts";
+import { fromAddress, parseVintedEmail } from "../_shared/vintedEmailParser.ts";
+import { applyEvent, applySaleToPiece, basicAuthOk, eventPayload, fromDb, gmailConfirmationCode, gmailConfirmationLink, readAnyInbound, toDb, vintedDkimPass } from "../_shared/vintedLogic.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const SECRET = Deno.env.get("VINTED_EMAIL_SECRET");
@@ -27,11 +27,17 @@ Deno.serve(async (req) => {
     await db.from("vinted_connexions").update({ last_email_at: nowIso }).eq("user_id", uid);
 
     // Confirmation du transfert Gmail : seul e-mail non Vinted accepté, pour afficher le code dans Réglages › Vinted.
-    const code = gmailConfirmationCode(mail.from, mail.subject);
-    if (code) { await db.from("vinted_connexions").update({ gmail_code: code, gmail_code_at: nowIso }).eq("user_id", uid); return ok({ ok: true, type: "gmail_confirmation" }); }
+    // Confirmation du transfert Gmail : seul e-mail non Vinted accepté. Google envoie un lien (et parfois un code) : les deux sont affichés dans Réglages › Vinted.
+    const code = gmailConfirmationCode(mail.from, mail.subject, mail.text || mail.html), link = gmailConfirmationLink(mail.from, mail.subject, mail.text, mail.html);
+    if (code || link) { await db.from("vinted_connexions").update({ gmail_code: code, gmail_link: link, gmail_code_at: nowIso }).eq("user_id", uid); return ok({ ok: true, type: "gmail_confirmation" }); }
 
     const event = parseVintedEmail(mail);
-    if (event.type === "ignored") return ok({ ok: true, type: "ignored" });
+    if (event.type === "ignored") {
+      // Diagnostic : on garde seulement le domaine de l'expéditeur et le sujet (pas le contenu) d'un e-mail non Vinted, pour repérer un format inattendu.
+      const dom = (fromAddress(mail.from).split("@")[1] || "?").slice(0, 80);
+      await db.from("vinted_emails_inconnus").insert({ user_id: uid, subject: ("[non Vinted : " + dom + "] " + String(mail.subject || "")).slice(0, 300) });
+      return ok({ ok: true, type: "ignored" });
+    }
     if (event.type === "unknown") { await db.from("vinted_emails_inconnus").insert({ user_id: uid, subject: String(event.subject || "").slice(0, 300) }); return ok({ ok: true, type: "unknown" }); }
 
     const authOk = vintedDkimPass(mail.headers, mail.from);
