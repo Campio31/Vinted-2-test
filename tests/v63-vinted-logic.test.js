@@ -118,6 +118,15 @@ describe('appli : suggestions, garde, vente appliquée', () => {
     expect(V.guessCategory('Jeans Levi\'s 501 W32')).toEqual({ cat: 'Pantalon' }); expect(V.guessCategory('Doudoune The North Face')).toEqual({ cat: 'Veste', sub: 'Doudoune' }); expect(V.guessCategory('Lot de 3 articles')).toBe(null);
     expect(V.pieceFromAnnonce({ vinted_id: '7', title: 'x', is_hidden: true }).statut).toBe('Pas Disponible');
   });
+  it('dates de publication : vraie date Vinted à l\'import, correction des fiches déjà importées sans toucher une date modifiée à la main', () => {
+    expect(V.pieceFromAnnonce({ vinted_id: '1', title: 'x', published_at: '2026-03-14T23:30:00Z', first_seen_at: '2026-12-01T22:00:00Z' }).pub).toBe('2026-03-15');
+    const ann = [{ vinted_id: '1', piece_id: 'vt-1', published_at: '2026-03-14T10:00:00Z', first_seen_at: '2026-12-01T22:00:00Z' }, { vinted_id: '2', piece_id: 'vt-2', published_at: '2026-05-01T10:00:00Z', first_seen_at: '2026-12-01T22:00:00Z' },
+      { vinted_id: '3', piece_id: 'autre', published_at: '2026-05-01T10:00:00Z', first_seen_at: '2026-12-01T22:00:00Z' }, { vinted_id: '4', piece_id: 'vt-4', published_at: null, first_seen_at: '2026-12-01T22:00:00Z' }];
+    const P = [{ id: 'vt-1', pub: '2026-12-01', entree: '2026-12-01' }, { id: 'vt-2', pub: '2026-11-20', entree: '2026-12-01' }, { id: 'autre', pub: '2026-12-01' }, { id: 'vt-4', pub: '2026-12-01' }];
+    expect(V.dateFixes(ann, P)).toEqual([{ id: 'vt-1', pub: '2026-03-14', entree: '2026-03-14' }]);
+    expect(L.validateSyncPayload({ vintedUserId: '42', country: 'x', syncedAt: '2026-12-01T10:00:00Z', items: [{ vintedId: '1', title: 'T', price: 1, currency: 'EUR', brand: null, size: null, status: null, url: null, photo: null, favourites: null, views: null, isSold: false, isReserved: false, isHidden: false, publishedAt: 'pas une date' }] }).ok).toBe(false);
+    expect(L.toDb({ publishedAt: '2026-03-14T10:00:00Z' })).toEqual({ published_at: '2026-03-14T10:00:00Z' });
+  });
   it('garde : réapplique une vente écrasée, accuse réception sinon', () => {
     const row = { piece_id: 'a', piece_patch: { statut: 'Vendu' }, app_ack: false };
     expect(V.guardDecision(row, { statut: 'Disponible' })).toBe('apply'); expect(V.guardDecision(row, { statut: 'Vendu' })).toBe('ack'); expect(V.guardDecision(row, null)).toBe('wait'); expect(V.guardDecision({ ...row, app_ack: true }, {})).toBe('none');
