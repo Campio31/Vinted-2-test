@@ -8,4 +8,7 @@ window.STOCK_CONFIG = {
   ,
   sentryDsn: 'https://cad6b7aa43eac1f9ad58f246d595d224@o4512341501345792.ingest.de.sentry.io/4512341528477776',   // suivi des erreurs : colle ici le DSN de ton projet Sentry (voir docs/SENTRY.md). Vide = rien n'est envoyé.
   feedbackEmail: ''   // adresse de contact affichée dans Réglages, À propos (elle est PUBLIQUE). Vide = un bouton « Écrire ou proposer une idée » à la place.
+  ,
+  // Version test uniquement : projet Supabase de test « Stock-Friperie-test » (données séparées de la version publiée). Clé publishable = publique.
+  test: { supabaseUrl: 'https://amuszvkfmvumsopylyyh.supabase.co', supabaseKey: 'sb_publishable_rXQ7_Qj2aH4YbK5xMp3yag_uPEg3IdH', sentryDsn: '', vapidPublicKey: '' }
 };
