@@ -39,6 +39,26 @@ describe('cycle complet d\'un lot de 2 articles', () => {
   });
 });
 
+describe('historique des ventes', () => {
+  const sale = o => Object.assign({ transactionId: '900', itemId: '10', title: 'Pull Nike', price: 15, currency: 'EUR', date: '2026-06-02T10:00:00Z', status: 'Commande terminée', photo: null, buyer: 'acheteur1' }, o);
+  it('complète une annonce connue sans écraser ce que les e-mails ont déjà donné ; l\'étape ne recule jamais', () => {
+    const items = [{ vintedId: '10', isSold: true, saleStatus: null, transactionId: null, soldPrice: null }, { vintedId: '11', isSold: true, saleStatus: 'completed', transactionId: '901', soldPrice: 12.5, soldAt: '2026-04-28T10:00:00Z', completedAt: '2026-05-01T10:00:00Z', buyer: 'x' }];
+    const r = L.mergeSales(items, [sale(), sale({ transactionId: '901', itemId: '11', price: 99, status: 'Envoyé' })], '2026-12-02T00:00:00Z');
+    expect(r.inserts).toEqual([]); expect(r.updates).toEqual([{ vintedId: '10', patch: { transactionId: '900', soldPrice: 15, soldAt: '2026-06-02T10:00:00Z', completedAt: '2026-06-02T10:00:00Z', buyer: 'acheteur1', saleStatus: 'completed' } }]);
+  });
+  it('une vente dont l\'annonce n\'est plus dans le dressing devient une annonce vendue ; pas de doublon dans un même envoi', () => {
+    const r = L.mergeSales([], [sale({ itemId: '20' }), sale({ itemId: '20' }), sale({ itemId: null, transactionId: '777', status: 'Expédié' })], '2026-12-02T00:00:00Z');
+    expect(r.inserts.map(x => [x.vintedId, x.saleStatus, x.soldPrice, x.completedAt])).toEqual([['20', 'completed', 15, '2026-06-02T10:00:00Z'], ['tx777', 'shipped', 15, null]]);
+    expect(L.toDb(r.inserts[0]).first_seen_at).toBe('2026-06-02T10:00:00Z');
+  });
+  it('validation stricte de l\'envoi', () => {
+    expect(L.validateSalesPayload({ kind: 'sales', syncedAt: '2026-12-02T00:00:00Z', sales: [sale()] }).ok).toBe(true);
+    expect(L.validateSalesPayload({ kind: 'sales', syncedAt: '2026-12-02T00:00:00Z', sales: [sale({ transactionId: 'abc' })] }).ok).toBe(false);
+    expect(L.validateSalesPayload({ kind: 'sales', syncedAt: '2026-12-02T00:00:00Z', sales: [sale({ photo: 'javascript:x' })] }).ok).toBe(false);
+    expect(L.saleStatusFrom('Transaction réussie')).toBe('completed'); expect(L.saleStatusFrom('Colis expédié')).toBe('shipped'); expect(L.saleStatusFrom('En attente')).toBe('sold');
+  });
+});
+
 describe('sécurité des entrées', () => {
   const item = { vintedId: '123', title: 'T', price: 10, currency: 'EUR', brand: null, size: null, status: null, url: 'https://www.vinted.fr/items/123', photo: null, favourites: 0, views: 1, isSold: false, isReserved: false, isHidden: false };
   it('payload de l\'extension : types stricts, 10 000 annonces au plus, URL Vinted seulement', () => {
@@ -126,6 +146,19 @@ describe('appli : suggestions, garde, vente appliquée', () => {
     expect(V.dateFixes(ann, P)).toEqual([{ id: 'vt-1', pub: '2026-03-14', entree: '2026-03-14' }]);
     expect(L.validateSyncPayload({ vintedUserId: '42', country: 'x', syncedAt: '2026-12-01T10:00:00Z', items: [{ vintedId: '1', title: 'T', price: 1, currency: 'EUR', brand: null, size: null, status: null, url: null, photo: null, favourites: null, views: null, isSold: false, isReserved: false, isHidden: false, publishedAt: 'pas une date' }] }).ok).toBe(false);
     expect(L.toDb({ publishedAt: '2026-03-14T10:00:00Z' })).toEqual({ published_at: '2026-03-14T10:00:00Z' });
+  });
+  it('ventes passées : déjà notée, encore en stock et sans date sont décochées ; la fiche vendue a prix, date, canal, acheteur', () => {
+    const P = [{ id: 'm1', statut: 'Vendu', marque: 'Nike', pv: 15, dv: '2026-06-05' }, { id: 'm2', statut: 'Disponible', marque: 'Zara', taille: 'S' }];
+    const ann = [
+      { vinted_id: '1', title: 'Sweat Nike', brand: 'Nike', is_sold: true, sale_status: 'completed', sold_price: 15, completed_at: '2026-06-02T10:00:00Z' },
+      { vinted_id: '2', title: 'Robe Zara', brand: 'Zara', size: 'S', is_sold: true, sale_status: 'completed', sold_price: 9, completed_at: '2026-06-02T10:00:00Z' },
+      { vinted_id: '3', title: 'Jean Levi\'s', brand: 'Levi\'s', is_sold: true, sale_status: 'sold' },
+      { vinted_id: '4', title: 'Veste Carhartt', brand: 'Carhartt', is_sold: true, sale_status: 'completed', sold_price: 40, completed_at: '2026-07-10T22:30:00Z', buyer: 'ach', published_at: '2026-05-01T10:00:00Z' },
+      { vinted_id: '5', title: 'En ligne', brand: 'X', is_sold: false }];
+    expect(V.salesImportCandidates(ann, P, new Set()).map(x => [x.vintedId, x.checked, x.reason])).toEqual([['1', false, 'deja_notee'], ['2', false, 'en_stock'], ['3', false, 'sans_date'], ['4', true, '']]);
+    const p = V.salePieceFromAnnonce(ann[3], { now: 1, code: 'V1' });
+    expect([p.id, p.statut, p.pv, p.dv, p.canal, p.acheteur, p.pub, p.cat]).toEqual(['vt-4', 'Vendu', 40, '2026-07-11', 'Vinted', 'ach', '2026-05-01', 'Veste']); expect('pvise' in p).toBe(false);
+    expect('pub' in V.salePieceFromAnnonce(ann[0], {})).toBe(false);
   });
   it('garde : réapplique une vente écrasée, accuse réception sinon', () => {
     const row = { piece_id: 'a', piece_patch: { statut: 'Vendu' }, app_ack: false };

@@ -4,8 +4,10 @@ import { app } from '../src/state.js';
 
 const $ = id => document.getElementById(id);
 let C, core, SC;
-const td = () => new Date().toISOString().slice(0, 10);
-const ago = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+/* dates locales, comme l'appli (en UTC, entre minuit et 1 h à Paris, ce serait encore la veille) */
+const locD = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const td = () => locD(new Date());
+const ago = n => locD(new Date(Date.now() - n * 864e5));
 const dispo = () => app.P.find(p => p.statut === 'Disponible' && !p.crm && !p.crmx);
 const vendu = () => app.P.find(p => p.statut === 'Vendu');
 const patch = (p, o) => { app.save(Object.assign({}, p, o)); return app.P.find(x => x.id === p.id); };

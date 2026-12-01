@@ -142,7 +142,8 @@ describe('v51 : Stock en mode CRM', () => {
   it('faire avancer une pièce enregistre vraiment l\'action', async () => {
     const p = app.P.find(x => x.statut === 'Disponible' && !x.pub);
     CRM.moveTo(p.id, 'ligne');
-    expect(app.P.find(x => x.id === p.id).pub).toBe(new Date().toISOString().slice(0, 10));
+    const d = new Date(), loc = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');   /* date locale, comme l'appli */
+    expect(app.P.find(x => x.id === p.id).pub).toBe(loc);
     expect(CRM.stageOf(app.P.find(x => x.id === p.id))).toBe('ligne');
     CRM.moveTo(p.id, 'brouillon');
     expect(app.P.find(x => x.id === p.id).pub).toBeUndefined();
