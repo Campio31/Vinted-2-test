@@ -130,9 +130,23 @@ export function vintedDkimPass(headers: { name: string; value: string }[], from:
     /header\.(d=|i=@)([a-z0-9.-]+\.)?vinted\.(fr|com|be|de|es|it|nl|co\.uk|lu|at|pl|cz|lt|pt|se|fi|dk|sk|hu|ro|hr|gr|ie)\b/i.test(h.value));
 }
 /** E-mail de confirmation du transfert Gmail : renvoie le code (affiché dans Réglages › Vinted). */
-export function gmailConfirmationCode(from: string, subject: string): string | null {
-  if (fromAddress(from) !== "forwarding-noreply@google.com") return null;
-  return subject.match(/\(#(\d{6,12})\)/)?.[1] ?? null;
+/** E-mail de Google qui demande de confirmer un transfert Gmail (adresse google.com et sujet « Confirmation de transfert » / « Forwarding Confirmation »). */
+export const isGoogleForwarding = (from: string, subject = ""): boolean => {
+  const a = fromAddress(from), google = /@([a-z0-9-]+\.)*google\.com$/.test(a);
+  return a === "forwarding-noreply@google.com" || (google && (/forward/.test(a) || /(confirmation de transfert|forwarding confirmation)/i.test(subject)));
+};
+export function gmailConfirmationCode(from: string, subject: string, text?: string): string | null {
+  if (!isGoogleForwarding(from, subject)) return null;
+  return subject.match(/#\s*(\d{6,12})/)?.[1]
+    ?? String(text || "").match(/(?:code de confirmation|confirmation code|code)\s*:?\s*(\d{6,12})/i)?.[1] ?? null;
+}
+/** Lien de confirmation du transfert (Google l'envoie à la place du code, ou en plus). Uniquement un lien https vers un domaine google.com. */
+export function gmailConfirmationLink(from: string, subject: string, text?: string, html?: string): string | null {
+  if (!isGoogleForwarding(from, subject)) return null;
+  const src = String(text || "") + " " + String(html || "").replace(/&amp;/g, "&");
+  const links = src.match(/https:\/\/(?:[a-z0-9-]+\.)*google\.com\/[^\s"'<>)\]]+/gi) || [];
+  const l = links.find((u) => /\/vf-|forward|confirm/i.test(u)) || null;
+  return l && l.length <= 2000 ? l : null;
 }
 /** Événement à journaliser : jamais de coordonnées acheteur ni de code de retrait. */
 export function eventPayload(e: Record<string, any>) { const { buyerContact: _b, pickupCode: _p, ...rest } = e; return rest; }
