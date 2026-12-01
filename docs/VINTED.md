@@ -10,7 +10,9 @@ Rien n'est déployé : la migration et les deux fonctions attendent ton accord (
 | `supabase/functions/_shared/vintedEmailParser.ts` | Parseur des e-mails Vinted (port de la référence). |
 | `supabase/functions/_shared/vintedLogic.ts` | Logique pure : `applyEvent`, vente → fiche, validation du payload, lecture Postmark, contrôle DKIM, code Gmail. |
 | `supabase/functions/vinted-sync/index.ts` | Reçoit le dressing envoyé par l'extension. |
-| `supabase/functions/vinted-email/index.ts` | Webhook des e-mails entrants. |
+| `supabase/functions/vinted-email/index.ts` | Reçoit les e-mails entrants (Cloudflare, ou Postmark). |
+| `supabase/functions/_shared/mime.ts` | Décodage d'un e-mail brut (en-têtes, sujet encodé, texte, HTML). |
+| `cloudflare-email/` | Worker Cloudflare qui transmet les e-mails reçus à `vinted-email`. |
 | `extension-vinted/` | Extension Chrome (lecture seule, au clic). |
 | `src/modules/vinted-core.js`, `src/modules/vinted-view.js` | Outil « Vinted » dans Max : Réglages, À associer, Activité, Achats, compteurs sur la fiche, garde de synchro. |
 | `tests/v63-vinted-*.test.js` | 28 tests (dont les 11 de référence portés). |
@@ -24,13 +26,25 @@ Rien n'est déployé : la migration et les deux fonctions attendent ton accord (
 5. **Renvois** : un e-mail déjà traité (même `Message-ID`) ne compte pas deux fois.
 6. **Conditions de Vinted** : l'extension lit une interface interne non documentée ; un avertissement est affiché. Le risque pour le compte Vinted n'est pas supprimé.
 
-## Fournisseur d'e-mails : Postmark Inbound (proposition)
+## Réception des e-mails : Cloudflare Email Routing (gratuit)
 
-- Créer un serveur Postmark, onglet *Inbound* : il donne une adresse du type `abc123@inbound.postmarkapp.com`.
-- *Inbound webhook URL* : `https://max:<VINTED_EMAIL_SECRET>@akbwyxbllrfeibmtwdbh.supabase.co/functions/v1/vinted-email`
-- Chaque utilisateur transfère vers `abc123+<inbox_id>@inbound.postmarkapp.com` : Postmark transmet `<inbox_id>` dans `MailboxHash`.
-- Dans `src/modules/vinted-view.js`, renseigner `VINTED_INBOUND_BASE = 'abc123@inbound.postmarkapp.com'` (ce n'est pas un secret).
-- Tarif : la réception d'e-mails est probablement réservée à une offre payante chez Postmark ; à vérifier. Mailgun ou SendGrid Inbound Parse conviennent aussi (adapter `readInbound`).
+Il faut un nom de domaine géré par Cloudflare (environ 10 € par an). Chaque utilisateur reçoit l'adresse `<inbox_id>@tondomaine.fr`.
+
+1. **Domaine** : ajoute ton domaine dans Cloudflare (ou achète-le chez Cloudflare Registrar) ; Cloudflare doit gérer ses DNS.
+2. **Email Routing** : tableau de bord Cloudflare › ton domaine › *Email* › *Email Routing* › *Activer*. Cloudflare ajoute les enregistrements MX et SPF ; accepte-les. Si le domaine reçoit déjà d'autres e-mails, utilise plutôt un sous-domaine (ex. `vinted.tondomaine.fr`).
+3. **Worker** : depuis le dossier `cloudflare-email/` :
+   ```bash
+   npx wrangler login
+   npx wrangler deploy
+   npx wrangler secret put MAX_FUNCTION_URL
+   npx wrangler secret put VINTED_EMAIL_SECRET
+   ```
+   `MAX_FUNCTION_URL` = `https://akbwyxbllrfeibmtwdbh.supabase.co/functions/v1/vinted-email` ; `VINTED_EMAIL_SECRET` = la même valeur que le secret Supabase.
+4. **Adresse catch-all** : *Email Routing* › *Routing rules* › *Catch-all address* › action *Send to a Worker* › `max-vinted-email` › *Activer*. Le Worker refuse toute adresse qui ne contient pas un identifiant de boîte (32 caractères hexadécimaux).
+5. **Max** : dans `src/modules/vinted-view.js`, renseigne `VINTED_INBOUND_BASE = '@tondomaine.fr'` (ce n'est pas un secret).
+6. **Essai** : génère ton jeton dans Max › Outils › Vinted, copie l'adresse affichée, ajoute-la comme adresse de transfert dans Gmail : le code de confirmation de Google doit apparaître dans Max quelques secondes plus tard.
+
+Le Worker ne lit pas le contenu des e-mails : il les transmet bruts à `vinted-email`, qui les décode (`_shared/mime.ts`) et fait tous les contrôles. Le format Postmark reste accepté si tu changes un jour de fournisseur.
 
 ## Secrets (jamais dans le dépôt)
 
@@ -56,4 +70,5 @@ supabase functions deploy vinted-email --no-verify-jwt
 
 - Pas de Docker ni de CLI Supabase sur la machine : la migration, les RLS, les advisors et les deux fonctions n'ont pas été exécutés sur une base locale.
 - Les fonctions ne sont pas passées par `deno check`.
-- Testé : parseur, logique des événements (cycle complet d'un lot de 2 articles), validation, écrans de Max avec un faux client Supabase (cloisonnement simulé).
+- Le Worker n'a pas tourné chez Cloudflare ; je n'ai pas vérifié si Cloudflare conserve tels quels les en-têtes d'authentification ajoutés par Gmail. À contrôler sur un vrai e-mail transféré (onglet Activité : « non authentifié, sans effet » si ce n'est pas le cas).
+- Testé : parseur, lecture d'un e-mail brut (MIME), Worker avec un faux e-mail, logique des événements (cycle complet d'un lot de 2 articles), validation, écrans de Max avec un faux client Supabase (cloisonnement simulé).
