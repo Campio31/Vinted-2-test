@@ -54,7 +54,7 @@ export function applyEvent(event: Record<string, any>, items: Item[], nowIso: st
 /* ---------- correspondance camelCase ↔ colonnes ---------- */
 const COLS: Record<string, string> = { vintedId: "vinted_id", title: "title", price: "price", currency: "currency", brand: "brand", size: "size", status: "status", url: "url", photo: "photo", favourites: "favourites", views: "views",
   isSold: "is_sold", isReserved: "is_reserved", isHidden: "is_hidden", pieceId: "piece_id", saleStatus: "sale_status", transactionId: "transaction_id", trackingNumber: "tracking_number", buyer: "buyer", soldPrice: "sold_price",
-  payout: "payout", lotSize: "lot_size", shipBefore: "ship_before", soldAt: "sold_at", shippedAt: "shipped_at", completedAt: "completed_at", offersCount: "offers_count", messagesCount: "messages_count", lastOffer: "last_offer", missing: "missing" };
+  payout: "payout", lotSize: "lot_size", shipBefore: "ship_before", soldAt: "sold_at", shippedAt: "shipped_at", completedAt: "completed_at", offersCount: "offers_count", messagesCount: "messages_count", lastOffer: "last_offer", missing: "missing", publishedAt: "published_at" };
 const REV: Record<string, string> = Object.fromEntries(Object.entries(COLS).map(([k, v]) => [v, k]));
 export const toDb = (p: Record<string, any>) => Object.fromEntries(Object.entries(p).filter(([k]) => COLS[k]).map(([k, v]) => [COLS[k], v]));
 export const fromDb = (row: Record<string, any>): Item => { const o: Item = {}; for (const [k, v] of Object.entries(row)) o[REV[k] || k] = typeof v === "string" && ["price", "sold_price", "payout", "last_offer"].includes(k) ? Number(v) : v; return o; };
@@ -88,7 +88,8 @@ export function validateSyncPayload(b: any): { ok: true; data: any } | { ok: fal
     const it = b.items[i];
     const ok = it && typeof it === "object" && S(it.vintedId, 40) && /^\d+$/.test(it.vintedId) && S(it.title, 500) && NN(it.price) && S(it.currency, 8) && SN(it.brand, 200) && SN(it.size, 100) && SN(it.status, 100)
       && SN(it.url, 2000) && SN(it.photo, 2000) && NN(it.favourites) && NN(it.views) && B(it.isSold) && B(it.isReserved) && B(it.isHidden)
-      && (it.url === null || /^https:\/\/([a-z0-9-]+\.)*vinted\.[a-z.]+\//i.test(it.url)) && (it.photo === null || /^https:\/\//i.test(it.photo));
+      && (it.url === null || /^https:\/\/([a-z0-9-]+\.)*vinted\.[a-z.]+\//i.test(it.url)) && (it.photo === null || /^https:\/\//i.test(it.photo))
+      && (it.publishedAt === undefined || it.publishedAt === null || (S(it.publishedAt, 40) && !isNaN(Date.parse(it.publishedAt))));   /* facultatif : ancienne extension sans date */
     if (!ok) return { ok: false, error: "annonce " + i + " invalide" };
   }
   const ids = new Set(b.items.map((x: any) => x.vintedId)); if (ids.size !== b.items.length) return { ok: false, error: "annonces en double" };
