@@ -1,0 +1,53 @@
+// Edge Function « vinted-sync » : reçoit le dressing lu par l'extension Max (lecture seule, au clic).
+// Pas de JWT utilisateur : déployer avec --no-verify-jwt. Accès par « Authorization: Bearer <jeton Max> » dont le SHA-256 est comparé à vinted_connexions.token_hash.
+// Secrets : VINTED_EXTENSION_ORIGIN (ex. chrome-extension://abcdef…), SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY (fournis par Supabase).
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import { sha256Hex, toDb, validateSyncPayload } from "../_shared/vintedLogic.ts";
+
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const ORIGIN = Deno.env.get("VINTED_EXTENSION_ORIGIN") || "";
+const MAX_BYTES = 8 * 1024 * 1024;
+
+const cors = (req: Request): Record<string, string> => {
+  const o = req.headers.get("origin") || "";
+  return o && o === ORIGIN ? { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" } : { Vary: "Origin" };
+};
+const json = (req: Request, o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json", ...cors(req) } });
+
+Deno.serve(async (req) => {
+  const origin = req.headers.get("origin");
+  if (origin && origin !== ORIGIN) return json(req, { error: "origine refusée" }, 403);     // seule l'extension Max est acceptée
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
+  if (req.method !== "POST") return json(req, { error: "méthode non autorisée" }, 405);
+
+  const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!/^max_[0-9a-f]{48}$/.test(tok)) return json(req, { error: "Jeton Max invalide." }, 401);
+  const { data: con } = await db.from("vinted_connexions").select("user_id").eq("token_hash", await sha256Hex(tok)).maybeSingle();
+  if (!con) return json(req, { error: "Jeton Max invalide ou renouvelé : colle le nouveau jeton." }, 401);
+  const uid: string = con.user_id;
+
+  const len = Number(req.headers.get("content-length") || 0); if (len > MAX_BYTES) return json(req, { error: "envoi trop volumineux" }, 413);
+  const raw = await req.text(); if (raw.length > MAX_BYTES) return json(req, { error: "envoi trop volumineux" }, 413);
+  let body: unknown; try { body = JSON.parse(raw); } catch { return json(req, { error: "JSON invalide" }, 400); }
+  const v = validateSyncPayload(body); if (!v.ok) return json(req, { error: "Données invalides : " + v.error }, 400);
+  const { vintedUserId, syncedAt, items } = v.data;
+  const now = new Date().toISOString();
+
+  // Annonces déjà connues (pour compter créées / mises à jour / disparues)
+  const known = new Map<string, boolean>(); for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("vinted_annonces").select("vinted_id, missing").eq("user_id", uid).range(from, from + 999);
+    if (error) return json(req, { error: "base indisponible" }, 500); (data || []).forEach((r) => known.set(r.vinted_id, r.missing)); if (!data || data.length < 1000) break;
+  }
+  const seen = new Set<string>(); let created = 0, updated = 0;
+  const rows = items.map((it: Record<string, unknown>) => { const id = it.vintedId as string; seen.add(id); if (known.has(id)) updated++; else created++;
+    return { user_id: uid, ...toDb(it), missing: false, last_seen_at: syncedAt || now, ...(known.has(id) ? {} : { first_seen_at: syncedAt || now }) }; });
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await db.from("vinted_annonces").upsert(rows.slice(i, i + 500), { onConflict: "user_id,vinted_id" });   // les colonnes de vente (e-mails) ne sont pas dans le payload : conservées
+    if (error) return json(req, { error: "enregistrement impossible" }, 500);
+  }
+  // Annonces connues absentes du dressing : vendues ou supprimées (les e-mails trancheront).
+  const gone = [...known.entries()].filter(([id, miss]) => !seen.has(id) && !miss).map(([id]) => id);
+  for (let i = 0; i < gone.length; i += 500) { const { error } = await db.from("vinted_annonces").update({ missing: true }).eq("user_id", uid).in("vinted_id", gone.slice(i, i + 500)); if (error) return json(req, { error: "enregistrement impossible" }, 500); }
+  await db.from("vinted_connexions").update({ last_sync_at: now, vinted_user_id: vintedUserId }).eq("user_id", uid);
+  return json(req, { total: items.length, created, updated, missing: gone.length });
+});
