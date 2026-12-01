@@ -12,7 +12,8 @@
     "https://www.vinted.it/*",
     "https://www.vinted.nl/*",
     "https://www.vinted.co.uk/*",
-    "https://akbwyxbllrfeibmtwdbh.supabase.co/*"
+    "https://akbwyxbllrfeibmtwdbh.supabase.co/*",
+    "https://amuszvkfmvumsopylyyh.supabase.co/*"
   ],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
