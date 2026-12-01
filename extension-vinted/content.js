@@ -17,6 +17,21 @@ function getUserIdFromUrl() {
   return m ? m[1] : null;
 }
 
+// Date de publication : l'interface interne ne la documente pas. On essaie plusieurs champs connus
+// (date de création, puis horodatage de la première photo) et on ne garde qu'une date plausible.
+function toIso(v) {
+  if (v == null || v === "") return null;
+  const n = typeof v === "number" ? v : /^\d+$/.test(String(v)) ? Number(v) : NaN;
+  const d = Number.isFinite(n) ? new Date(n < 1e12 ? n * 1000 : n) : new Date(v);
+  const t = d.getTime();
+  return Number.isFinite(t) && t > Date.UTC(2008, 0, 1) && t <= Date.now() + 864e5 ? d.toISOString() : null;
+}
+function publishedAt(item) {
+  const cands = [item.created_at_ts, item.created_at, item.photo?.high_resolution?.timestamp, item.photos?.[0]?.high_resolution?.timestamp, item.photo?.timestamp];
+  for (const c of cands) { const iso = toIso(c); if (iso) return iso; }
+  return null;
+}
+
 // Ne garde que ce dont Max a besoin, avec des valeurs par défaut
 // si un champ change de nom.
 function normalize(item) {
@@ -36,6 +51,7 @@ function normalize(item) {
     isSold: Boolean(item.is_closed || item.is_sold),
     isReserved: Boolean(item.is_reserved),
     isHidden: Boolean(item.is_hidden),
+    publishedAt: publishedAt(item),
   };
 }
 
