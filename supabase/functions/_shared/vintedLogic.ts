@@ -1,6 +1,7 @@
 // Logique pure de la synchro Vinted (sans base, sans réseau) : testable avec vitest, utilisée par les Edge Functions.
 // deno-lint-ignore-file no-explicit-any
 import { findStockMatch, isFromVinted, fromAddress } from "./vintedEmailParser.ts";
+import { parseRawMail } from "./mime.ts";
 
 export type Item = Record<string, any>;            // annonce en camelCase (vintedId, title, price, saleStatus…)
 export type Update = { vintedId: string; patch: Record<string, any> };
@@ -94,7 +95,19 @@ export function validateSyncPayload(b: any): { ok: true; data: any } | { ok: fal
   return { ok: true, data: b };
 }
 
-/* ---------- e-mails entrants (Postmark Inbound) ---------- */
+/* ---------- e-mails entrants : Cloudflare Email Routing (par défaut) ---------- */
+/** Identifiant de boîte (32 caractères hexadécimaux) lu dans l'adresse de destination : « <inbox_id>@domaine » ou « nom+<inbox_id>@domaine ». */
+export const inboxFromAddress = (addr: string): string | null => String(addr || "").toLowerCase().match(/(?:^|[<\s+.\-_])([0-9a-f]{32})@/)?.[1] ?? null;
+/** Payload envoyé par le Worker Cloudflare : { to, raw } où raw est l'e-mail brut en base64. */
+export function readCloudflare(p: any) {
+  const b = typeof p?.raw === "string" ? p.raw : ""; let bin = ""; try { bin = atob(b); } catch { bin = ""; }
+  const m = parseRawMail(bin);
+  return { inboxId: inboxFromAddress(String(p?.to || "")), from: m.from, subject: m.subject, text: m.text, html: m.html, messageId: m.messageId, headers: m.headers };
+}
+/** Choisit l'adaptateur selon le payload reçu (Cloudflare, sinon Postmark). */
+export const readAnyInbound = (p: any, pathInbox: string | null) => (typeof p?.raw === "string" ? readCloudflare(p) : readInbound(p, pathInbox));
+
+/* ---------- e-mails entrants (Postmark Inbound, conservé si tu changes de fournisseur) ---------- */
 /** Adaptation du payload du fournisseur. Postmark : From, FromFull, Subject, TextBody, HtmlBody, Headers[{Name,Value}], MessageID, MailboxHash. */
 export function readInbound(p: any, pathInbox: string | null) {
   const headers: { name: string; value: string }[] = Array.isArray(p?.Headers) ? p.Headers.map((h: any) => ({ name: String(h.Name || ""), value: String(h.Value || "") })) : [];
