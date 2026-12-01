@@ -54,7 +54,7 @@ export function applyEvent(event: Record<string, any>, items: Item[], nowIso: st
 /* ---------- correspondance camelCase ↔ colonnes ---------- */
 const COLS: Record<string, string> = { vintedId: "vinted_id", title: "title", price: "price", currency: "currency", brand: "brand", size: "size", status: "status", url: "url", photo: "photo", favourites: "favourites", views: "views",
   isSold: "is_sold", isReserved: "is_reserved", isHidden: "is_hidden", pieceId: "piece_id", saleStatus: "sale_status", transactionId: "transaction_id", trackingNumber: "tracking_number", buyer: "buyer", soldPrice: "sold_price",
-  payout: "payout", lotSize: "lot_size", shipBefore: "ship_before", soldAt: "sold_at", shippedAt: "shipped_at", completedAt: "completed_at", offersCount: "offers_count", messagesCount: "messages_count", lastOffer: "last_offer", missing: "missing", publishedAt: "published_at" };
+  payout: "payout", lotSize: "lot_size", shipBefore: "ship_before", soldAt: "sold_at", shippedAt: "shipped_at", completedAt: "completed_at", offersCount: "offers_count", messagesCount: "messages_count", lastOffer: "last_offer", missing: "missing", publishedAt: "published_at", firstSeenAt: "first_seen_at" };
 const REV: Record<string, string> = Object.fromEntries(Object.entries(COLS).map(([k, v]) => [v, k]));
 export const toDb = (p: Record<string, any>) => Object.fromEntries(Object.entries(p).filter(([k]) => COLS[k]).map(([k, v]) => [COLS[k], v]));
 export const fromDb = (row: Record<string, any>): Item => { const o: Item = {}; for (const [k, v] of Object.entries(row)) o[REV[k] || k] = typeof v === "string" && ["price", "sold_price", "payout", "last_offer"].includes(k) ? Number(v) : v; return o; };
@@ -94,6 +94,50 @@ export function validateSyncPayload(b: any): { ok: true; data: any } | { ok: fal
   }
   const ids = new Set(b.items.map((x: any) => x.vintedId)); if (ids.size !== b.items.length) return { ok: false, error: "annonces en double" };
   return { ok: true, data: b };
+}
+
+/* ---------- historique des ventes (extension, bouton « Synchroniser mes ventes passées ») ---------- */
+/** Validation stricte de l'envoi { kind: "sales", syncedAt, sales[] }. */
+export function validateSalesPayload(b: any): { ok: true; data: any } | { ok: false; error: string } {
+  if (!b || typeof b !== "object" || b.kind !== "sales") return { ok: false, error: "envoi de ventes attendu" };
+  if (!S(b.syncedAt, 40) || isNaN(Date.parse(b.syncedAt))) return { ok: false, error: "syncedAt invalide" };
+  if (!Array.isArray(b.sales) || b.sales.length > 10000) return { ok: false, error: "sales invalide (10 000 au plus)" };
+  for (let i = 0; i < b.sales.length; i++) {
+    const s = b.sales[i];
+    const ok = s && typeof s === "object" && S(s.transactionId, 30) && /^\d+$/.test(s.transactionId) && (s.itemId === null || (S(s.itemId, 30) && /^\d+$/.test(s.itemId))) && S(s.title, 500) && NN(s.price) && S(s.currency, 8)
+      && (s.date === null || (S(s.date, 40) && !isNaN(Date.parse(s.date)))) && S(s.status, 100) && (s.photo === null || (S(s.photo, 2000) && /^https:\/\//i.test(s.photo))) && SN(s.buyer, 100);
+    if (!ok) return { ok: false, error: "vente " + i + " invalide" };
+  }
+  return { ok: true, data: b };
+}
+const RANK: Record<string, number> = { sold: 1, label_created: 2, shipped: 3, awaiting_buyer_pickup: 4, completed: 5 };
+/** Statut affiché par Vinted → étape de vente de Max. Inconnu = « vendue ». */
+export const saleStatusFrom = (s: string) => /termin|finalis|complet|cl[oô]tur|done|success|succ[eè]s|r[ée]ussi/i.test(s) ? "completed" : /exp[ée]di|envoy|shipped|transit|livr|deliver/i.test(s) ? "shipped" : "sold";
+/** Fusionne l'historique des ventes dans les annonces connues. Les informations déjà présentes (souvent plus précises, venues des e-mails) ne sont jamais écrasées ;
+ *  l'étape de vente ne recule jamais. Une vente dont l'annonce n'est plus dans le dressing devient une annonce « vendue ». */
+export function mergeSales(items: Item[], sales: any[], nowIso: string): { updates: Update[]; inserts: Item[] } {
+  const updates: Update[] = [], inserts: Item[] = [], seen = new Set<string>();
+  for (const s of sales) {
+    const st = saleStatusFrom(s.status || ""), when = s.date || null;
+    const t = items.find((i) => s.itemId && i.vintedId === s.itemId) || items.find((i) => i.transactionId && i.transactionId === s.transactionId);
+    if (t) {
+      if (seen.has(t.vintedId)) continue; seen.add(t.vintedId);
+      const p: Record<string, any> = {};
+      if (!t.isSold) p.isSold = true;
+      if (!t.transactionId) p.transactionId = s.transactionId;
+      if (t.soldPrice == null && s.price != null) p.soldPrice = s.price;
+      if (!t.soldAt && when) p.soldAt = when;
+      if (!t.completedAt && when && st === "completed") p.completedAt = when;
+      if (!t.buyer && s.buyer) p.buyer = s.buyer;
+      if ((RANK[st] || 0) > (RANK[t.saleStatus] || 0)) p.saleStatus = st;
+      if (Object.keys(p).length) updates.push({ vintedId: t.vintedId, patch: p });
+    } else {
+      const id = s.itemId || "tx" + s.transactionId; if (seen.has(id)) continue; seen.add(id);
+      inserts.push({ vintedId: id, title: s.title || "", price: s.price, currency: s.currency || "EUR", photo: s.photo, isSold: true, saleStatus: st, transactionId: s.transactionId,
+        soldPrice: s.price, soldAt: when, completedAt: st === "completed" ? when : null, buyer: s.buyer, firstSeenAt: when || nowIso });
+    }
+  }
+  return { updates, inserts };
 }
 
 /* ---------- e-mails entrants : Cloudflare Email Routing (par défaut) ---------- */
