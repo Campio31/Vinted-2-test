@@ -2,7 +2,7 @@
 // Pas de JWT utilisateur : déployer avec --no-verify-jwt. Accès par « Authorization: Bearer <jeton Max> » dont le SHA-256 est comparé à vinted_connexions.token_hash.
 // Secrets : VINTED_EXTENSION_ORIGIN (ex. chrome-extension://abcdef…), SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY (fournis par Supabase).
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { sha256Hex, toDb, validateSyncPayload } from "../_shared/vintedLogic.ts";
+import { fromDb, mergeSales, sha256Hex, toDb, validateSalesPayload, validateSyncPayload } from "../_shared/vintedLogic.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const ORIGIN = Deno.env.get("VINTED_EXTENSION_ORIGIN") || "";
@@ -29,6 +29,16 @@ Deno.serve(async (req) => {
   const len = Number(req.headers.get("content-length") || 0); if (len > MAX_BYTES) return json(req, { error: "envoi trop volumineux" }, 413);
   const raw = await req.text(); if (raw.length > MAX_BYTES) return json(req, { error: "envoi trop volumineux" }, 413);
   let body: unknown; try { body = JSON.parse(raw); } catch { return json(req, { error: "JSON invalide" }, 400); }
+  // Historique des ventes : complète les annonces connues, ajoute les ventes d'annonces retirées du dressing. Le dressing n'est pas touché.
+  if ((body as { kind?: string })?.kind === "sales") {
+    const vs = validateSalesPayload(body); if (!vs.ok) return json(req, { error: "Données invalides : " + vs.error }, 400);
+    const { data: rows, error: e1 } = await db.from("vinted_annonces").select("vinted_id,transaction_id,is_sold,sold_price,sold_at,completed_at,buyer,sale_status").eq("user_id", uid).limit(20000);
+    if (e1) return json(req, { error: "base indisponible" }, 500);
+    const m = mergeSales((rows || []).map(fromDb), vs.data.sales, new Date().toISOString());
+    for (const u of m.updates) { const { error } = await db.from("vinted_annonces").update(toDb(u.patch)).eq("user_id", uid).eq("vinted_id", u.vintedId); if (error) return json(req, { error: "enregistrement impossible" }, 500); }
+    for (let i = 0; i < m.inserts.length; i += 500) { const { error } = await db.from("vinted_annonces").insert(m.inserts.slice(i, i + 500).map((x) => ({ user_id: uid, ...toDb(x) }))); if (error) return json(req, { error: "enregistrement impossible" }, 500); }
+    return json(req, { total: vs.data.sales.length, created: m.inserts.length, updated: m.updates.length });
+  }
   const v = validateSyncPayload(body); if (!v.ok) return json(req, { error: "Données invalides : " + v.error }, 400);
   const { vintedUserId, syncedAt, items } = v.data;
   const now = new Date().toISOString();
