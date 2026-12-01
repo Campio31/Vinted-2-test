@@ -1,0 +1,7 @@
+name = "max-vinted-email"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# Secrets (jamais dans ce fichier) :
+#   npx wrangler secret put MAX_FUNCTION_URL      → https://akbwyxbllrfeibmtwdbh.supabase.co/functions/v1/vinted-email
+#   npx wrangler secret put VINTED_EMAIL_SECRET   → la même valeur que le secret Supabase VINTED_EMAIL_SECRET
