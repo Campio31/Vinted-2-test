@@ -93,6 +93,7 @@ import './modules/bilan-tabs.js';
 import './modules/live-view.js';
 import './modules/reception-view.js';
 import './modules/close-view.js';
+import './modules/vinted-view.js';
 import './modules/fiches-hub.js';
 import './modules/setup-wizard.js';
 import './modules/tutorial.js';
