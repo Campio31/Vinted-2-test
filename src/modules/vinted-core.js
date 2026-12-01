@@ -39,6 +39,38 @@ export function bulkProposals(annonces, pieces, linked) {
   return cand.filter(c => byPiece[c.pieceId].length === 1).sort((x, y) => y.score - x.score);   /* une pièce visée par plusieurs annonces : on laisse choisir à la main */
 }
 
+/* ---------- importer le dressing Vinted dans le stock Max ---------- */
+/** Annonces à importer comme fiches : en ligne sur Vinted, pas encore liées, pas ignorées, pas vendues.
+    Cochée par défaut, sauf si l'annonce est masquée sur Vinted ou si une pièce ressemblante existe déjà dans Max (risque de doublon). */
+export function importCandidates(annonces, pieces, linked) {
+  return annonces.filter(a => !a.piece_id && !a.ignoree && !a.is_sold && a.sale_status !== 'completed' && !a.missing).map(a => {
+    const sim = suggestPieces(a, pieces, linked, 1)[0];
+    return { vintedId: a.vinted_id, checked: !a.is_hidden && !sim, reason: a.is_hidden ? 'masquee' : sim ? 'ressemble' : '', similarId: sim ? sim.id : null };
+  });
+}
+/** Mots du titre Vinted → catégorie et type de Max (catégories de form.js). Le premier mot trouvé gagne ; rien n'est deviné sans mot connu. */
+export const TITLE_RULES = [
+  ['sweat a capuche', 'Sweat', 'Sweat à capuche'], ['hoodie', 'Sweat', 'Sweat à capuche'], ['capuche', 'Sweat', 'Sweat à capuche'], ['col roule', 'Sweat', 'Pull Col Roulé'], ['demi zip', 'Sweat', 'Pull demi-zip'], ['half zip', 'Sweat', 'Pull demi-zip'],
+  ['col v', 'Sweat', 'V Col Pull'], ['pull', 'Sweat', 'Rond Col Pull'], ['sweat', 'Sweat', null], ['gilet', 'Sweat', null], ['survetement', 'Sweat', 'Survetements'],
+  ['t shirt', 'Tshirt', null], ['tee shirt', 'Tshirt', null], ['tshirt', 'Tshirt', null], ['chemise', 'Chemise', null], ['polo', 'Polo', null], ['maillot', 'Maillot', null],
+  ['doudoune', 'Veste', 'Doudoune'], ['parka', 'Veste', 'Parka'], ['polaire', 'Veste', 'Polaire'], ['blazer', 'Veste', 'Blazers'], ['bomber', 'Veste', 'Bomber'], ['manteau', 'Veste', 'Manteau long'],
+  ['coupe vent', 'Veste', 'Coupe-vent'], ['blouson', 'Veste', 'Blouson'], ['veste', 'Veste', null], ['jean', 'Pantalon', null], ['pantalon', 'Pantalon', null], ['short', 'Short', null], ['robe', 'RobeJupe', null], ['jupe', 'RobeJupe', null]];
+export function guessCategory(title, rules) {
+  const T = ' ' + normTxt(title) + ' ';
+  for (const [kw, cat, sub] of rules || TITLE_RULES) if (T.includes(' ' + kw + ' ') || T.includes(' ' + kw + 's ')) return sub ? { cat, sub } : { cat };
+  return null;
+}
+/** Fiche Max créée à partir d'une annonce Vinted. Identifiant stable (vt-<id Vinted>) : réimporter ne crée pas de doublon.
+    Le prix d'achat est inconnu (non renseigné, jamais 0) ; le prix Vinted devient le prix visé ; la date de première synchro sert d'entrée et de publication. */
+export function pieceFromAnnonce(a, o) {
+  const opt = o || {}, d = String(a.first_seen_at || new Date().toISOString()).slice(0, 10), price = a.price != null ? Number(a.price) : null;
+  const p = { id: 'vt-' + a.vinted_id, statut: a.is_hidden ? 'Pas Disponible' : 'Disponible', marque: a.brand || undefined, taille: a.size || undefined, pvise: isFinite(price) ? price : undefined,
+    entree: d, pub: d, note: a.title || undefined, cree: opt.now || Date.now(), vinted: { id: a.vinted_id, url: a.url || null, photo: a.photo || null } };
+  const g = guessCategory(a.title, opt.rules); if (g) { p.cat = g.cat; if (g.sub) p.sub = g.sub; }
+  if (opt.code) p.code = opt.code;
+  Object.keys(p).forEach(k => p[k] === undefined && delete p[k]); return p;
+}
+
 /** Date AAAA-MM-JJ (heure de Paris) d'un horodatage ISO, comme `dv` dans Max. */
 export const parisDate = iso => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
 /** Champs de vente pour une annonce Vinted terminée (même règle que le serveur). */

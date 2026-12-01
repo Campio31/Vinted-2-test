@@ -2,6 +2,7 @@ import { app } from '../state.js';
 import { $, esc, eur, fd } from './core.js';
 import { TI, TOOLS, sheetHead, showSheet } from './tools-index.js';
 import * as V from './vinted-core.js';
+import { genCode } from './form.js';
 
 /* ---------- Synchro Vinted : écrans ---------- */
 /* Réglages (jeton, adresse de réception, transfert Gmail, extension), À associer, Activité, Achats ; compteurs sur la fiche d'une pièce liée.
@@ -46,10 +47,13 @@ const t_ = (s, o) => t(s, o);
 function render(loading) {
   const T = [['reglages', 'Réglages'], ['associer', 'À associer'], ['activite', 'Activité'], ['achats', 'Achats']], n = toAssociate().length;
   const tabs = `<div class="chips" style="margin-bottom:12px">${T.map(([k, l]) => `<button type="button" class="chip${tab === k ? ' on' : ''}" data-vt="tab" data-v="${k}">${t(l)}${k === 'associer' && n ? ' · ' + n : ''}</button>`).join('')}</div>`;
-  const body = loading && !cache.at ? `<div class="hint">${t('Chargement…')}</div>` : tab === 'masse' && bulk ? bulkHTML() : tab === 'reglages' ? reglagesHTML() : tab === 'associer' ? associerHTML() : tab === 'activite' ? activiteHTML() : achatsHTML();
+  const body = loading && !cache.at ? `<div class="hint">${t('Chargement…')}</div>` : tab === 'masse' && bulk ? bulkHTML() : tab === 'import' && imp ? impHTML() : tab === 'reglages' ? reglagesHTML() : tab === 'associer' ? associerHTML() : tab === 'activite' ? activiteHTML() : achatsHTML();
   showSheet(sheetHead(t('Vinted')) + tabs + (err ? `<div class="hint" style="color:var(--red);margin-bottom:8px">${esc(err)}</div>` : '') + body);
   $('shc').onclick = onClick;
-  $('shc').onchange = e => { const k = e.target.dataset && e.target.dataset.bk; if (!k || !bulk) return; if (e.target.checked) bulk.on.add(k); else bulk.on.delete(k); const b = document.querySelector('#shc [data-vt="bkgo"]'), n = bulk.on.size; if (b) { b.textContent = t('Associer les {n} cochée(s)', { n }); b.disabled = !n; } };
+  $('shc').onchange = e => {
+    if (imp && e.target.id === 'vt_iph') { imp.photos = e.target.checked; return; }
+    const ik = e.target.dataset && e.target.dataset.ik; if (ik && imp) { if (e.target.checked) imp.on.add(ik); else imp.on.delete(ik); const b = document.querySelector('#shc [data-vt="ikgo"]'); if (b) { b.textContent = t('Importer les {n} cochée(s)', { n: imp.on.size }); b.disabled = !imp.on.size; } return; }
+    const k = e.target.dataset && e.target.dataset.bk; if (!k || !bulk) return; if (e.target.checked) bulk.on.add(k); else bulk.on.delete(k); const b = document.querySelector('#shc [data-vt="bkgo"]'), n = bulk.on.size; if (b) { b.textContent = t('Associer les {n} cochée(s)', { n }); b.disabled = !n; } };
 }
 
 /* ---- Réglages › Vinted ---- */
@@ -81,8 +85,9 @@ const toAssociate = () => cache.ann.filter(a => !a.piece_id && !a.ignoree && (a.
 function associerHTML() {
   const L = toAssociate().sort((x, y) => (y.sale_status === 'completed') - (x.sale_status === 'completed') || String(y.last_seen_at).localeCompare(String(x.last_seen_at))), linked = linkedIds();
   if (!L.length) return `<div class="empty">${t('Rien à associer : toutes tes annonces sont liées ou ignorées.')}</div>`;
-  const props = V.bulkProposals(L, app.P, linked);
-  const top = `<div class="card" style="border-color:#2F6FDE">${props.length ? `<b>${t('{n} association(s) sûre(s) proposée(s)', { n: props.length })}</b><div class="hint">${t('Même marque et même taille, une seule pièce possible. Tu relis la liste, tu décoches ce qui ne va pas, puis tu valides en une fois.')}</div><button type="button" class="btn mint" data-vt="bulk" style="width:100%;margin-top:6px">${t('Revoir et tout associer')}</button>`
+  const props = V.bulkProposals(L, app.P, linked), imps = V.importCandidates(L, app.P, linked);
+  const impCard = imps.length ? `<div class="card" style="border-color:#1D9E75"><b>${t('Importer ton dressing dans ton stock')}</b><div class="hint">${t('Crée une fiche Max pour chaque annonce Vinted qui n\'en a pas encore ({n}), déjà reliée à l\'annonce : marque, taille, prix, photo et titre. Tu relis la liste avant de valider.', { n: imps.length })}</div><button type="button" class="btn mint" data-vt="imp" style="width:100%;margin-top:6px">${t('Importer dans mon stock')}</button></div>` : '';
+  const top = impCard + `<div class="card" style="border-color:#2F6FDE">${props.length ? `<b>${t('{n} association(s) sûre(s) proposée(s)', { n: props.length })}</b><div class="hint">${t('Même marque et même taille, une seule pièce possible. Tu relis la liste, tu décoches ce qui ne va pas, puis tu valides en une fois.')}</div><button type="button" class="btn mint" data-vt="bulk" style="width:100%;margin-top:6px">${t('Revoir et tout associer')}</button>`
     : `<div class="hint">${t('Aucune association sûre pour l\'instant : il faut la même marque et la même taille dans Max que sur Vinted.')}</div>`}</div>`;
   return top + `<p class="sub">${t('Relie chaque annonce Vinted à sa pièce dans Max. Max propose, tu confirmes : rien n\'est lié automatiquement.')}</p>` + L.slice(0, 60).map(a => {
     const sug = V.suggestPieces(a, app.P, linked, 4), opts = sug.map(s => { const p = app.P.find(x => x.id === s.id); return `<option value="${esc(s.id)}">${esc([p.code, p.marque, p.sub || p.cat, p.taille].filter(Boolean).join(' · '))} (${s.why.map(w => t(w)).join(', ')})</option>`; }).join('');
@@ -122,6 +127,47 @@ async function bulkGo() {
   }
   busy = false; bulk = null; tab = 'associer';
   app.toast(t('{a} annonce(s) associée(s)', { a: ok }) + (sold ? ' · ' + t('{n} pièce(s) passée(s) en « Vendu »', { n: sold }) : '') + (ko ? ' · ' + t('{n} non associée(s)', { n: ko }) : ''));
+  render();
+}
+/* ---- Importer le dressing dans le stock : relecture puis création des fiches ---- */
+let imp = null;
+const REASON = { masquee: 'masquée sur Vinted', ressemble: 'une pièce ressemblante existe déjà : risque de doublon' };
+function impHTML() {
+  const n = imp.on.size;
+  const rows = imp.list.map(x => { const a = cache.ann.find(q => q.vinted_id === x.vintedId); if (!a) return ''; const sim = x.similarId && app.P.find(q => q.id === x.similarId);
+    return `<label class="chk cfr" style="margin:0 0 8px"><input type="checkbox" data-ik="${esc(x.vintedId)}"${imp.on.has(x.vintedId) ? ' checked' : ''}><span><b>${esc(a.title)}</b><small>${esc([a.brand, a.size, a.price != null ? money(a.price) : ''].filter(Boolean).join(' · '))}${x.reason ? ' · ' + t(REASON[x.reason]) + (sim ? ' (' + esc(pieceLabel(sim)) + ')' : '') : ''}</small></span></label>`; }).join('');
+  return `<button type="button" class="chip sm" data-vt="tab" data-v="associer" style="margin-bottom:10px">‹ ${t('À associer')}</button>
+  <p class="sub">${t('Chaque annonce cochée devient une fiche de ton stock, reliée à l\'annonce. Le prix Vinted devient le prix visé ; le prix d\'achat reste à compléter.')}</p>
+  <div class="acts two" style="margin:0 0 10px"><button type="button" class="btn sm sec" data-vt="ikall">${t('Tout cocher')}</button><button type="button" class="btn sm sec" data-vt="iknone">${t('Tout décocher')}</button></div>
+  <label class="chk cfr" style="margin:0 0 10px"><input type="checkbox" id="vt_iph"${imp.photos ? ' checked' : ''}><span><b>${t('Récupérer aussi les photos')}</b><small>${t('Plus long. Si une photo ne peut pas être récupérée, la fiche est créée sans.')}</small></span></label>
+  <div class="card">${rows}</div>
+  <button type="button" class="btn mint" data-vt="ikgo" style="width:100%"${n && !busy ? '' : ' disabled'}>${busy ? t('Import en cours… {a}/{b}', { a: imp.done || 0, b: n }) : t('Importer les {n} cochée(s)', { n })}</button>`;
+}
+/* Les images de Vinted ne se téléchargent pas depuis le navigateur (pas d'autorisation CORS) : la fonction serveur « vinted-photo » les copie
+   dans le stockage photos du compte, par paquets de 20 ; l'appli les affiche ensuite comme toutes les photos synchronisées. */
+async function importPhotos(vids) {
+  const got = {};
+  for (let i = 0; i < vids.length; i += 20) {
+    try { const r = await app.sb.functions.invoke('vinted-photo', { body: { ids: vids.slice(i, i + 20) } }); if (r.data && r.data.photos) Object.assign(got, r.data.photos); } catch (e) { /* paquet ignoré */ }
+  }
+  return got;
+}
+async function impGo() {
+  busy = true; imp.done = 0; render(); let made = 0, ko = 0, noPh = 0; const created = [];
+  for (const vid of [...imp.on]) {
+    const a = cache.ann.find(q => q.vinted_id === vid); if (!a || a.piece_id) { ko++; continue; }
+    let p = app.P.find(q => q.id === 'vt-' + vid);                                   /* déjà importée (essai précédent) : on la relie seulement */
+    if (!p) { p = app.save(V.pieceFromAnnonce(a, { now: Date.now(), code: genCode({}) })) || p; made++; if (a.photo) created.push(vid); }
+    const r = await doLink(a, p); if (r.error) ko++;
+    imp.done++; const b = document.querySelector('#shc [data-vt="ikgo"]'); if (b) b.textContent = t('Import en cours… {a}/{b}', { a: imp.done, b: imp.on.size });
+  }
+  if (imp.photos && created.length) {
+    const b = document.querySelector('#shc [data-vt="ikgo"]'); if (b) b.textContent = t('Récupération des photos…');
+    const got = await importPhotos(created);
+    created.forEach(vid => { const p = app.P.find(q => q.id === 'vt-' + vid); if (got[vid] && p) app.save(Object.assign({}, p, { photo: got[vid] })); else noPh++; });
+  }
+  busy = false; imp = null; tab = 'associer';
+  app.toast(t('{n} fiche(s) créée(s) dans ton stock', { n: made }) + (noPh ? ' · ' + t('{n} sans photo', { n: noPh }) : '') + (ko ? ' · ' + t('{n} non importée(s)', { n: ko }) : ''));
   render();
 }
 /* ---- Activité ---- */
@@ -168,7 +214,11 @@ app.openSheet = function (id, m) {
 
 async function onClick(e) {
   const b = e.target.closest('[data-vt]'); if (!b) return; const a = b.dataset.vt, v = b.dataset.v, sb = app.sb;
-  if (a === 'tab') { tab = v; bulk = null; return render(); }
+  if (a === 'tab') { if (busy) return; tab = v; bulk = null; imp = null; return render(); }
+  if (a === 'imp') { const list = V.importCandidates(toAssociate(), app.P, linkedIds()); imp = { list, on: new Set(list.filter(x => x.checked).map(x => x.vintedId)), photos: true, done: 0 }; tab = 'import'; return render(); }
+  if (a === 'ikall' && imp) { imp.list.forEach(x => imp.on.add(x.vintedId)); return render(); }
+  if (a === 'iknone' && imp) { imp.on.clear(); return render(); }
+  if (a === 'ikgo' && imp && !busy) return impGo();
   if (a === 'bulk') { const list = V.bulkProposals(toAssociate(), app.P, linkedIds()); bulk = { list, on: new Set(list.filter(x => !x.sells).map(x => x.vintedId)) }; tab = 'masse'; return render(); }
   if (a === 'bkall' && bulk) { bulk.list.forEach(x => bulk.on.add(x.vintedId)); return render(); }
   if (a === 'bknone' && bulk) { bulk.on.clear(); return render(); }
@@ -207,6 +257,14 @@ if (typeof window !== 'undefined' && window.K) {
     ["Lien d'installation pas encore disponible.", "Install link not available yet.", "Link di installazione non ancora disponibile.", "Enlace de instalación aún no disponible.", "Installationslink noch nicht verfügbar."], ["Vinted ne publie pas cette interface : elle peut changer ou être interdite par ses conditions. Utilise-la avec modération.", "Vinted does not publish this interface: it may change or be forbidden by its terms. Use it sparingly.", "Vinted non pubblica questa interfaccia: può cambiare o essere vietata dalle sue condizioni. Usala con moderazione.", "Vinted no publica esta interfaz: puede cambiar o estar prohibida por sus condiciones. Úsala con moderación.", "Vinted veröffentlicht diese Schnittstelle nicht: Sie kann sich ändern oder durch die Bedingungen verboten sein. Sparsam nutzen."],
     ["Adresse de réception des e-mails", "E-mail receiving address", "Indirizzo di ricezione delle e-mail", "Dirección de recepción de correos", "Empfangsadresse für E-Mails"], ["Tes e-mails Vinted (ventes, bordereaux, offres, achats) transférés à cette adresse mettent Max à jour tout seul.", "Your Vinted e-mails (sales, labels, offers, purchases) forwarded to this address update Max automatically.", "Le e-mail Vinted (vendite, etichette, offerte, acquisti) inoltrate a questo indirizzo aggiornano Max da sole.", "Tus correos de Vinted (ventas, etiquetas, ofertas, compras) reenviados a esta dirección actualizan Max solos.", "Deine an diese Adresse weitergeleiteten Vinted-E-Mails (Verkäufe, Etiketten, Angebote, Käufe) aktualisieren Max automatisch."],
     ["Génère d'abord ton jeton : l'adresse est créée en même temps.", "Generate your token first: the address is created at the same time.", "Genera prima il token: l'indirizzo viene creato insieme.", "Genera primero tu token: la dirección se crea a la vez.", "Erzeuge zuerst deinen Token: Die Adresse wird gleichzeitig angelegt."], ["Copier l'adresse", "Copy the address", "Copia l'indirizzo", "Copiar la dirección", "Adresse kopieren"], ["Réception des e-mails pas encore configurée sur le serveur.", "E-mail receiving not yet set up on the server.", "Ricezione e-mail non ancora configurata sul server.", "Recepción de correos aún no configurada en el servidor.", "E-Mail-Empfang auf dem Server noch nicht eingerichtet."],
+    ["Importer ton dressing dans ton stock", "Import your wardrobe into your stock", "Importa il guardaroba nel tuo stock", "Importar tu armario a tu stock", "Kleiderschrank in den Bestand importieren"],
+    ["Crée une fiche Max pour chaque annonce Vinted qui n'en a pas encore ({n}), déjà reliée à l'annonce : marque, taille, prix, photo et titre. Tu relis la liste avant de valider.", "Creates a Max listing for each Vinted listing that has none yet ({n}), already linked: brand, size, price, photo and title. You review the list before confirming.", "Crea una scheda Max per ogni annuncio Vinted che non ne ha ancora ({n}), già collegata: marca, taglia, prezzo, foto e titolo. Rileggi l'elenco prima di confermare.", "Crea una ficha Max por cada anuncio de Vinted que aún no tiene ({n}), ya vinculada: marca, talla, precio, foto y título. Revisas la lista antes de validar.", "Legt für jede Vinted-Anzeige ohne Teil ({n}) einen Max-Artikel an, bereits verknüpft: Marke, Größe, Preis, Foto und Titel. Du prüfst die Liste vor dem Bestätigen."],
+    ["Importer dans mon stock", "Import into my stock", "Importa nel mio stock", "Importar a mi stock", "In meinen Bestand importieren"], ["masquée sur Vinted", "hidden on Vinted", "nascosto su Vinted", "oculto en Vinted", "auf Vinted verborgen"], ["une pièce ressemblante existe déjà : risque de doublon", "a similar piece already exists: risk of duplicate", "esiste già un pezzo simile: rischio di doppione", "ya existe una pieza parecida: riesgo de duplicado", "ein ähnliches Teil existiert bereits: Duplikatgefahr"],
+    ["Chaque annonce cochée devient une fiche de ton stock, reliée à l'annonce. Le prix Vinted devient le prix visé ; le prix d'achat reste à compléter.", "Each ticked listing becomes a piece in your stock, linked to it. The Vinted price becomes the target price; the purchase price is left to fill in.", "Ogni annuncio spuntato diventa una scheda del tuo stock, collegata. Il prezzo Vinted diventa il prezzo obiettivo; il prezzo d'acquisto resta da completare.", "Cada anuncio marcado se convierte en una ficha de tu stock, vinculada. El precio de Vinted pasa a ser el precio objetivo; el precio de compra queda por completar.", "Jede angehakte Anzeige wird ein verknüpfter Artikel im Bestand. Der Vinted-Preis wird Zielpreis; der Einkaufspreis bleibt auszufüllen."],
+    ["Récupérer aussi les photos", "Also fetch the photos", "Recupera anche le foto", "Recuperar también las fotos", "Auch die Fotos holen"], ["Plus long. Si une photo ne peut pas être récupérée, la fiche est créée sans.", "Slower. If a photo cannot be fetched, the piece is created without it.", "Più lungo. Se una foto non può essere recuperata, la scheda viene creata senza.", "Más lento. Si una foto no se puede recuperar, la ficha se crea sin ella.", "Langsamer. Kann ein Foto nicht geholt werden, wird der Artikel ohne angelegt."],
+    ["Récupération des photos…", "Fetching photos…", "Recupero delle foto…", "Recuperando las fotos…", "Fotos werden geholt…"],
+    ["Import en cours… {a}/{b}", "Importing… {a}/{b}", "Importazione… {a}/{b}", "Importando… {a}/{b}", "Import läuft… {a}/{b}"], ["Importer les {n} cochée(s)", "Import the {n} ticked", "Importa i {n} spuntati", "Importar las {n} marcadas", "Die {n} angehakten importieren"],
+    ["{n} fiche(s) créée(s) dans ton stock", "{n} piece(s) created in your stock", "{n} scheda/e creata/e nel tuo stock", "{n} ficha(s) creada(s) en tu stock", "{n} Artikel im Bestand angelegt"], ["{n} sans photo", "{n} without photo", "{n} senza foto", "{n} sin foto", "{n} ohne Foto"], ["{n} non importée(s)", "{n} not imported", "{n} non importato/i", "{n} no importada(s)", "{n} nicht importiert"],
     ["{n} association(s) sûre(s) proposée(s)", "{n} safe link(s) proposed", "{n} collegamento/i sicuro/i proposto/i", "{n} asociación(es) segura(s) propuesta(s)", "{n} sichere Zuordnung(en) vorgeschlagen"],
     ["Même marque et même taille, une seule pièce possible. Tu relis la liste, tu décoches ce qui ne va pas, puis tu valides en une fois.", "Same brand and same size, only one possible piece. Review the list, untick what is wrong, then confirm in one go.", "Stessa marca e stessa taglia, un solo pezzo possibile. Rileggi l'elenco, togli la spunta a ciò che non va, poi conferma in una volta.", "Misma marca y misma talla, una sola pieza posible. Revisa la lista, desmarca lo que no cuadre y valida de una vez.", "Gleiche Marke und Größe, nur ein mögliches Teil. Prüfe die Liste, entferne Falsches und bestätige alles auf einmal."],
     ["Revoir et tout associer", "Review and link all", "Rivedi e collega tutto", "Revisar y asociar todo", "Prüfen und alle verknüpfen"], ["Aucune association sûre pour l'instant : il faut la même marque et la même taille dans Max que sur Vinted.", "No safe link yet: Max and Vinted need the same brand and size.", "Nessun collegamento sicuro per ora: servono stessa marca e stessa taglia in Max e su Vinted.", "Ninguna asociación segura por ahora: hace falta la misma marca y talla en Max y en Vinted.", "Noch keine sichere Zuordnung: Max und Vinted brauchen dieselbe Marke und Größe."],
