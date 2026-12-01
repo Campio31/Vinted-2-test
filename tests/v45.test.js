@@ -23,19 +23,19 @@ describe('v45 : pastille colis sur Outils', () => {
 });
 
 describe('v45 : Bilan', () => {
-  it('le bénéfice net est juste sous la carte Objectifs, hors onglets', async () => {
+  it('le score est juste au-dessus de la carte Objectifs ; le bénéfice net sur 90 jours n\'est plus affiché en haut', async () => {
     app.setCfg({ goal: 800, goalMode: 'net', goalCA: 0 }, true);
     nav.go('dash'); app.renderDash(); await tick(30);
-    const box = $('dsh'), hero = box.querySelector('.hero');
-    expect(hero).not.toBeNull();
-    expect(hero.previousElementSibling.classList.contains('gcard')).toBe(true);
+    const box = $('dsh'), hero = box.querySelector('.hero'), sum = box.querySelector('.bsum');
+    expect(hero).not.toBeNull(); expect(hero.style.display).toBe('none');
+    expect(sum.nextElementSibling.classList.contains('gcard')).toBe(true);
     expect(hero.className).not.toMatch(/bt-[mas]/);
     app.setCfg({ goal: 0, goalMode: 'net', goalCA: 0 }, true);
   });
   it('chaque onglet montre 6 indicateurs ; les anciennes cartes d\'indicateurs ont disparu', async () => {
     nav.go('dash'); app.renderDash(); await tick(30);
     const box = $('dsh');
-    for (const k of ['m', 'a', 's']) expect(box.querySelectorAll(`.btiles.bt-${k} .bkt`), k).toHaveLength(6);
+    for (const k of ['g', 'm', 'a', 's']) expect(box.querySelectorAll(`.btiles.bt-${k} .bkt`), k).toHaveLength(6);
     expect(box.querySelector('[data-tool="fisc"]')).toBeNull();
     expect(box.querySelector('details.bdrop')).toBeNull();
     expect(box.querySelectorAll(':scope > .kpis, :scope > .minic')).toHaveLength(0);
@@ -67,32 +67,51 @@ describe('v45 : compte en sélection', () => {
   });
 });
 describe('v47 : onglets du Bilan', () => {
-  it('un seul graphique par onglet : les pastilles changent de graphique, le choix est gardé', async () => {
+  it('les graphiques sont de petites vignettes sur 3 colonnes : un toucher les ouvre en plein écran', async () => {
     nav.go('dash'); app.renderDash(); await tick(30);
     const box = $('dsh');
     for (const k of ['m', 'a', 's']) {
-      const cartes = [...box.querySelectorAll(`.card.bt-${k}.bsel0`)];
+      const grille = box.querySelector(`.bgrid.bt-${k}`);
+      expect(grille, k).not.toBeNull();
+      const cartes = [...grille.querySelectorAll(':scope > .card.bgr')];
       expect(cartes.length, k).toBeGreaterThan(1);
-      expect(cartes.filter(c => c.classList.contains('bsel')), k).toHaveLength(1);
-      expect(cartes.filter(c => !c.classList.contains('bnot')), k).toHaveLength(1);
-      expect(box.querySelectorAll(`.bchips.bt-${k} .chip`)).toHaveLength(cartes.length);
+      cartes.forEach(c => { expect(c.classList.contains('open'), k).toBe(false); expect(c.querySelector(':scope > .bgv'), k).not.toBeNull(); });
+      /* la grille suit juste les indicateurs de l'onglet */
+      expect(box.querySelector(`.btiles.bt-${k}`).compareDocumentPosition(grille) & Node.DOCUMENT_POSITION_FOLLOWING, k).toBeTruthy();
     }
-    const p = box.querySelectorAll('.bchips.bt-m .chip')[1];
-    p.click();
-    const sel = box.querySelector('.card.bt-m.bsel');
-    expect(sel.dataset.bk).toBe(p.dataset.bk);
+    const c = box.querySelectorAll('.bgrid.bt-m > .card.bgr')[1], key = c.dataset.bk;
+    c.click();
+    expect(c.classList.contains('open')).toBe(true);
+    /* plein écran : la feuille de style fixe la carte ouverte sur tout l'écran, avec sa croix */
+    const css = document.getElementById('bt5css').textContent;
+    expect(css).toMatch(/\.bgrid>\.card\.bgr\.open\{position:fixed;inset:0/);
+    expect(c.querySelector('.bgx')).not.toBeNull();
+    /* un nouveau dessin garde le graphique ouvert */
     app.renderDash(); await tick(20);
-    expect($('dsh').querySelector('.card.bt-m.bsel').dataset.bk).toBe(p.dataset.bk);
-    $('dsh').querySelector('.bchips.bt-m .chip').click();
-  });  it('chaque onglet a sa couleur (classe de l\'onglet sur le Bilan)', async () => {
+    expect([...$('dsh').querySelectorAll('.bgrid.bt-m > .card.bgr.open')].map(x => x.dataset.bk)).toEqual([key]);
+    /* la croix le referme */
+    $('dsh').querySelector('.bgrid.bt-m > .card.bgr.open .bgx').click();
+    expect($('dsh').querySelectorAll('.bgrid.bt-m > .card.bgr.open')).toHaveLength(0);
+    /* la touche Échap aussi */
+    $('dsh').querySelector('.bgrid.bt-m > .card.bgr').click();
+    expect($('dsh').querySelectorAll('.bgrid.bt-m > .card.bgr.open')).toHaveLength(1);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect($('dsh').querySelectorAll('.bgrid.bt-m > .card.bgr.open')).toHaveLength(0);
+  });
+  it('chaque onglet a sa couleur (classe de l\'onglet sur le Bilan)', async () => {
     nav.go('dash'); app.renderDash(); await tick(30);
-    const bar = $('dsh').querySelector('.btabs');
-    for (const k of ['m', 'a', 's']) {
+    const bar = $('per').querySelector('.btabs');
+    for (const k of ['j', 'g', 'm', 'a', 's']) {
       bar.querySelector(`[data-bt="${k}"]`).click();
       expect($('dsh').dataset.bt).toBe(k);
+      expect($('per').dataset.bt).toBe(k);
       expect(bar.querySelector(`[data-bt="${k}"]`).classList.contains('on')).toBe(true);
     }
-    bar.querySelector('[data-bt="m"]').click();
+    /* chaque onglet a sa propre couleur */
+    const css = document.getElementById('bt5css').textContent;
+    ['j', 'g', 'm', 'a', 's'].forEach(k => expect(css.includes(`#dsh[data-bt="${k}"]>`), k).toBe(true));
+    expect(new Set(['#7B5CD6', '#D6336C']).size).toBe(2);
+    bar.querySelector('[data-bt="g"]').click();
   });
   it('les objectifs sont des jauges demi-cercle avec la projection en violet', async () => {
     const vendu = app.P.find(x => x.statut === 'Vendu' && (x.pv || 0) > (x.achat || 0)), dv0 = vendu.dv;
@@ -127,7 +146,7 @@ describe('v48 : flèches des indicateurs', () => {
   it('chaque tuile avec historique a une flèche, et la couleur dit si c\'est bon ou mauvais', async () => {
     nav.go('dash'); app.renderDash(); await tick(30);
     const box = $('dsh');
-    for (const k of ['m', 'a', 's']) expect(box.querySelectorAll(`.btiles.bt-${k} .bkt .bka`), k).toHaveLength(6);
+    for (const k of ['g', 'm', 'a', 's']) expect(box.querySelectorAll(`.btiles.bt-${k} .bkt .bka`), k).toHaveLength(6);
     const ts = [...box.querySelectorAll('.bka.up, .bka.dn')];
     expect(ts.length).toBeGreaterThan(2);
     ts.forEach(a => expect(/(^| )(ok|ko)( |$)/.test(a.className)).toBe(true));

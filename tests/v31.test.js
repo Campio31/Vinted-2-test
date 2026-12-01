@@ -71,10 +71,9 @@ describe('Bilan : toutes les cartes se replient', () => {
       const card = document.querySelector(`#dsh [data-ck="${k}"]`);
       const h = card.querySelector('h3[data-sec]');
       expect(h, k).toBeTruthy();
-      const chip = document.querySelector(`#dsh [data-bp][data-bk="${k}"]`);
-      expect(chip, k).toBeTruthy();
-      chip.click();
-      expect(card.classList.contains('bsel'), k).toBe(true);
+      expect(card.classList.contains('bgr'), k).toBe(true);
+      card.click();
+      expect(card.classList.contains('open'), k).toBe(true);
     }
   });
 });
