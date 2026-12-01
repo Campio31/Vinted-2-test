@@ -10,7 +10,7 @@ import * as V from './vinted-core.js';
 
 /* Domaine de réception Cloudflare, sous la forme « @tondomaine.fr » (chaque utilisateur reçoit <inbox_id>@tondomaine.fr), à remplir une fois
    Email Routing configuré. Ce n'est pas un secret. (Avec Postmark : « 1a2b3c@inbound.postmarkapp.com ».) */
-export const VINTED_INBOUND_BASE = '';
+export const VINTED_INBOUND_BASE = '@synoshops.com';
 /* Lien d'installation de l'extension (Chrome Web Store ou page d'aide), à remplir après publication. */
 export const VINTED_EXTENSION_URL = '';
 
