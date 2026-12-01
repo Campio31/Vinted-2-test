@@ -63,12 +63,26 @@ export function guessCategory(title, rules) {
 /** Fiche Max créée à partir d'une annonce Vinted. Identifiant stable (vt-<id Vinted>) : réimporter ne crée pas de doublon.
     Le prix d'achat est inconnu (non renseigné, jamais 0) ; le prix Vinted devient le prix visé ; la date de première synchro sert d'entrée et de publication. */
 export function pieceFromAnnonce(a, o) {
-  const opt = o || {}, d = String(a.first_seen_at || new Date().toISOString()).slice(0, 10), price = a.price != null ? Number(a.price) : null;
+  const opt = o || {}, d = a.published_at ? parisDate(a.published_at) : String(a.first_seen_at || new Date().toISOString()).slice(0, 10), price = a.price != null ? Number(a.price) : null;
   const p = { id: 'vt-' + a.vinted_id, statut: a.is_hidden ? 'Pas Disponible' : 'Disponible', marque: a.brand || undefined, taille: a.size || undefined, pvise: isFinite(price) ? price : undefined,
     entree: d, pub: d, note: a.title || undefined, cree: opt.now || Date.now(), vinted: { id: a.vinted_id, url: a.url || null, photo: a.photo || null } };
   const g = guessCategory(a.title, opt.rules); if (g) { p.cat = g.cat; if (g.sub) p.sub = g.sub; }
   if (opt.code) p.code = opt.code;
   Object.keys(p).forEach(k => p[k] === undefined && delete p[k]); return p;
+}
+
+/** Fiches importées dont la date de publication est encore celle de la première synchro (faute de mieux) alors que Vinted a fourni la vraie date.
+    Seules les fiches créées par l'import (vt-…) et dont la date n'a pas été modifiée à la main sont corrigées. Renvoie [{ id, pub, entree }]. */
+export function dateFixes(annonces, pieces) {
+  const out = [];
+  annonces.forEach(a => {
+    if (!a.published_at || !a.piece_id || a.piece_id !== 'vt-' + a.vinted_id) return;
+    const p = pieces.find(x => x.id === a.piece_id); if (!p) return;
+    const first = String(a.first_seen_at || '').slice(0, 10), real = parisDate(a.published_at);
+    if (p.pub !== first || real === first) return;                 /* déjà corrigée, ou modifiée à la main, ou identique */
+    out.push({ id: p.id, pub: real, entree: p.entree === first ? real : p.entree });
+  });
+  return out;
 }
 
 /** Date AAAA-MM-JJ (heure de Paris) d'un horodatage ISO, comme `dv` dans Max. */

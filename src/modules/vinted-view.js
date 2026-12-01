@@ -40,7 +40,7 @@ export async function openVinted(t) {
   if (t) tab = t;
   if (!ready()) { showSheet(sheetHead(t_('Vinted')) + `<div class="empty">${t_('Connecte-toi à ton compte Max (Réglages) pour utiliser la synchro Vinted : elle passe par le serveur.')}</div>`); return; }
   render(true);
-  try { await load(); err = ''; await guard(); } catch (e) { err = t_('Lecture impossible : {e}', { e: e && e.message || '' }); }
+  try { await load(); err = ''; await guard(); fixDates(); } catch (e) { err = t_('Lecture impossible : {e}', { e: e && e.message || '' }); }
   render();
 }
 const t_ = (s, o) => t(s, o);
@@ -187,6 +187,13 @@ function achatsHTML() {
     <div class="hint" style="color:${late ? 'var(--red)' : 'inherit'}">${t('À retirer avant le {d}', { d: dt(h.pickup_before) })}${h.tracking_number ? ' · ' + esc(h.tracking_number) : ''}</div><button type="button" class="btn sm sec" data-vt="retire" data-v="${h.id}">${t('Retiré')}</button></div>`; }).join('');
 }
 
+/* ---- dates de publication : les fiches importées avant que l'extension lise la vraie date sont corrigées ---- */
+export function fixDates() {
+  const L = V.dateFixes(cache.ann, app.P); if (!L.length) return 0;
+  L.forEach(f => { const p = app.P.find(x => x.id === f.id); if (p) app.save(Object.assign({}, p, { pub: f.pub, entree: f.entree })); });
+  app.toast(t('{n} date(s) de publication corrigée(s) d\'après Vinted', { n: L.length })); return L.length;
+}
+
 /* ---- garde : la vente écrite par le serveur n'est jamais perdue ---- */
 /* Si une modification faite sur un appareil part après que le serveur a passé une pièce en « Vendu », elle peut l'écraser. Tant que l'appli n'a pas
    accusé réception (app_ack), elle réapplique la vente en local ; la synchronisation habituelle la renvoie ensuite au serveur. */
@@ -262,6 +269,7 @@ if (typeof window !== 'undefined' && window.K) {
     ["Importer dans mon stock", "Import into my stock", "Importa nel mio stock", "Importar a mi stock", "In meinen Bestand importieren"], ["masquée sur Vinted", "hidden on Vinted", "nascosto su Vinted", "oculto en Vinted", "auf Vinted verborgen"], ["une pièce ressemblante existe déjà : risque de doublon", "a similar piece already exists: risk of duplicate", "esiste già un pezzo simile: rischio di doppione", "ya existe una pieza parecida: riesgo de duplicado", "ein ähnliches Teil existiert bereits: Duplikatgefahr"],
     ["Chaque annonce cochée devient une fiche de ton stock, reliée à l'annonce. Le prix Vinted devient le prix visé ; le prix d'achat reste à compléter.", "Each ticked listing becomes a piece in your stock, linked to it. The Vinted price becomes the target price; the purchase price is left to fill in.", "Ogni annuncio spuntato diventa una scheda del tuo stock, collegata. Il prezzo Vinted diventa il prezzo obiettivo; il prezzo d'acquisto resta da completare.", "Cada anuncio marcado se convierte en una ficha de tu stock, vinculada. El precio de Vinted pasa a ser el precio objetivo; el precio de compra queda por completar.", "Jede angehakte Anzeige wird ein verknüpfter Artikel im Bestand. Der Vinted-Preis wird Zielpreis; der Einkaufspreis bleibt auszufüllen."],
     ["Récupérer aussi les photos", "Also fetch the photos", "Recupera anche le foto", "Recuperar también las fotos", "Auch die Fotos holen"], ["Plus long. Si une photo ne peut pas être récupérée, la fiche est créée sans.", "Slower. If a photo cannot be fetched, the piece is created without it.", "Più lungo. Se una foto non può essere recuperata, la scheda viene creata senza.", "Más lento. Si una foto no se puede recuperar, la ficha se crea sin ella.", "Langsamer. Kann ein Foto nicht geholt werden, wird der Artikel ohne angelegt."],
+    ["{n} date(s) de publication corrigée(s) d'après Vinted", "{n} publication date(s) corrected from Vinted", "{n} data/e di pubblicazione corretta/e da Vinted", "{n} fecha(s) de publicación corregida(s) según Vinted", "{n} Veröffentlichungsdatum/-daten nach Vinted korrigiert"],
     ["Récupération des photos…", "Fetching photos…", "Recupero delle foto…", "Recuperando las fotos…", "Fotos werden geholt…"],
     ["Import en cours… {a}/{b}", "Importing… {a}/{b}", "Importazione… {a}/{b}", "Importando… {a}/{b}", "Import läuft… {a}/{b}"], ["Importer les {n} cochée(s)", "Import the {n} ticked", "Importa i {n} spuntati", "Importar las {n} marcadas", "Die {n} angehakten importieren"],
     ["{n} fiche(s) créée(s) dans ton stock", "{n} piece(s) created in your stock", "{n} scheda/e creata/e nel tuo stock", "{n} ficha(s) creada(s) en tu stock", "{n} Artikel im Bestand angelegt"], ["{n} sans photo", "{n} without photo", "{n} senza foto", "{n} sin foto", "{n} ohne Foto"], ["{n} non importée(s)", "{n} not imported", "{n} non importato/i", "{n} no importada(s)", "{n} nicht importiert"],
