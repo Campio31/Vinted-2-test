@@ -1,0 +1,91 @@
+import { describe, it, expect } from 'vitest';
+import { parseVintedEmail } from '../supabase/functions/_shared/vintedEmailParser.ts';
+import * as L from '../supabase/functions/_shared/vintedLogic.ts';
+import * as V from '../src/modules/vinted-core.js';
+
+const FROM = "L'équipe Vinted <no-reply@vinted.fr>";
+const run = (items, ev, now = '2026-11-28T10:00:00.000Z') => { const r = L.applyEvent(ev, items, now); r.updates.forEach(u => Object.assign(items.find(i => i.vintedId === u.vintedId), u.patch)); return r; };
+
+describe('cycle complet d\'un lot de 2 articles', () => {
+  it('bordereau → dépôt → transaction finalisée : 2 annonces terminées, montant réparti, pièces liées vendues', () => {
+    const items = [
+      { vintedId: '10', title: 'Tommy Hilfiger – Gilet zippé – Bleu marine – 100 % coton – Taille M', price: 30, pieceId: 'p1' },
+      { vintedId: '11', title: 'Gilet zippé Tommy Hilfiger gris anthracite – Taille M – Premium Cotton', price: 10, pieceId: 'p2' },
+      { vintedId: '12', title: 'Autre chose', price: 5 }];
+    run(items, parseVintedEmail({ from: FROM, subject: "Bordereau d'envoi Vinted - à utiliser avant le 02/12/2026 21 h 30 pour Tommy Hilfiger – Gilet zippé – Bleu marine – 100 % coton – Taille M, Gilet zippé Tommy Hilfiger gris anthracite – Taille M – Premium Cotton",
+      text: 'N° de suivi : 8B00000000001 N° de transaction : 24600000001' }));
+    expect(items[0].saleStatus).toBe('label_created'); expect(items[1].transactionId).toBe('24600000001'); expect(items[2].saleStatus).toBeUndefined();
+    run(items, parseVintedEmail({ from: FROM, subject: 'Nous allons nous occuper de ton colis ! #8B00000000001', text: 'Numéro de suivi : 8B00000000001' }));
+    expect(items[0].saleStatus).toBe('shipped'); expect(items[1].saleStatus).toBe('shipped');
+    const r = run(items, parseVintedEmail({ from: FROM, subject: 'La transaction est finalisée', text: 'La vente de Tommy Hilfiger – Gilet zippé – Bleu marine – 100 % coton – Taille M a été réalisée avec succès. N° de Transaction : #24600000001 Date : 27/11/2026 16 h 12 Montant de la commande : 40,00 € Viré sur ton compte Vinted : 36,00 €' }));
+    expect(r.matched.sort()).toEqual(['10', '11']); expect(items[0].saleStatus).toBe('completed'); expect(items[1].saleStatus).toBe('completed');
+    expect(items[0].soldPrice).toBe(30); expect(items[1].soldPrice).toBe(10); expect(items[0].payout).toBe(27); expect(items[1].payout).toBe(9); expect(items[0].lotSize).toBe(2);
+    const piece = { id: 'p1', statut: 'Disponible', marque: 'Tommy Hilfiger', h: [{ t: 1, e: 'Ajoutée au stock' }] }, s = L.applySaleToPiece(piece, items[0], 1000);
+    expect(s.warn).toBe(null); expect(s.data.statut).toBe('Vendu'); expect(s.data.pv).toBe(30); expect(s.data.dv).toBe('2026-11-27'); expect(s.data.canal).toBe('Vinted'); expect(s.data.marque).toBe('Tommy Hilfiger'); expect(s.data.h.length).toBe(2);
+    expect(L.applySaleToPiece({ statut: 'Vendu', pv: 12 }, items[1], 1).warn).toBe('deja_vendue');
+  });
+  it('offres, favoris et messages incrémentent les compteurs de la bonne annonce', () => {
+    const items = [{ vintedId: '1', title: 'Pull Tommy Hilfiger Colorblock – Taille S', price: 15.9 }];
+    run(items, parseVintedEmail({ from: FROM, subject: 'Nouveau message à propos de Pull Tommy Hilfiger Colorblock – Taille S', text: 'x vient de t\'envoyer un message' }));
+    run(items, parseVintedEmail({ from: FROM, subject: 'Nouvelle offre pour Pull Tommy Hilfiger Colorblock – Taille S', text: 'Nouvelle offre : 10,00 € au lieu de 15,90 €' }));
+    expect(items[0].messagesCount).toBe(1); expect(items[0].offersCount).toBe(1); expect(items[0].lastOffer).toBe(10);
+  });
+  it('vente sur un article jamais synchronisé : aucune mise à jour, événement simplement journalisé', () => {
+    expect(L.applyEvent({ type: 'sale_completed', title: 'Inconnu', transactionId: '9' }, [], '2026-11-28T10:00:00Z').updates).toEqual([]);
+  });
+  it('correspondance des colonnes et dates au format de Max', () => {
+    expect(L.toDb({ saleStatus: 'completed', soldPrice: 3, inconnu: 1 })).toEqual({ sale_status: 'completed', sold_price: 3 }); expect(L.fromDb({ vinted_id: '1', price: '19.90' })).toEqual({ vintedId: '1', price: 19.9 });
+    expect(L.parisDate('2026-11-30T23:30:00.000Z')).toBe('2026-12-01');
+  });
+});
+
+describe('sécurité des entrées', () => {
+  const item = { vintedId: '123', title: 'T', price: 10, currency: 'EUR', brand: null, size: null, status: null, url: 'https://www.vinted.fr/items/123', photo: null, favourites: 0, views: 1, isSold: false, isReserved: false, isHidden: false };
+  it('payload de l\'extension : types stricts, 10 000 annonces au plus, URL Vinted seulement', () => {
+    expect(L.validateSyncPayload({ vintedUserId: '42', country: 'www.vinted.fr', syncedAt: '2026-12-01T10:00:00Z', items: [item] }).ok).toBe(true);
+    expect(L.validateSyncPayload({ vintedUserId: '42', country: 'x', syncedAt: '2026-12-01T10:00:00Z', items: [{ ...item, price: '10' }] }).ok).toBe(false);
+    expect(L.validateSyncPayload({ vintedUserId: '42', country: 'x', syncedAt: '2026-12-01T10:00:00Z', items: [{ ...item, url: 'javascript:alert(1)' }] }).ok).toBe(false);
+    expect(L.validateSyncPayload({ vintedUserId: '42', country: 'x', syncedAt: '2026-12-01T10:00:00Z', items: Array(10001).fill(item) }).ok).toBe(false);
+    expect(L.validateSyncPayload({ vintedUserId: '42', country: 'x', syncedAt: '2026-12-01T10:00:00Z', items: [item, item] }).ok).toBe(false);
+  });
+  it('webhook : authentification Basic à temps constant', () => {
+    expect(L.basicAuthOk('Basic ' + btoa('max:s3cret'), 's3cret')).toBe(true); expect(L.basicAuthOk('Basic ' + btoa('max:mauvais'), 's3cret')).toBe(false); expect(L.basicAuthOk(null, 's3cret')).toBe(false); expect(L.basicAuthOk('Basic ' + btoa('max:'), undefined)).toBe(false);
+  });
+  it('DKIM Vinted attesté par le serveur de réception, sinon pas d\'effet', () => {
+    const h = v => [{ name: 'ARC-Authentication-Results', value: v }];
+    expect(L.vintedDkimPass(h('i=1; mx.google.com; dkim=pass header.i=@vinted.fr header.s=s1; spf=pass'), 'no-reply@vinted.fr')).toBe(true);
+    expect(L.vintedDkimPass(h('i=1; mx.google.com; dkim=fail header.i=@vinted.fr'), 'no-reply@vinted.fr')).toBe(false);
+    expect(L.vintedDkimPass(h('i=1; mx.google.com; dkim=pass header.i=@pirate.com'), 'no-reply@vinted.fr')).toBe(false);
+    expect(L.vintedDkimPass([], 'no-reply@vinted.fr')).toBe(false);
+  });
+  it('Postmark : lecture du payload, boîte par MailboxHash, Message-ID', () => {
+    const m = L.readInbound({ FromFull: { Email: 'no-reply@vinted.fr', Name: 'Vinted' }, Subject: 'S', TextBody: 'B', MailboxHash: 'ab'.repeat(16), Headers: [{ Name: 'Message-ID', Value: '<x@vinted.fr>' }] }, null);
+    expect(m.inboxId).toBe('ab'.repeat(16)); expect(m.from).toBe('Vinted <no-reply@vinted.fr>'); expect(m.messageId).toBe('<x@vinted.fr>');
+  });
+  it('confirmation Gmail : code lu seulement depuis l\'adresse de Google', () => {
+    expect(L.gmailConfirmationCode('Équipe Gmail <forwarding-noreply@google.com>', '(#123456789) Confirmation de transfert Gmail - Recevoir des e-mails de x@gmail.com')).toBe('123456789');
+    expect(L.gmailConfirmationCode('pirate@exemple.com', '(#123456789) Confirmation')).toBe(null);
+  });
+  it('le journal ne garde ni coordonnées acheteur ni code de retrait', () => {
+    expect(L.eventPayload({ type: 'x', buyerContact: { email: 'a@b' }, pickupCode: '123456', title: 'T' })).toEqual({ type: 'x', title: 'T' });
+  });
+});
+
+describe('appli : suggestions, garde, vente appliquée', () => {
+  const P = [{ id: 'a', statut: 'Disponible', marque: 'Tommy Hilfiger', taille: 'M', pvise: 30 }, { id: 'b', statut: 'Vendu', marque: 'Tommy Hilfiger', taille: 'M' }, { id: 'c', statut: 'Disponible', marque: 'Levi\'s', taille: 'M' }, { id: 'd', statut: 'Disponible', marque: 'Tommy Hilfiger', taille: 'L' }];
+  it('suggestions : même marque (accents, casse), puis taille et prix ; jamais une pièce vendue ou déjà liée', () => {
+    const s = V.suggestPieces({ title: 'TOMMY HILFIGER – Gilet zippé', brand: null, size: 'M', price: 29 }, P, new Set(), 5);
+    expect(s.map(x => x.id)).toEqual(['a', 'd']); expect(s[0].why).toEqual(['marque', 'taille', 'prix']);
+    expect(V.suggestPieces({ title: 'Tommy Hilfiger', size: 'M', price: 29 }, P, new Set(['a']), 5).map(x => x.id)).toEqual(['d']);
+  });
+  it('garde : réapplique une vente écrasée, accuse réception sinon', () => {
+    const row = { piece_id: 'a', piece_patch: { statut: 'Vendu' }, app_ack: false };
+    expect(V.guardDecision(row, { statut: 'Disponible' })).toBe('apply'); expect(V.guardDecision(row, { statut: 'Vendu' })).toBe('ack'); expect(V.guardDecision(row, null)).toBe('wait'); expect(V.guardDecision({ ...row, app_ack: true }, {})).toBe('none');
+  });
+  it('association d\'une vente terminée : statut, prix, date, canal, acheteur ; jamais d\'écrasement', () => {
+    const patch = V.salePatch({ sold_price: '12.50', completed_at: '2026-11-27T15:12:00Z', buyer: 'acheteuse42' });
+    expect(patch).toEqual({ statut: 'Vendu', pv: 12.5, dv: '2026-11-27', canal: 'Vinted', acheteur: 'acheteuse42' });
+    expect(V.sellPiece(P[0], patch).piece.statut).toBe('Vendu'); expect(V.sellPiece(P[1], patch).warn).toBe('deja_vendue');
+    expect(V.inboxAddress('abc@inbound.postmarkapp.com', 'ff')).toBe('abc+ff@inbound.postmarkapp.com'); expect(V.inboxAddress('', 'ff')).toBe('');
+  });
+});

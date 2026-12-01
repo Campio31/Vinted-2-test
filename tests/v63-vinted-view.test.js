@@ -1,0 +1,45 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { demarrer } from './helpers.js';
+import { app } from '../src/state.js';
+
+let T, VV;
+const $ = id => document.getElementById(id);
+beforeAll(async () => { await demarrer(60); T = await import('../src/modules/tools-index.js'); VV = await import('../src/modules/vinted-view.js'); });
+afterAll(() => { VV.stopGuard(); $('sheet').hidden = true; });
+
+/* Faux client Supabase : RLS simulé par user_id, pour vérifier ce que l'appli lit et écrit. */
+function fakeSb(uid, db) {
+  const q = (table) => { let rows = db[table].filter(r => r.user_id === uid), patch = null; const api = {
+    select() { return api; }, order() { return api; }, limit() { return api; }, eq(k, v) { rows = rows.filter(r => String(r[k]) === String(v)); return api; },
+    update(p) { patch = p; return api; }, maybeSingle() { return Promise.resolve({ data: rows[0] || null, error: null }); },
+    then(res) { if (patch) rows.forEach(r => Object.assign(r, patch)); return Promise.resolve({ data: rows, error: null }).then(res); } }; return api; };
+  return { from: q, rpc: async (n) => n === 'vinted_generer_jeton' ? { data: [{ jeton: 'max_' + 'a'.repeat(48), inbox_id: 'f'.repeat(32) }], error: null } : { data: null, error: null } };
+}
+
+describe('Vinted (écrans)', () => {
+  it('outil au menu ; sans compte connecté, explique qu\'il faut se connecter', async () => {
+    expect(T.TOOLS.some(x => x.k === 'vinted')).toBe(true); const c = app.cloud, s = app.sb, u = app.user; app.cloud = false;
+    await VV.openVinted(); expect($('shc').textContent).toContain(t('Connecte-toi à ton compte Max (Réglages) pour utiliser la synchro Vinted : elle passe par le serveur.')); app.cloud = c; app.sb = s; app.user = u;
+  });
+  it('association confirmée d\'une vente terminée : la pièce passe en Vendu, les lignes d\'un autre compte restent invisibles', async () => {
+    const c = app.cloud, s = app.sb, u = app.user; const piece = { id: 'vt-p1', statut: 'Disponible', marque: 'Tommy Hilfiger', taille: 'M', code: 'VT1' }; app.save(piece);
+    const db = { vinted_connexions: [{ user_id: 'u1', inbox_id: 'f'.repeat(32), retention_mois: 36 }], vinted_annonces: [
+      { user_id: 'u1', vinted_id: '10', title: 'Tommy Hilfiger – Gilet', brand: 'Tommy Hilfiger', size: 'M', price: 30, sale_status: 'completed', sold_price: 30, completed_at: '2026-11-27T15:12:00Z', buyer: 'acheteuse42', piece_id: null, ignoree: false, last_seen_at: '2026-11-28' },
+      { user_id: 'u2', vinted_id: '99', title: 'Annonce d\'un autre compte', price: 5, piece_id: null, ignoree: false, last_seen_at: '2026-11-28' }],
+      vinted_evenements: [], vinted_achats: [] };
+    app.cloud = true; app.sb = fakeSb('u1', db); app.user = { id: 'u1' };
+    await VV.openVinted('associer'); expect($('shc').textContent).toContain('Tommy Hilfiger – Gilet'); expect($('shc').textContent).not.toContain('Annonce d\'un autre compte');
+    document.querySelector('[data-vt="link"][data-v="10"]').click(); for (let i = 0; i < 50 && !db.vinted_annonces[0].piece_id; i++) await new Promise(r => setTimeout(r, 10));
+    const p = app.P.find(x => x.id === 'vt-p1'); expect(p.statut).toBe('Vendu'); expect(p.pv).toBe(30); expect(p.dv).toBe('2026-11-27'); expect(p.canal).toBe('Vinted'); expect(p.acheteur).toBe('acheteuse42');
+    expect(db.vinted_annonces[0].piece_id).toBe('vt-p1'); expect(db.vinted_annonces[1].piece_id).toBe(null);
+    await VV.openVinted('reglages'); document.querySelector('[data-vt="gen"]').click(); for (let i = 0; i < 50 && !$('vt_tok'); i++) await new Promise(r => setTimeout(r, 10)); expect($('vt_tok').value).toMatch(/^max_[0-9a-f]{48}$/);
+    app.remove('vt-p1'); app.cloud = c; app.sb = s; app.user = u;
+  });
+  it('garde : une vente écrasée par une modification locale est réappliquée, puis accusée', async () => {
+    const c = app.cloud, s = app.sb, u = app.user; app.save({ id: 'vt-p2', statut: 'Disponible', marque: 'X' });
+    const db = { vinted_annonces: [{ user_id: 'u1', vinted_id: '20', piece_id: 'vt-p2', app_ack: false, piece_patch: { statut: 'Vendu', pv: 12, dv: '2026-11-27', canal: 'Vinted' } }] };
+    app.cloud = true; app.sb = fakeSb('u1', db); app.user = { id: 'u1' };
+    expect(await VV.guard()).toBe(1); expect(app.P.find(x => x.id === 'vt-p2').statut).toBe('Vendu'); expect(db.vinted_annonces[0].app_ack).toBe(true); expect(await VV.guard()).toBe(0);
+    app.remove('vt-p2'); app.cloud = c; app.sb = s; app.user = u;
+  });
+});
