@@ -16,10 +16,27 @@ export function suggestPieces(a, pieces, linked, max) {
     if (b && (b === brandA || title.includes(' ' + b + ' '))) { score += 3; why.push('marque'); }
     const tz = normTxt(p.taille); if (tz && sizeA && tz === sizeA) { score += 2; why.push('taille'); }
     const ref = isN(p.pvise) ? p.pvise : Number(p.pvise); if (isFinite(price) && isFinite(ref) && ref > 0 && Math.abs(ref - price) <= Math.max(2, ref * 0.15)) { score += 1; why.push('prix'); }
+    const ty = normTxt(p.sub || p.cat); if (ty && ty.length >= 3 && title.includes(' ' + ty.split(' ')[0])) { score += 1; why.push('type'); }
     if (!why.includes('marque')) return;                       /* la marque est le minimum pour proposer une pièce */
     out.push({ id: p.id, score, why });
   });
   return out.sort((x, y) => y.score - x.score).slice(0, max || 5);
+}
+
+/** Associations « sûres » à faire en une fois, que l'utilisateur relit avant de valider.
+    Sûre = même marque ET même taille, une seule meilleure pièce (pas d'ex aequo), et chaque pièce n'est proposée qu'à une annonce.
+    Une annonce dont la vente est terminée ferait passer la pièce en « Vendu » : elle est marquée `sells` (décochée par défaut dans l'écran). */
+export function bulkProposals(annonces, pieces, linked) {
+  const cand = [];
+  annonces.forEach(a => {
+    if (a.piece_id || a.ignoree) return;
+    const s = suggestPieces(a, pieces, linked, 3);
+    if (!s.length || !s[0].why.includes('taille')) return;
+    if (s[1] && s[1].score === s[0].score) return;                            /* deux pièces aussi probables : trop incertain */
+    cand.push({ vintedId: a.vinted_id, pieceId: s[0].id, score: s[0].score, why: s[0].why, sells: a.sale_status === 'completed' });
+  });
+  const byPiece = {}; cand.forEach(c => { (byPiece[c.pieceId] = byPiece[c.pieceId] || []).push(c); });
+  return cand.filter(c => byPiece[c.pieceId].length === 1).sort((x, y) => y.score - x.score);   /* une pièce visée par plusieurs annonces : on laisse choisir à la main */
 }
 
 /** Date AAAA-MM-JJ (heure de Paris) d'un horodatage ISO, comme `dv` dans Max. */

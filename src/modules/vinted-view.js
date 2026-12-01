@@ -46,9 +46,10 @@ const t_ = (s, o) => t(s, o);
 function render(loading) {
   const T = [['reglages', 'Réglages'], ['associer', 'À associer'], ['activite', 'Activité'], ['achats', 'Achats']], n = toAssociate().length;
   const tabs = `<div class="chips" style="margin-bottom:12px">${T.map(([k, l]) => `<button type="button" class="chip${tab === k ? ' on' : ''}" data-vt="tab" data-v="${k}">${t(l)}${k === 'associer' && n ? ' · ' + n : ''}</button>`).join('')}</div>`;
-  const body = loading && !cache.at ? `<div class="hint">${t('Chargement…')}</div>` : tab === 'reglages' ? reglagesHTML() : tab === 'associer' ? associerHTML() : tab === 'activite' ? activiteHTML() : achatsHTML();
+  const body = loading && !cache.at ? `<div class="hint">${t('Chargement…')}</div>` : tab === 'masse' && bulk ? bulkHTML() : tab === 'reglages' ? reglagesHTML() : tab === 'associer' ? associerHTML() : tab === 'activite' ? activiteHTML() : achatsHTML();
   showSheet(sheetHead(t('Vinted')) + tabs + (err ? `<div class="hint" style="color:var(--red);margin-bottom:8px">${esc(err)}</div>` : '') + body);
   $('shc').onclick = onClick;
+  $('shc').onchange = e => { const k = e.target.dataset && e.target.dataset.bk; if (!k || !bulk) return; if (e.target.checked) bulk.on.add(k); else bulk.on.delete(k); const b = document.querySelector('#shc [data-vt="bkgo"]'), n = bulk.on.size; if (b) { b.textContent = t('Associer les {n} cochée(s)', { n }); b.disabled = !n; } };
 }
 
 /* ---- Réglages › Vinted ---- */
@@ -80,13 +81,48 @@ const toAssociate = () => cache.ann.filter(a => !a.piece_id && !a.ignoree && (a.
 function associerHTML() {
   const L = toAssociate().sort((x, y) => (y.sale_status === 'completed') - (x.sale_status === 'completed') || String(y.last_seen_at).localeCompare(String(x.last_seen_at))), linked = linkedIds();
   if (!L.length) return `<div class="empty">${t('Rien à associer : toutes tes annonces sont liées ou ignorées.')}</div>`;
-  return `<p class="sub">${t('Relie chaque annonce Vinted à sa pièce dans Max. Max propose, tu confirmes : rien n\'est lié automatiquement.')}</p>` + L.slice(0, 60).map(a => {
+  const props = V.bulkProposals(L, app.P, linked);
+  const top = `<div class="card" style="border-color:#2F6FDE">${props.length ? `<b>${t('{n} association(s) sûre(s) proposée(s)', { n: props.length })}</b><div class="hint">${t('Même marque et même taille, une seule pièce possible. Tu relis la liste, tu décoches ce qui ne va pas, puis tu valides en une fois.')}</div><button type="button" class="btn mint" data-vt="bulk" style="width:100%;margin-top:6px">${t('Revoir et tout associer')}</button>`
+    : `<div class="hint">${t('Aucune association sûre pour l\'instant : il faut la même marque et la même taille dans Max que sur Vinted.')}</div>`}</div>`;
+  return top + `<p class="sub">${t('Relie chaque annonce Vinted à sa pièce dans Max. Max propose, tu confirmes : rien n\'est lié automatiquement.')}</p>` + L.slice(0, 60).map(a => {
     const sug = V.suggestPieces(a, app.P, linked, 4), opts = sug.map(s => { const p = app.P.find(x => x.id === s.id); return `<option value="${esc(s.id)}">${esc([p.code, p.marque, p.sub || p.cat, p.taille].filter(Boolean).join(' · '))} (${s.why.map(w => t(w)).join(', ')})</option>`; }).join('');
     return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(a.title)}</b><span>${money(a.sold_price != null ? a.sold_price : a.price)}</span></div>
     <div class="hint">${esc([a.brand, a.size].filter(Boolean).join(' · '))}${a.sale_status ? pill(t(V.SALE_STEP[a.sale_status]), a.sale_status === 'completed' ? '#1D9E75' : '#E07B12') : ''}${a.missing ? pill(t('absente du dressing'), '#9AA0A6') : ''}</div>
     ${opts ? `<div class="fld"><select data-pick="${esc(a.vinted_id)}">${opts}</select></div>` : `<div class="hint">${t('Aucune pièce disponible de la même marque. Saisis son code :')}</div><div class="fld"><input type="text" data-code="${esc(a.vinted_id)}" placeholder="${t('Code ou identifiant de la pièce')}" autocomplete="off"></div>`}
     <div class="acts two" style="margin:6px 0 0"><button type="button" class="btn sm mint" data-vt="link" data-v="${esc(a.vinted_id)}">${t('Associer')}</button><button type="button" class="btn sm sec" data-vt="ign" data-v="${esc(a.vinted_id)}">${t('Ignorer')}</button></div></div>`;
   }).join('');
+}
+/* ---- Association en masse : relecture puis validation en une fois ---- */
+let bulk = null;
+const pieceLabel = p => [p.code, p.marque, p.sub || p.cat, p.taille].filter(Boolean).join(' · ');
+function bulkHTML() {
+  const n = bulk.list.filter(x => bulk.on.has(x.vintedId)).length;
+  const rows = bulk.list.map(x => { const a = cache.ann.find(q => q.vinted_id === x.vintedId), p = app.P.find(q => q.id === x.pieceId); if (!a || !p) return '';
+    return `<label class="chk cfr" style="margin:0 0 8px"><input type="checkbox" data-bk="${esc(x.vintedId)}"${bulk.on.has(x.vintedId) ? ' checked' : ''}><span><b>${esc(a.title)}</b><small>→ ${esc(pieceLabel(p))} (${x.why.map(w => t(w)).join(', ')})${x.sells ? ' · ' + t('vente terminée : la pièce passera en « Vendu »') : ''}</small></span></label>`; }).join('');
+  return `<button type="button" class="chip sm" data-vt="tab" data-v="associer" style="margin-bottom:10px">‹ ${t('À associer')}</button>
+  <p class="sub">${t('Vérifie chaque ligne. Les ventes déjà terminées sont décochées : coche-les seulement si la pièce est bien vendue.')}</p>
+  <div class="acts two" style="margin:0 0 10px"><button type="button" class="btn sm sec" data-vt="bkall">${t('Tout cocher')}</button><button type="button" class="btn sm sec" data-vt="bknone">${t('Tout décocher')}</button></div>
+  <div class="card">${rows}</div>
+  <button type="button" class="btn mint" data-vt="bkgo" style="width:100%"${n && !busy ? '' : ' disabled'}>${busy ? t('Association en cours…') : t('Associer les {n} cochée(s)', { n })}</button>`;
+}
+/** Lie une annonce à une pièce (confirmé par l'utilisateur). Vente terminée : la pièce passe en « Vendu », jamais si elle l'est déjà. */
+async function doLink(ann, piece) {
+  let patch = null, warn = null;
+  if (ann.sale_status === 'completed') { const r = V.sellPiece(piece, V.salePatch(ann)); warn = r.warn; if (r.piece) { patch = V.salePatch(ann); app.save(r.piece); } }
+  const up = await app.sb.from('vinted_annonces').update({ piece_id: piece.id, app_ack: true, piece_patch: patch }).eq('vinted_id', ann.vinted_id);
+  if (up.error) return { error: up.error.message };
+  ann.piece_id = piece.id; ann.piece_patch = patch; return { warn, sold: !!patch };
+}
+async function bulkGo() {
+  busy = true; render(); let ok = 0, ko = 0, sold = 0;
+  for (const x of bulk.list.filter(q => bulk.on.has(q.vintedId))) {
+    const a = cache.ann.find(q => q.vinted_id === x.vintedId), p = app.P.find(q => q.id === x.pieceId);
+    if (!a || !p || a.piece_id || linkedIds().has(p.id)) { ko++; continue; }
+    const r = await doLink(a, p); if (r.error) ko++; else { ok++; if (r.sold) sold++; }
+  }
+  busy = false; bulk = null; tab = 'associer';
+  app.toast(t('{a} annonce(s) associée(s)', { a: ok }) + (sold ? ' · ' + t('{n} pièce(s) passée(s) en « Vendu »', { n: sold }) : '') + (ko ? ' · ' + t('{n} non associée(s)', { n: ko }) : ''));
+  render();
 }
 /* ---- Activité ---- */
 function activiteHTML() {
@@ -132,7 +168,11 @@ app.openSheet = function (id, m) {
 
 async function onClick(e) {
   const b = e.target.closest('[data-vt]'); if (!b) return; const a = b.dataset.vt, v = b.dataset.v, sb = app.sb;
-  if (a === 'tab') { tab = v; return render(); }
+  if (a === 'tab') { tab = v; bulk = null; return render(); }
+  if (a === 'bulk') { const list = V.bulkProposals(toAssociate(), app.P, linkedIds()); bulk = { list, on: new Set(list.filter(x => !x.sells).map(x => x.vintedId)) }; tab = 'masse'; return render(); }
+  if (a === 'bkall' && bulk) { bulk.list.forEach(x => bulk.on.add(x.vintedId)); return render(); }
+  if (a === 'bknone' && bulk) { bulk.on.clear(); return render(); }
+  if (a === 'bkgo' && bulk && !busy) return bulkGo();
   if (a === 'copy') { const x = $(v); try { await navigator.clipboard.writeText(x.value); app.toast(t('Copié')); } catch (er) { x.select(); app.toast(t('Sélectionné : copie-le')); } return; }
   if (a === 'hide') { jeton = ''; return render(); }
   if (a === 'gen') { busy = true; render(); const r = await sb.rpc('vinted_generer_jeton'); busy = false; if (r.error) { err = t('Génération impossible : {e}', { e: r.error.message }); return render(); } const row = Array.isArray(r.data) ? r.data[0] : r.data; jeton = row.jeton; await load().catch(() => {}); err = ''; return render(); }
@@ -148,11 +188,9 @@ async function link(vid) {
   let pid = sel ? sel.value : ''; if (!pid && inp) { const q = inp.value.trim(); const p = app.P.find(x => x.id === q || (x.code && x.code === q)); pid = p ? p.id : ''; }
   const piece = app.P.find(x => x.id === pid); if (!piece) { app.toast(t('Pièce introuvable')); return; }
   if (linkedIds().has(pid)) { app.toast(t('Cette pièce est déjà liée à une autre annonce')); return; }
-  let patch = null, warn = null;
-  if (ann.sale_status === 'completed') { const r = V.sellPiece(piece, V.salePatch(ann)); warn = r.warn; if (r.piece) { patch = V.salePatch(ann); app.save(r.piece); } }
-  const up = await app.sb.from('vinted_annonces').update({ piece_id: pid, app_ack: true, piece_patch: patch }).eq('vinted_id', vid);
-  if (up.error) { err = t('Association impossible : {e}', { e: up.error.message }); return render(); }
-  ann.piece_id = pid; ann.piece_patch = patch; app.toast(warn === 'deja_vendue' ? t('Associée. La pièce était déjà vendue : rien n\'a été écrasé.') : patch ? t('Associée : pièce passée en « Vendu »') : t('Associée')); render();
+  const r = await doLink(ann, piece);
+  if (r.error) { err = t('Association impossible : {e}', { e: r.error }); return render(); }
+  app.toast(r.warn === 'deja_vendue' ? t('Associée. La pièce était déjà vendue : rien n\'a été écrasé.') : r.sold ? t('Associée : pièce passée en « Vendu »') : t('Associée')); render();
 }
 app.openVinted = openVinted;
 
@@ -169,6 +207,13 @@ if (typeof window !== 'undefined' && window.K) {
     ["Lien d'installation pas encore disponible.", "Install link not available yet.", "Link di installazione non ancora disponibile.", "Enlace de instalación aún no disponible.", "Installationslink noch nicht verfügbar."], ["Vinted ne publie pas cette interface : elle peut changer ou être interdite par ses conditions. Utilise-la avec modération.", "Vinted does not publish this interface: it may change or be forbidden by its terms. Use it sparingly.", "Vinted non pubblica questa interfaccia: può cambiare o essere vietata dalle sue condizioni. Usala con moderazione.", "Vinted no publica esta interfaz: puede cambiar o estar prohibida por sus condiciones. Úsala con moderación.", "Vinted veröffentlicht diese Schnittstelle nicht: Sie kann sich ändern oder durch die Bedingungen verboten sein. Sparsam nutzen."],
     ["Adresse de réception des e-mails", "E-mail receiving address", "Indirizzo di ricezione delle e-mail", "Dirección de recepción de correos", "Empfangsadresse für E-Mails"], ["Tes e-mails Vinted (ventes, bordereaux, offres, achats) transférés à cette adresse mettent Max à jour tout seul.", "Your Vinted e-mails (sales, labels, offers, purchases) forwarded to this address update Max automatically.", "Le e-mail Vinted (vendite, etichette, offerte, acquisti) inoltrate a questo indirizzo aggiornano Max da sole.", "Tus correos de Vinted (ventas, etiquetas, ofertas, compras) reenviados a esta dirección actualizan Max solos.", "Deine an diese Adresse weitergeleiteten Vinted-E-Mails (Verkäufe, Etiketten, Angebote, Käufe) aktualisieren Max automatisch."],
     ["Génère d'abord ton jeton : l'adresse est créée en même temps.", "Generate your token first: the address is created at the same time.", "Genera prima il token: l'indirizzo viene creato insieme.", "Genera primero tu token: la dirección se crea a la vez.", "Erzeuge zuerst deinen Token: Die Adresse wird gleichzeitig angelegt."], ["Copier l'adresse", "Copy the address", "Copia l'indirizzo", "Copiar la dirección", "Adresse kopieren"], ["Réception des e-mails pas encore configurée sur le serveur.", "E-mail receiving not yet set up on the server.", "Ricezione e-mail non ancora configurata sul server.", "Recepción de correos aún no configurada en el servidor.", "E-Mail-Empfang auf dem Server noch nicht eingerichtet."],
+    ["{n} association(s) sûre(s) proposée(s)", "{n} safe link(s) proposed", "{n} collegamento/i sicuro/i proposto/i", "{n} asociación(es) segura(s) propuesta(s)", "{n} sichere Zuordnung(en) vorgeschlagen"],
+    ["Même marque et même taille, une seule pièce possible. Tu relis la liste, tu décoches ce qui ne va pas, puis tu valides en une fois.", "Same brand and same size, only one possible piece. Review the list, untick what is wrong, then confirm in one go.", "Stessa marca e stessa taglia, un solo pezzo possibile. Rileggi l'elenco, togli la spunta a ciò che non va, poi conferma in una volta.", "Misma marca y misma talla, una sola pieza posible. Revisa la lista, desmarca lo que no cuadre y valida de una vez.", "Gleiche Marke und Größe, nur ein mögliches Teil. Prüfe die Liste, entferne Falsches und bestätige alles auf einmal."],
+    ["Revoir et tout associer", "Review and link all", "Rivedi e collega tutto", "Revisar y asociar todo", "Prüfen und alle verknüpfen"], ["Aucune association sûre pour l'instant : il faut la même marque et la même taille dans Max que sur Vinted.", "No safe link yet: Max and Vinted need the same brand and size.", "Nessun collegamento sicuro per ora: servono stessa marca e stessa taglia in Max e su Vinted.", "Ninguna asociación segura por ahora: hace falta la misma marca y talla en Max y en Vinted.", "Noch keine sichere Zuordnung: Max und Vinted brauchen dieselbe Marke und Größe."],
+    ["type", "type", "tipo", "tipo", "Art"], ["vente terminée : la pièce passera en « Vendu »", "sale completed: the piece will be marked “Sold”", "vendita conclusa: il pezzo passerà a «Venduto»", "venta terminada: la pieza pasará a «Vendida»", "Verkauf abgeschlossen: Teil wird „Verkauft“"],
+    ["Vérifie chaque ligne. Les ventes déjà terminées sont décochées : coche-les seulement si la pièce est bien vendue.", "Check each line. Completed sales are unticked: tick them only if the piece is really sold.", "Controlla ogni riga. Le vendite concluse non sono spuntate: spuntale solo se il pezzo è davvero venduto.", "Revisa cada línea. Las ventas terminadas están desmarcadas: márcalas solo si la pieza está vendida.", "Prüfe jede Zeile. Abgeschlossene Verkäufe sind nicht angehakt: Hake sie nur an, wenn das Teil wirklich verkauft ist."],
+    ["Tout cocher", "Tick all", "Spunta tutto", "Marcar todo", "Alle anhaken"], ["Tout décocher", "Untick all", "Togli tutte le spunte", "Desmarcar todo", "Alle abwählen"], ["Association en cours…", "Linking…", "Collegamento in corso…", "Asociando…", "Wird verknüpft…"], ["Associer les {n} cochée(s)", "Link the {n} ticked", "Collega i {n} spuntati", "Asociar las {n} marcadas", "Die {n} angehakten verknüpfen"],
+    ["{a} annonce(s) associée(s)", "{a} listing(s) linked", "{a} annuncio/i collegato/i", "{a} anuncio(s) asociado(s)", "{a} Anzeige(n) verknüpft"], ["{n} pièce(s) passée(s) en « Vendu »", "{n} piece(s) marked “Sold”", "{n} pezzo/i passato/i a «Venduto»", "{n} pieza(s) marcada(s) «Vendida»", "{n} Teil(e) als „Verkauft“ markiert"], ["{n} non associée(s)", "{n} not linked", "{n} non collegato/i", "{n} no asociada(s)", "{n} nicht verknüpft"],
     ["Gmail demande de confirmer le transfert", "Gmail asks you to confirm forwarding", "Gmail chiede di confermare l'inoltro", "Gmail pide confirmar el reenvío", "Gmail bittet, die Weiterleitung zu bestätigen"], ["Ouvre ce lien de Google, puis clique sur « Confirmer ». Il s'efface au bout d'un jour.", "Open this Google link, then click “Confirm”. It is erased after one day.", "Apri questo link di Google, poi clicca su «Conferma». Si cancella dopo un giorno.", "Abre este enlace de Google y pulsa «Confirmar». Se borra al cabo de un día.", "Öffne diesen Google-Link und klicke auf „Bestätigen“. Er wird nach einem Tag gelöscht."], ["Confirmer le transfert dans Gmail", "Confirm forwarding in Gmail", "Conferma l'inoltro in Gmail", "Confirmar el reenvío en Gmail", "Weiterleitung in Gmail bestätigen"],
     ["Code de confirmation Gmail : {c}", "Gmail confirmation code: {c}", "Codice di conferma Gmail: {c}", "Código de confirmación de Gmail: {c}", "Gmail-Bestätigungscode: {c}"], ["Saisis-le dans Gmail › Paramètres › Transfert pour confirmer l'adresse. Il s'efface au bout d'un jour.", "Enter it in Gmail › Settings › Forwarding to confirm the address. It is erased after one day.", "Inseriscilo in Gmail › Impostazioni › Inoltro per confermare l'indirizzo. Si cancella dopo un giorno.", "Introdúcelo en Gmail › Configuración › Reenvío para confirmar la dirección. Se borra al cabo de un día.", "Gib ihn in Gmail › Einstellungen › Weiterleitung ein, um die Adresse zu bestätigen. Er wird nach einem Tag gelöscht."],
     ["Créer le transfert dans Gmail", "Set up forwarding in Gmail", "Crea l'inoltro in Gmail", "Crear el reenvío en Gmail", "Weiterleitung in Gmail einrichten"], ["Gmail › Paramètres › Voir tous les paramètres › Transfert et POP/IMAP › Ajouter une adresse de transfert : colle l'adresse ci-dessus.", "Gmail › Settings › See all settings › Forwarding and POP/IMAP › Add a forwarding address: paste the address above.", "Gmail › Impostazioni › Visualizza tutte › Inoltro e POP/IMAP › Aggiungi un indirizzo di inoltro: incolla l'indirizzo sopra.", "Gmail › Configuración › Ver todos los ajustes › Reenvío y POP/IMAP › Añadir una dirección de reenvío: pega la dirección de arriba.", "Gmail › Einstellungen › Alle Einstellungen › Weiterleitung und POP/IMAP › Weiterleitungsadresse hinzufügen: obige Adresse einfügen."],
