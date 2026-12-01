@@ -49,6 +49,20 @@ describe('Vinted (écrans)', () => {
     expect(db.vinted_annonces[0].piece_id).toBe('vb-1'); expect(db.vinted_annonces[1].piece_id).toBe(null); expect(app.P.find(x => x.id === 'vb-2').statut).toBe('Disponible');
     app.remove('vb-1'); app.remove('vb-2'); app.cloud = c; app.sb = s; app.user = u;
   });
+  it('import du dressing : fiches créées dans le stock et reliées ; relancer ne crée pas de doublon', async () => {
+    const c = app.cloud, s = app.sb, u = app.user, avant = app.P.length;
+    const db = { vinted_connexions: [{ user_id: 'u1', inbox_id: 'f'.repeat(32) }], vinted_evenements: [], vinted_achats: [], vinted_annonces: [
+      { user_id: 'u1', vinted_id: '51', title: 'Doudoune Moncler', brand: 'MonclerTest', size: 'L', price: 120, photo: null, piece_id: null, ignoree: false, last_seen_at: '2026-12-01', first_seen_at: '2026-12-01T10:00:00Z' },
+      { user_id: 'u1', vinted_id: '52', title: 'Jean Diesel', brand: 'DieselTest', size: '32', price: 25, photo: null, piece_id: null, ignoree: false, last_seen_at: '2026-12-01', first_seen_at: '2026-12-01T10:00:00Z' }] };
+    app.cloud = true; app.sb = fakeSb('u1', db); app.user = { id: 'u1' };
+    await VV.openVinted('associer'); document.querySelector('[data-vt="imp"]').click();
+    expect(document.querySelectorAll('[data-ik]').length).toBe(2); $('vt_iph').checked = false; $('vt_iph').dispatchEvent(new Event('change', { bubbles: true }));
+    document.querySelector('[data-vt="ikgo"]').click(); for (let i = 0; i < 80 && !db.vinted_annonces[1].piece_id; i++) await new Promise(r => setTimeout(r, 10));
+    expect(app.P.length).toBe(avant + 2); const p = app.P.find(x => x.id === 'vt-51'); expect(p.statut).toBe('Disponible'); expect(p.marque).toBe('MonclerTest'); expect(p.pvise).toBe(120); expect(p.cat).toBe('Veste'); expect(p.code).toBeTruthy();
+    expect(db.vinted_annonces[0].piece_id).toBe('vt-51'); expect(db.vinted_annonces[1].piece_id).toBe('vt-52');
+    await VV.openVinted('associer'); expect(document.querySelector('[data-vt="imp"]')).toBe(null); expect(app.P.length).toBe(avant + 2);
+    app.remove('vt-51'); app.remove('vt-52'); app.cloud = c; app.sb = s; app.user = u;
+  });
   it('garde : une vente écrasée par une modification locale est réappliquée, puis accusée', async () => {
     const c = app.cloud, s = app.sb, u = app.user; app.save({ id: 'vt-p2', statut: 'Disponible', marque: 'X' });
     const db = { vinted_annonces: [{ user_id: 'u1', vinted_id: '20', piece_id: 'vt-p2', app_ack: false, piece_patch: { statut: 'Vendu', pv: 12, dv: '2026-11-27', canal: 'Vinted' } }] };

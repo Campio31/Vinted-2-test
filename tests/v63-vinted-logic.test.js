@@ -104,6 +104,20 @@ describe('appli : suggestions, garde, vente appliquée', () => {
     const s = V.bulkProposals([{ vinted_id: '7', title: 'Jean Levi\'s', brand: 'Levi\'s', size: 'M', sale_status: 'completed' }], pieces, new Set()); expect(s[0].sells).toBe(true);
     expect(V.bulkProposals(ann, pieces, new Set(['p1'])).length).toBe(0);
   });
+  it('import du dressing : annonces en ligne seulement, masquées et ressemblantes décochées', () => {
+    const pieces = [{ id: 'p1', statut: 'Disponible', marque: 'Nike', taille: 'L' }];
+    const ann = [{ vinted_id: '1', title: 'Jean Levi\'s', brand: 'Levi\'s', size: 'M' }, { vinted_id: '2', title: 'Sweat Nike', brand: 'Nike', size: 'L' }, { vinted_id: '3', title: 'Top', brand: 'Zara', is_hidden: true },
+      { vinted_id: '4', title: 'Vendu', brand: 'X', is_sold: true }, { vinted_id: '5', title: 'Lié', brand: 'X', piece_id: 'p9' }, { vinted_id: '6', title: 'Disparu', brand: 'X', missing: true }];
+    const r = V.importCandidates(ann, pieces, new Set());
+    expect(r.map(x => [x.vintedId, x.checked, x.reason])).toEqual([['1', true, ''], ['2', false, 'ressemble'], ['3', false, 'masquee']]); expect(r[1].similarId).toBe('p1');
+  });
+  it('fiche créée depuis une annonce : identifiant stable, prix visé, catégorie devinée, prix d\'achat non renseigné', () => {
+    const p = V.pieceFromAnnonce({ vinted_id: '42', title: 'Pull col roulé Ralph Lauren', brand: 'Ralph Lauren', size: 'M', price: '24.90', url: 'https://www.vinted.fr/items/42', photo: 'https://img/1.jpg', first_seen_at: '2026-12-01T22:06:08Z' }, { now: 5, code: 'A12' });
+    expect(p).toEqual({ id: 'vt-42', statut: 'Disponible', marque: 'Ralph Lauren', taille: 'M', pvise: 24.9, entree: '2026-12-01', pub: '2026-12-01', note: 'Pull col roulé Ralph Lauren', cree: 5, code: 'A12', cat: 'Sweat', sub: 'Pull Col Roulé', vinted: { id: '42', url: 'https://www.vinted.fr/items/42', photo: 'https://img/1.jpg' } });
+    expect('achat' in p).toBe(false);
+    expect(V.guessCategory('Jeans Levi\'s 501 W32')).toEqual({ cat: 'Pantalon' }); expect(V.guessCategory('Doudoune The North Face')).toEqual({ cat: 'Veste', sub: 'Doudoune' }); expect(V.guessCategory('Lot de 3 articles')).toBe(null);
+    expect(V.pieceFromAnnonce({ vinted_id: '7', title: 'x', is_hidden: true }).statut).toBe('Pas Disponible');
+  });
   it('garde : réapplique une vente écrasée, accuse réception sinon', () => {
     const row = { piece_id: 'a', piece_patch: { statut: 'Vendu' }, app_ack: false };
     expect(V.guardDecision(row, { statut: 'Disponible' })).toBe('apply'); expect(V.guardDecision(row, { statut: 'Vendu' })).toBe('ack'); expect(V.guardDecision(row, null)).toBe('wait'); expect(V.guardDecision({ ...row, app_ack: true }, {})).toBe('none');
