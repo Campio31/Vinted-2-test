@@ -183,12 +183,39 @@ const PARSERS: { type: string; match: (c: Ctx) => boolean; parse: (c: Ctx) => Re
   },
 ];
 
+/* ---------- Indices sûrs tirés du HTML (plus fiables que le titre) ---------- */
+/** Identifiant d'une photo Vinted, sans la taille : …vinted.net/t/<dossier>/<taille>/<fichier>.jpeg → « dossier/fichier ».
+ *  La miniature du mail (150x210) et la photo de l'annonce lue par l'extension (f800) ont le même identifiant. */
+export const photoKey = (url?: string | null): string | null => {
+  const m = String(url || "").match(/vinted\.net\/t\/([A-Za-z0-9_-]{6,})\/[^/\s"']+\/([0-9a-f]{6,})\./i);
+  return m ? m[1] + "/" + m[2].toLowerCase() : null;
+};
+export function photoKeys(html = ""): string[] {
+  const out: string[] = [];
+  for (const m of html.matchAll(/https?:\/\/images\d*\.vinted\.net\/t\/[^\s"'<>]+/gi)) { const k = photoKey(m[0]); if (k && !out.includes(k)) out.push(k); }
+  return out.slice(0, 20);
+}
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+export const isConversationId = (v: unknown): boolean => typeof v === "string" && new RegExp("^" + UUID.source + "$", "i").test(v);
+/** Identifiant de la conversation de la vente : lien « fil de conversation » (/inbox/<uuid>), en clair ou caché dans un lien links.vinted.com/t/<base64>.
+ *  C'est le même identifiant que celui des ventes (Mes commandes) et des opérations du porte-monnaie. Plusieurs conversations différentes = rien (ambigu). */
+export function conversationId(html = ""): string | null {
+  const found = new Set<string>();
+  const look = (s: string) => { for (const m of s.matchAll(new RegExp(String.raw`/inbox/(` + UUID.source + ")", "gi"))) found.add(m[1].toLowerCase()); };
+  look(html);
+  for (const m of html.matchAll(/links\.vinted\.[a-z.]+\/(?:e\/)?t\/([A-Za-z0-9+/_-]{20,}={0,2})/g)) {
+    try { const b = m[1].replace(/-/g, "+").replace(/_/g, "/"); look(atob(b + "===".slice((b.length + 3) % 4))); } catch { /* lien illisible : ignoré */ }
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
 export function parseVintedEmail({ from = "", subject = "", text, html }: Email): Record<string, any> {
   if (!isFromVinted(from)) return { type: "ignored", reason: "expéditeur non Vinted" };
   const body = clean(text || htmlToText(html));
   const subj = clean(subject);
+  const raw = (html || "") + " " + (text || "");
   for (const p of PARSERS) {
-    if (p.match({ subject: subj, body })) return { type: p.type, ...p.parse({ subject: subj, body }) };
+    if (p.match({ subject: subj, body })) return { type: p.type, ...p.parse({ subject: subj, body }), photoKeys: photoKeys(raw), conversationId: conversationId(raw) };
   }
   return { type: "unknown", subject: subj };
 }
@@ -198,15 +225,22 @@ const norm = (s = "") =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "")
     .toLowerCase().replace(/(\.\.\.|…)$/, "").replace(/[^a-z0-9]+/g, " ").trim();
 
-// Priorité : n° de transaction / suivi déjà connu > titre exact > préfixe (titre tronqué). Le prix départage. Les ventes terminées sont exclues.
+// Priorité : n° de transaction / suivi / conversation déjà connu > même photo (une seule annonce) > titre exact > préfixe (titre tronqué).
+// Le prix départage les titres. Les ventes terminées sont exclues.
 export function findStockMatch(event: Record<string, any>, items: Record<string, any>[], title: string | null = event.title): Record<string, any> | null {
   const open = items.filter((i) => i.saleStatus !== "completed");
   const byId = open.find(
     (i) =>
       (event.transactionId && i.transactionId === event.transactionId) ||
-      (event.trackingNumber && i.trackingNumber === event.trackingNumber),
+      (event.trackingNumber && i.trackingNumber === event.trackingNumber) ||
+      (event.conversationId && i.conversationId === event.conversationId),
   );
   if (byId && event.type !== "shipping_label") return byId;
+  const keys: string[] = event.photoKeys || [];
+  if (keys.length && event.type !== "shipping_label") {
+    const same = open.filter((i) => { const k = photoKey(i.photo); return !!k && keys.includes(k); });
+    if (same.length === 1) return same[0];
+  }
   if (!title) return null;
   const t = norm(title);
   const truncated = isTruncated(title);

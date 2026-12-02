@@ -1,6 +1,6 @@
 // Logique pure de la synchro Vinted (sans base, sans réseau) : testable avec vitest, utilisée par les Edge Functions.
 // deno-lint-ignore-file no-explicit-any
-import { findStockMatch, isFromVinted, fromAddress } from "./vintedEmailParser.ts";
+import { findStockMatch, isFromVinted, fromAddress, photoKey, isConversationId } from "./vintedEmailParser.ts";
 import { parseRawMail } from "./mime.ts";
 
 export type Item = Record<string, any>;            // annonce en camelCase (vintedId, title, price, saleStatus…)
@@ -15,13 +15,21 @@ export function applyEvent(event: Record<string, any>, items: Item[], nowIso: st
   const updates: Update[] = [];
   const up = (it: Item | null, patch: Record<string, any>) => { if (!it) return; Object.assign(it, patch); const u = updates.find((x) => x.vintedId === it.vintedId); if (u) Object.assign(u.patch, patch); else updates.push({ vintedId: it.vintedId, patch: { ...patch } }); };
   switch (event.type) {
-    case "item_sold":
-      up(findStockMatch(event, list), { isSold: true, saleStatus: "sold", soldAt: nowIso, soldPrice: event.price ?? null, buyer: event.buyer ?? null,
-        shipBefore: event.shipWithinDays ? new Date(nowMs + event.shipWithinDays * 864e5).toISOString() : null });
+    case "item_sold": {
+      const it = findStockMatch(event, list);
+      up(it, { isSold: true, saleStatus: "sold", soldAt: nowIso, soldPrice: event.price ?? null, buyer: event.buyer ?? null,
+        shipBefore: event.shipWithinDays ? new Date(nowMs + event.shipWithinDays * 864e5).toISOString() : null,
+        ...(event.conversationId && it && !it.conversationId ? { conversationId: event.conversationId } : {}) });
       break;
-    case "shipping_label":
-      for (const title of event.titles || []) up(findStockMatch(event, list, title), { saleStatus: "label_created", trackingNumber: event.trackingNumber ?? null, transactionId: event.transactionId ?? null, shipBefore: event.shipBefore ?? null });
+    }
+    case "shipping_label": {
+      // Lot : chaque photo du mail désigne une annonce ; sinon (photos absentes ou introuvables), les titres de l'objet du mail.
+      const titles: string[] = event.titles || [];
+      const byPhoto = (event.photoKeys || []).map((k: string) => { const m = list.filter((i) => i.saleStatus !== "completed" && photoKey(i.photo) === k); return m.length === 1 ? m[0] : null; }).filter(Boolean);
+      const targets = byPhoto.length && byPhoto.length >= titles.length ? byPhoto : titles.map((t) => findStockMatch(event, list, t));
+      for (const it of targets) up(it, { saleStatus: "label_created", trackingNumber: event.trackingNumber ?? null, transactionId: event.transactionId ?? null, shipBefore: event.shipBefore ?? null });
       break;
+    }
     case "parcel_dropped": {
       const byTrack = list.filter((i) => i.trackingNumber && i.trackingNumber === event.trackingNumber);
       byTrack.forEach((it) => up(it, { saleStatus: "shipped", shippedAt: nowIso }));
@@ -54,7 +62,7 @@ export function applyEvent(event: Record<string, any>, items: Item[], nowIso: st
 /* ---------- correspondance camelCase ↔ colonnes ---------- */
 const COLS: Record<string, string> = { vintedId: "vinted_id", title: "title", price: "price", currency: "currency", brand: "brand", size: "size", status: "status", url: "url", photo: "photo", favourites: "favourites", views: "views",
   isSold: "is_sold", isReserved: "is_reserved", isHidden: "is_hidden", pieceId: "piece_id", saleStatus: "sale_status", transactionId: "transaction_id", trackingNumber: "tracking_number", buyer: "buyer", soldPrice: "sold_price",
-  payout: "payout", lotSize: "lot_size", shipBefore: "ship_before", soldAt: "sold_at", shippedAt: "shipped_at", completedAt: "completed_at", offersCount: "offers_count", messagesCount: "messages_count", lastOffer: "last_offer", missing: "missing", publishedAt: "published_at", firstSeenAt: "first_seen_at", photoHash: "photo_hash" };
+  payout: "payout", lotSize: "lot_size", shipBefore: "ship_before", soldAt: "sold_at", shippedAt: "shipped_at", completedAt: "completed_at", offersCount: "offers_count", messagesCount: "messages_count", lastOffer: "last_offer", missing: "missing", publishedAt: "published_at", firstSeenAt: "first_seen_at", photoHash: "photo_hash", conversationId: "conversation_id" };
 /* Empreinte de photo facultative (extension 0.5+) : 16 caractères hexadécimaux. */
 const HASH = (v: any) => v === undefined || v === null || (typeof v === "string" && /^[0-9a-f]{16}$/.test(v));
 const REV: Record<string, string> = Object.fromEntries(Object.entries(COLS).map(([k, v]) => [v, k]));
@@ -135,7 +143,8 @@ export function validateSalesPayload(b: any): { ok: true; data: any } | { ok: fa
   for (let i = 0; i < b.sales.length; i++) {
     const s = b.sales[i];
     const ok = s && typeof s === "object" && S(s.transactionId, 30) && /^\d+$/.test(s.transactionId) && (s.itemId === null || (S(s.itemId, 30) && /^\d+$/.test(s.itemId))) && S(s.title, 500) && NN(s.price) && S(s.currency, 8)
-      && (s.date === null || (S(s.date, 40) && !isNaN(Date.parse(s.date)))) && S(s.status, 100) && (s.photo === null || (S(s.photo, 2000) && /^https:\/\//i.test(s.photo))) && SN(s.buyer, 100) && HASH(s.photoHash);
+      && (s.date === null || (S(s.date, 40) && !isNaN(Date.parse(s.date)))) && S(s.status, 100) && (s.photo === null || (S(s.photo, 2000) && /^https:\/\//i.test(s.photo))) && SN(s.buyer, 100) && HASH(s.photoHash)
+      && (s.conversationId === undefined || s.conversationId === null || isConversationId(s.conversationId));
     if (!ok) return { ok: false, error: "vente " + i + " invalide" };
   }
   return { ok: true, data: b };
@@ -156,6 +165,10 @@ export function mergeSales(items: Item[], sales: any[], nowIso: string): { updat
     // Même vente reçue sous un autre numéro (liste lue ailleurs que sur « Mes commandes ») : même titre et même instant de vente, à 2 min près.
     const sameMoment = (i: Item) => !!(i.soldAt && when && Math.abs(Date.parse(i.soldAt) - Date.parse(when)) < 120000);
     let t = items.find((i) => s.itemId && i.vintedId === s.itemId);
+    if (!t && s.conversationId) t = items.find((i) => !seen.has(i.vintedId) && i.conversationId === s.conversationId);
+    // Même photo (identifiant d'image identique) : une seule annonce du dressing, sinon on passe aux autres indices.
+    const pk = photoKey(s.photo);
+    if (!t && pk) { const same = items.filter((i) => !seen.has(i.vintedId) && !String(i.vintedId).startsWith("tx") && photoKey(i.photo) === pk); if (same.length === 1) t = same[0]; }
     if (!t && s.title) {
       const same = items.filter((i) => !String(i.vintedId).startsWith("tx") && i.isSold && !seen.has(i.vintedId) && (!i.transactionId || i.transactionId === s.transactionId || sameMoment(i)) && sameTitle(i.title, s.title));
       if (same.length === 1) { t = same[0]; const orphan = items.find((i) => String(i.vintedId).startsWith("tx") && i.transactionId === s.transactionId); if (orphan) removes.push(orphan.vintedId); }
@@ -172,12 +185,13 @@ export function mergeSales(items: Item[], sales: any[], nowIso: string): { updat
       if (!t.completedAt && when && st === "completed") p.completedAt = when;
       if (!t.buyer && s.buyer) p.buyer = s.buyer;
       if (!t.photoHash && s.photoHash) p.photoHash = s.photoHash;
+      if (!t.conversationId && s.conversationId) p.conversationId = s.conversationId;
       if ((RANK[st] || 0) > (RANK[t.saleStatus] || 0)) p.saleStatus = st;
       if (Object.keys(p).length) updates.push({ vintedId: t.vintedId, patch: p });
     } else {
       const id = s.itemId || "tx" + s.transactionId; if (seen.has(id)) continue; seen.add(id);
       inserts.push({ vintedId: id, title: s.title || "", price: s.price, currency: s.currency || "EUR", photo: s.photo, isSold: true, saleStatus: st, transactionId: s.transactionId,
-        soldPrice: s.price, soldAt: when, completedAt: st === "completed" ? when : null, buyer: s.buyer, firstSeenAt: when || nowIso, ...(s.photoHash ? { photoHash: s.photoHash } : {}) });
+        soldPrice: s.price, soldAt: when, completedAt: st === "completed" ? when : null, buyer: s.buyer, firstSeenAt: when || nowIso, ...(s.photoHash ? { photoHash: s.photoHash } : {}), ...(s.conversationId ? { conversationId: s.conversationId } : {}) });
     }
   }
   return { updates, inserts, removes };
