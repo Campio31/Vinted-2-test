@@ -56,6 +56,12 @@ describe.skipIf(!existsSync('extension-tiktok/manifest.json'))('TikTok Live : ex
     /* produit d'enchère (champs dans product_info, prix de départ) ; vu ensuite dans une liste plus pauvre : rien de connu n'est effacé */
     const AUC = { auction_id: '55', product_info: { product_id: '1730000000000000007', product_name: 'Lot 3 pulls', format_start_price: '1 €', main_image: { url_list: ['https://p16-oec-eu-common-no.tiktokcdn-eu.com/a/b.jpeg'], uri: 'a/b' }, stock: 1 } };
     expect(root.MaxTT.normalizeProduct(AUC)).toMatchObject({ productId: '1730000000000000007', title: 'Lot 3 pulls', price: 1, stock: 1, photoUri: 'a/b' });
+    /* enchère : prix de départ sous un autre nom ; clé d'image identique quelle que soit la taille affichée */
+    expect(root.MaxTT.normalizeProduct({ product_id: '1730000000000000009', title: 'T shirt', auction_start_price: { format_price: '1 €' } }).price).toBe(1);
+    expect(root.MaxTT.anyPrice({ start_price: { amount: '2.5', currency: 'EUR' } })).toBe(2.5); expect(root.MaxTT.anyPrice({ start_price: 150 })).toBe(null);
+    expect(root.MaxTT.imgKey('https://p16-oec-eu-common-no.tiktokcdn-eu.com/tos-x/abcdef0123456789~tplv-resize:200:200.jpeg')).toBe('abcdef0123456789');
+    expect(root.MaxTT.imgKey('https://p19-oec-eu.tiktokcdn-eu.com/tos-x/abcdef0123456789~tplv-aphluv4xwc-crop-webp:300:300.webp?from=1')).toBe('abcdef0123456789');
+    expect(root.MaxTT.imgKey('tos-x/abcdef0123456789')).toBe('abcdef0123456789');
     root.MaxTT.mergeProducts(m, [AUC]); root.MaxTT.mergeProducts(m, [{ product_id: '1730000000000000007' }]); expect(m.get('1730000000000000007')).toMatchObject({ title: 'Lot 3 pulls', price: 1 });
   });
   it('la page reçoit sa réponse intacte ; seule une copie des produits est transmise (toutes les listes, enchères comprises), sans l\'adresse', async () => {
@@ -78,11 +84,11 @@ describe.skipIf(!existsSync('extension-tiktok/manifest.json'))('TikTok Live : ex
     const src = readFileSync('extension-tiktok/max-bridge.js', 'utf8');
     const run = (host, path, msg) => { const store = {}, sent = [], ls = []; const root = { dataset: {} };
       const win = { addEventListener: (_, f) => ls.push(f), postMessage: m => sent.push(m) };
-      const chrome = { runtime: { getManifest: () => ({ version: '0.1.1' }) }, storage: { local: { set: async o => Object.assign(store, o) } } };
+      const chrome = { runtime: { getManifest: () => ({ version: '0.1.2' }) }, storage: { local: { set: async o => Object.assign(store, o) } } };
       new Function('window', 'document', 'location', 'chrome', src)(win, { documentElement: root }, { hostname: host, pathname: path, origin: 'https://' + host }, chrome);
       return (async () => { for (const f of ls) await f({ source: win, origin: 'https://' + host, data: msg }); return { root, store, sent }; })(); };
     const good = { source: 'max-app', type: 'MAX_VINTED_PAIR', token: 'max_' + 'b'.repeat(48), apiUrl: 'https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/vinted-sync' };
-    let r = await run('campio31.github.io', '/Vinted-2-test/', good); expect(r.root.dataset.maxTiktokExt).toBe('0.1.1'); expect(r.store.ttApiUrl).toBe('https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/tiktok-sync'); expect(r.sent[0]).toMatchObject({ type: 'MAX_TIKTOK_PAIRED', ok: true });
+    let r = await run('campio31.github.io', '/Vinted-2-test/', good); expect(r.root.dataset.maxTiktokExt).toBe('0.1.2'); expect(r.store.ttApiUrl).toBe('https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/tiktok-sync'); expect(r.sent[0]).toMatchObject({ type: 'MAX_TIKTOK_PAIRED', ok: true });
     r = await run('evil.example', '/Vinted-2/', good); expect(r.store.apiToken).toBeUndefined();
     r = await run('campio31.github.io', '/Vinted-2/', { ...good, apiUrl: 'https://pirate.example/functions/v1/tiktok-sync' }); expect(r.store.apiToken).toBeUndefined(); expect(r.sent[0].ok).toBe(false);
   });
