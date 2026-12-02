@@ -582,6 +582,27 @@ body.whfs-on{overflow:hidden}
  #fprev .fpbody{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px;align-items:start}
  #fprev .fpbody .fpi{height:260px;margin:0}
 }
+/* v67 : CRM simplifié — une rangée de commandes, le reste dans Filtres et ⚙ */
+.cxtop{display:flex;gap:8px;align-items:center;margin:0 0 10px}
+.cxtop input[type=search]{flex:1 1 auto;min-width:0}
+.cxtop .chip{flex:none}
+.cxcol.hi{outline:3px solid var(--acc);outline-offset:-3px;transition:outline-color .4s}
+.whbar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.whbar .seg{margin:0;flex:none;display:flex}.whbar .seg button{min-height:36px;padding:6px 14px}
+.whbar input[type=search]{flex:1 1 auto;min-width:0}
+.whbar .chip{flex:none}
+.whc[hidden],.whset[hidden]{display:none!important}
+.whc{display:flex;flex-wrap:wrap;margin-bottom:8px}
+.whset{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:8px;padding:12px}
+.whset .l{margin:0;font-size:12px;color:var(--mute)}.whset .chips{margin:0}
+.whtg{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;max-width:320px;font-size:14px;cursor:pointer}
+.whtg input{width:20px;height:20px;margin:0}
+.whstage{position:relative}
+.whov{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.whi{width:38px;height:38px;border:0;border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer;padding:0}
+.whi svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.whfs .whstage{flex:1 1 auto;display:flex;flex-direction:column;min-height:240px}
+@media(max-width:600px){.whbar{flex-wrap:wrap}.whbar input[type=search]{order:5;flex-basis:100%}}
 /* v67 : Ajouter sur ordinateur occupe vraiment toute la largeur (l'ancienne limite de 720 px de #v-add bloquait encore) */
 @media(min-width:900px){
  body:has(#v-add.on) #app{max-width:none;margin:0}
