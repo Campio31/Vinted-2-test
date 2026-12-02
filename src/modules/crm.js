@@ -353,10 +353,12 @@ function openCrmSettings() {
 }
 
 /* ---- écran ---- */
-let sub = LSg('crmSub', '3d');
-if (!LSg('crm3d1', 0)) { LSs('crm3d1', 1); if (sub === 'pipe') { sub = '3d'; LSs('crmSub', '3d'); } }   /* la vue 3D est la vue de base : on y bascule une fois pour tout le monde */
+let sub = LSg('crmSub', 'pipe');
+if (!LSg('crmPipe1', 0)) { LSs('crmPipe1', 1); if (sub === '3d') { sub = 'pipe'; LSs('crmSub', 'pipe'); } }   /* v67 : le Pipeline redevient la vue de base (la 3D est le dernier onglet) ; bascule faite une fois pour tout le monde */
 const gl3 = () => !!(app.whCan && app.whCan());
-let query = '', tagF = '', selMode = false;
+let query = '', tagF = '', selMode = false, pq = '', hiStage = '';
+/** Recherche du pipeline : titre, code, marque, catégorie, acheteur ou auteur de l'offre. */
+const pKeep = p => { const q = pq.trim().toLowerCase().replace(/^@/, ''); return !q || [title(p), p.code, p.marque, p.cat, tv(p.cat), p.acheteur, (p.offre || {}).a].filter(Boolean).join(' ').toLowerCase().includes(q); };
 const sel = new Set();
 const card = p => {
   const [bg, fg] = pastel(p), st = stageOf(p), off = p.offre, on = sel.has(p.id);
@@ -367,15 +369,15 @@ const card = p => {
    <button type="button" class="cxm" data-cm="${esc(p.id)}" aria-label="${esc(t('Déplacer'))}">⋯</button></div>`;
 };
 function pipelineHTML() {
-  const L = app.P.filter(inPipeline), S = stages();
+  const L = app.P.filter(inPipeline).filter(pKeep), S = stages();
   return `<div class="cxp" style="--cols:${S.length}">${S.map(([k, l, d]) => {
     const C = L.filter(p => stageOf(p) === k).sort((a, b) => (b.entree || '').localeCompare(a.entree || ''));
-    return `<section class="cxcol st-${esc(k)}" data-stage="${esc(k)}"><header><b>${esc(l)}</b><span class="cxn">${C.length}</span></header><small class="cxd">${esc(d)}</small><div class="cxl">${C.length ? C.slice(0, 40).map(card).join('') : `<div class="cxv">${t('Rien ici')}</div>`}${C.length > 40 ? `<div class="hint">${t('{n} autres dans Stock', { n: C.length - 40 })}</div>` : ''}</div></section>`;
+    return `<section class="cxcol st-${esc(k)}${hiStage === k ? ' hi' : ''}" data-stage="${esc(k)}"><header><b>${esc(l)}</b><span class="cxn">${C.length}</span></header><small class="cxd">${esc(d)}</small><div class="cxl">${C.length ? C.slice(0, 40).map(card).join('') : `<div class="cxv">${t('Rien ici')}</div>`}${C.length > 40 ? `<div class="hint">${t('{n} autres dans Stock', { n: C.length - 40 })}</div>` : ''}</div></section>`;
   }).join('')}</div>`;
 }
 const toolbarHTML = () => {
   const nx = crmTodo().expirees.length;
-  return `<div class="chips cxtb"><button type="button" class="chip sm${selMode ? ' on' : ''}" data-cxsel="1">${t(selMode ? 'Terminer la sélection' : 'Sélectionner')}</button>${nx ? `<button type="button" class="chip sm" data-cxexp="1">${t('Remettre en ligne les expirées ({n})', { n: nx })}</button>` : ''}<button type="button" class="chip sm" data-cxwh="1">${t('Entrepôt 3D')}</button><button type="button" class="chip sm" data-cxset="1">${t('Réglages du CRM')}</button></div>`;
+  return `<div class="cxtop"><input type="search" id="crm_pq" value="${esc(pq)}" placeholder="${esc(t('Chercher une pièce, un code, une marque, un acheteur'))}" autocomplete="off" autocapitalize="none"><button type="button" class="chip sm${selMode ? ' on' : ''}" data-cxsel="1">${t(selMode ? 'Terminer la sélection' : 'Sélectionner')}</button><button type="button" class="chip sm" data-cxset="1" aria-label="${esc(t('Réglages du CRM'))}" title="${esc(t('Réglages du CRM'))}">⚙</button></div>${nx ? `<div class="chips cxtb"><button type="button" class="chip sm" data-cxexp="1">${t('Remettre en ligne les expirées ({n})', { n: nx })}</button></div>` : ''}`;
 };
 const bulkHTML = () => {
   if (!selMode) return '';
@@ -415,8 +417,8 @@ function draw() {
   const box = $('crm'); if (!box || box.hidden) return;
   if (!selMode) sel.clear();
   const cur = sub === '3d' && !gl3() ? 'pipe' : sub;
-  box.innerHTML = `<div class="cxh"><span class="tag x">${t('Test')}</span><span class="hint" style="margin:0">${t('Le stock vu comme un CRM : fais avancer tes pièces et suis tes acheteurs.')}</span></div>${tilesHTML()}
-   <div class="chips" style="margin:0 0 12px">${[...(gl3() ? [['3d', '3D']] : []), ['pipe', 'Pipeline'], ['buyers', 'Acheteurs'], ['log', 'Activité'], ['stats', 'Chiffres']].map(([k, l]) => `<button type="button" class="chip sm${cur === k ? ' on' : ''}" data-crs="${k}">${t(l)}</button>`).join('')}</div>
+  box.innerHTML = `${tilesHTML()}
+   <div class="chips" style="margin:0 0 12px">${[['pipe', 'Pipeline'], ['buyers', 'Acheteurs'], ['log', 'Activité'], ['stats', 'Chiffres'], ...(gl3() ? [['3d', '3D']] : [])].map(([k, l]) => `<button type="button" class="chip sm${cur === k ? ' on' : ''}" data-crs="${k}">${t(l)}</button>`).join('')}</div>
    ${cur === '3d' ? app.whPanel() : cur === 'pipe' ? toolbarHTML() + bulkHTML() + pipelineHTML() : cur === 'buyers' ? buyersHTML() : cur === 'log' ? activityHTML() : statsHTML()}`;
   if (cur === '3d') app.whMount($('wh_slot'));
   hydrate();
@@ -457,7 +459,12 @@ host.addEventListener('click', e => {
   if (Date.now() < suppress) return;
   const s = e.target.closest('[data-crs]'); if (s) { sub = s.dataset.crs; LSs('crmSub', sub); return draw(); }
   const g = e.target.closest('[data-crg]');
-  if (g) { const k = g.dataset.crg; sub = k === 'buyers' ? 'buyers' : 'pipe'; LSs('crmSub', sub); draw(); if (k !== 'buyers') { const c = document.querySelector(`#crm [data-stage="${k}"]`); if (c) c.scrollIntoView({ block: 'nearest', inline: 'start', behavior: 'smooth' }); } return; }
+  if (g) {
+    // Raccourci : ouvre l'écran concerné et met en avant la colonne de l'étape pendant quelques secondes.
+    const k = g.dataset.crg; sub = k === 'buyers' ? 'buyers' : 'pipe'; LSs('crmSub', sub); pq = ''; hiStage = k === 'buyers' ? '' : k; draw();
+    if (hiStage) { const c = document.querySelector(`#crm [data-stage="${k}"]`); if (c) c.scrollIntoView({ block: 'nearest', inline: 'start', behavior: 'smooth' }); setTimeout(() => { hiStage = ''; document.querySelectorAll('#crm .cxcol.hi').forEach(x => x.classList.remove('hi')); }, 2500); }
+    return;
+  }
   if (e.target.closest('[data-cxsel]')) { selMode = !selMode; sel.clear(); return draw(); }
   if (e.target.closest('[data-cxset]')) return openCrmSettings();
   if (e.target.closest('[data-cxwh]')) { if (gl3()) return crmSub('3d'); return app.toast(t('La 3D n\'est pas disponible sur cet appareil.')); }
@@ -475,8 +482,8 @@ host.addEventListener('click', e => {
   const li = e.target.closest('.cxt[data-id], #crm .li[data-id]'); if (li) return app.openSheet(li.dataset.id);
 });
 host.addEventListener('input', e => {
-  const id = e.target.id; if (id !== 'crm_q' && id !== 'crm_lq') return;
-  if (id === 'crm_q') query = e.target.value; else logQ = e.target.value;
+  const id = e.target.id; if (id !== 'crm_q' && id !== 'crm_lq' && id !== 'crm_pq') return;
+  if (id === 'crm_q') query = e.target.value; else if (id === 'crm_pq') pq = e.target.value; else logQ = e.target.value;
   const pos = e.target.selectionStart; draw(); const i = $(id); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (er) { /* champ non sélectionnable */ } }
 });
 /* glisser-déposer sur ordinateur : lâcher la carte sur une colonne la déplace */

@@ -35,7 +35,7 @@ export function layoutTown(C, o = {}) {
 let glOk = null;
 export const canGL = () => { if (glOk === null) { try { const c = document.createElement('canvas'); glOk = !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (e) { glOk = false; } } return glOk; };
 const coarse = () => { try { return matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } };
-const FS = { m: '', c: '', b: '', al: true, view: LSg('whView', 'wh'), edit: false, sel: '', full: false, q: LSg('whQ', coarse() ? 'low' : 'high') };
+const FS = { m: '', c: '', b: '', al: true, fo: false, so: false, view: LSg('whView', 'wh'), edit: false, sel: '', full: false, q: LSg('whQ', coarse() ? 'low' : 'high') };
 const S = { host: null, sc: null, loading: false, failed: false, sig: '' };
 const crmCfg = () => app.cfg.crm || {};
 const saveCrm = patch => app.setCfg({ crm: Object.assign({}, crmCfg(), patch) });
@@ -55,20 +55,32 @@ function currentPlan() {
   if (changed) saveCrm({ plans: Object.assign({}, crmCfg().plans, { [place]: plan }) });
   return plan;
 }
-const keepP = p => { const q = FS.b.toLowerCase().replace(/^@/, ''); return (!FS.m || p.marque === FS.m) && (!FS.c || p.cat === FS.c) && (!q || [title(p), p.code, p.acheteur, (p.offre || {}).a, p.marque].join(' ').toLowerCase().includes(q)); };
+const keepP = p => { const q = FS.b.toLowerCase().replace(/^@/, ''); return (!FS.m || p.marque === FS.m) && (!FS.c || p.cat === FS.c) && (!q || [title(p), p.code, p.acheteur, (p.offre || {}).a, p.marque, p.cat, p.cat ? tv(p.cat) : ''].join(' ').toLowerCase().includes(q)); };
 const keepC = c => !FS.b || c.nom.toLowerCase().includes(FS.b.toLowerCase().replace(/^@/, ''));
 const planSig = () => JSON.stringify(crmCfg().plans || {}).length + '|' + placeNow() + '|' + FS.edit;
 const sigNow = () => signature(app.P) + '|' + FS.view + FS.m + FS.c + FS.b + FS.al + '|' + planSig() + (FS.view === 'town' ? JSON.stringify(crmCfg().c || {}).length : '');
 export const signature = P => P.filter(inPipeline).map(p => p.id + ':' + stageOf(p) + ':' + (p.bac || p.ballot || '') + (expired(p) ? '!' : '')).join('|');
 
+/* v67 : une seule rangée (Stock | Acheteurs, recherche, Filtres, ⚙) ; Recentrer et Plein écran en icônes sur la vue ;
+   les réglages rares (lieu, plan, graphismes, alertes) sont dans le panneau ⚙, les listes marque / catégorie dans Filtres. */
+const ICO_RC = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
+const ICO_FS = on => on ? '<svg viewBox="0 0 24 24"><path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"/></svg>';
 export function whPanel() {
-  const wh = FS.view === 'wh', place = placeNow();
-  return `<div id="wh_wrap" class="whw${FS.full ? ' whfs' : ''}"><div class="chips" style="margin-bottom:8px"><button type="button" class="chip sm${wh ? ' on' : ''}" data-whv="wh">${t('Lieu de stockage')}</button><button type="button" class="chip sm${wh ? '' : ' on'}" data-whv="town">${t('Quartier des acheteurs')}</button>${wh ? `<button type="button" class="chip sm${FS.al ? ' on' : ''}" id="wh_al">${t('Alertes')}</button>` : ''}<button type="button" class="chip sm" id="wh_rc">${t('Recentrer')}</button><button type="button" class="chip sm${FS.full ? ' on' : ''}" id="wh_fs">${t(FS.full ? 'Quitter le plein écran' : 'Plein écran')}</button><button type="button" class="chip sm" id="wh_q" data-q="${FS.q}">${t(FS.q === 'high' ? 'Graphismes : élevés' : 'Graphismes : légers')}</button></div>
-   ${wh ? `<div class="chips" style="margin-bottom:8px">${Object.keys(PLACES).map(k => `<button type="button" class="chip sm${place === k ? ' on' : ''}" data-whp="${k}">${t(PLACES[k])}</button>`).join('')}<button type="button" class="chip sm${FS.edit ? ' on' : ''}" id="wh_ed">${t(FS.edit ? 'Terminer la modification' : 'Modifier le plan')}</button></div>` : ''}
-   <div class="chips whc">${wh ? `<select id="wh_m" aria-label="${esc(t('Marque'))}"><option value="">${t('Toutes les marques')}</option>${uniqP(p => p.marque).map(x => `<option value="${esc(x)}"${FS.m === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
-   <select id="wh_c" aria-label="${esc(t('Catégorie'))}"><option value="">${t('Toutes les catégories')}</option>${uniqP(p => p.cat).map(x => `<option value="${esc(x)}"${FS.c === x ? ' selected' : ''}>${esc(tv(x))}</option>`).join('')}</select>` : ''}
-   <input type="search" id="wh_b" value="${esc(FS.b)}" placeholder="${esc(t(wh ? 'Chercher une pièce, un code, un acheteur' : 'Chercher un acheteur (@pseudo)'))}" autocomplete="off" autocapitalize="none"></div>
-   <div id="wh_slot" class="wh3d"></div><div id="wh_m2" class="hint"></div>
+  const wh = FS.view === 'wh', place = placeNow(), nf = (FS.m ? 1 : 0) + (FS.c ? 1 : 0);
+  return `<div id="wh_wrap" class="whw${FS.full ? ' whfs' : ''}"><div class="whbar"><div class="seg"><button type="button" class="${wh ? 'on' : ''}" data-whv="wh">${t('Stock')}</button><button type="button" class="${wh ? '' : 'on'}" data-whv="town">${t('Acheteurs')}</button></div>
+   <input type="search" id="wh_b" value="${esc(FS.b)}" placeholder="${esc(t(wh ? 'Chercher une pièce, un code, une marque, un acheteur' : 'Chercher un acheteur (@pseudo)'))}" autocomplete="off" autocapitalize="none">
+   ${wh ? `<button type="button" class="chip sm${FS.fo || nf ? ' on' : ''}" id="wh_fo">${t('Filtres')}${nf ? ` · ${nf}` : ''}</button>` : ''}
+   ${FS.edit && wh ? `<button type="button" class="chip sm on" id="wh_ed">${t('Terminer la modification')}</button>` : ''}
+   <button type="button" class="chip sm${FS.so ? ' on' : ''}" id="wh_so" aria-label="${esc(t('Réglages de la 3D'))}" title="${esc(t('Réglages de la 3D'))}">⚙</button></div>
+   <div class="chips whc"${wh && FS.fo ? '' : ' hidden'}><select id="wh_m" aria-label="${esc(t('Marque'))}"><option value="">${t('Toutes les marques')}</option>${uniqP(p => p.marque).map(x => `<option value="${esc(x)}"${FS.m === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
+   <select id="wh_c" aria-label="${esc(t('Catégorie'))}"><option value="">${t('Toutes les catégories')}</option>${uniqP(p => p.cat).map(x => `<option value="${esc(x)}"${FS.c === x ? ' selected' : ''}>${esc(tv(x))}</option>`).join('')}</select>${nf ? `<button type="button" class="chip sm" id="wh_fx">${t('Effacer les filtres')}</button>` : ''}</div>
+   <div class="card whset"${FS.so ? '' : ' hidden'}>
+    ${wh ? `<span class="l">${t('Type de lieu')}</span><div class="chips">${Object.keys(PLACES).map(k => `<button type="button" class="chip sm${place === k ? ' on' : ''}" data-whp="${k}">${t(PLACES[k])}</button>`).join('')}</div>
+    <button type="button" class="chip sm${FS.edit ? ' on' : ''}" id="wh_ed2">${t(FS.edit ? 'Terminer la modification' : 'Modifier le plan')}</button>` : ''}
+    <label class="whtg"><span>${t('Graphismes élevés')}</span><input type="checkbox" id="wh_q" data-q="${FS.q}"${FS.q === 'high' ? ' checked' : ''}></label>
+    ${wh ? `<label class="whtg"><span>${t('Alertes (pins rouges)')}</span><input type="checkbox" id="wh_al"${FS.al ? ' checked' : ''}></label>` : ''}
+   </div>
+   <div class="whstage"><div id="wh_slot" class="wh3d"></div><div class="whov"><button type="button" class="whi" id="wh_rc" aria-label="${esc(t('Recentrer'))}" title="${esc(t('Recentrer'))}">${ICO_RC}</button><button type="button" class="whi" id="wh_fs" aria-label="${esc(t(FS.full ? 'Quitter le plein écran' : 'Plein écran'))}" title="${esc(t(FS.full ? 'Quitter le plein écran' : 'Plein écran'))}">${ICO_FS(FS.full)}</button></div></div><div id="wh_m2" class="hint"></div>
    <div id="wh_edit">${wh ? editHTML() : ''}</div>
    <p class="hint">${t(wh ? (FS.edit ? 'Glisse un meuble pour le déplacer : il se cale sur la grille de 50 cm et refuse de passer à travers un autre meuble ou un mur.' : 'Touche un colis pour voir son nom, un second toucher ouvre la fiche. Maintiens un colis et glisse-le vers une zone ou un meuble pour le faire avancer : un personnage le porte.') : 'Un immeuble par acheteur : plus il achète, plus il est haut. Touche un immeuble pour ouvrir sa fiche.')}</p></div>`;
 }
@@ -146,16 +158,20 @@ function setFull(on) {
   try { if (FS.full && document.documentElement.requestFullscreen) { const r = document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(() => {}); } else if (!FS.full && document.fullscreenElement && document.exitFullscreen) { const r = document.exitFullscreen(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* plein écran du navigateur indisponible : la version intégrée suffit */ }
   if (app.crmSub) app.crmSub('3d'); if (S.sc) setTimeout(() => S.sc.resize(), 60);
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && FS.full) setFull(false); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && (FS.so || FS.fo)) { FS.so = FS.fo = false; if ($('wh_slot') && app.crmSub) app.crmSub('3d'); return; }   // Échap ferme d'abord le panneau ouvert
+  if (e.key === 'Escape' && FS.full) setFull(false);
+});
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && FS.full) setFull(false); });
 document.addEventListener('click', e => {
   const c = e.target.closest && e.target.closest.bind(e.target); if (!c) return;
   if (c('#wh_fs')) return setFull(!FS.full);
-  if (c('#wh_q')) { FS.q = FS.q === 'high' ? 'low' : 'high'; LSs('whQ', FS.q); if (S.sc) S.sc.setQuality(FS.q); const b = $('wh_q'); if (b) b.textContent = t(FS.q === 'high' ? 'Graphismes : élevés' : 'Graphismes : légers'); return; }
+  if (c('#wh_fo')) { FS.fo = !FS.fo; FS.so = false; return app.crmSub && app.crmSub('3d'); }
+  if (c('#wh_so')) { FS.so = !FS.so; FS.fo = false; return app.crmSub && app.crmSub('3d'); }
+  if (c('#wh_fx')) { FS.m = ''; FS.c = ''; return app.crmSub && app.crmSub('3d'); }
   const v = c('[data-whv]'); if (v && $('wh_slot')) { FS.view = v.dataset.whv; LSs('whView', FS.view); return app.crmSub && app.crmSub('3d'); }
   const pl = c('[data-whp]'); if (pl && $('wh_slot')) { FS.sel = ''; saveCrm({ place: pl.dataset.whp }); return app.crmSub && app.crmSub('3d'); }
-  if (c('#wh_ed')) { FS.edit = !FS.edit; FS.sel = ''; return app.crmSub && app.crmSub('3d'); }
-  if (c('#wh_al')) { FS.al = !FS.al; c('#wh_al').classList.toggle('on', FS.al); return refresh(); }
+  if (c('#wh_ed') || c('#wh_ed2')) { FS.edit = !FS.edit; FS.sel = ''; FS.so = false; return app.crmSub && app.crmSub('3d'); }
   if (c('#wh_rc') && S.sc) return S.sc.recenter();
   if (!$('wh_edit') || !FS.edit) return;
   const plan = currentPlanSilent(), tpl = template(placeNow(), plan);
@@ -168,7 +184,9 @@ document.addEventListener('click', e => {
   if (c('#wh_reset')) { if (Date.now() - armed < 4000) { const place = placeNow(), pl = Object.assign({}, crmCfg().plans); delete pl[place]; FS.sel = ''; S.quiet = true; saveCrm({ plans: pl }); armed = 0; refresh(); renderEdit(); return app.toast(t('Plan de départ remis')); } armed = Date.now(); app.toast(t('Touche encore pour effacer ton plan et revenir au plan de départ')); }
 });
 document.addEventListener('change', e => {
-  if (e.target.id === 'wh_m') { FS.m = e.target.value; refresh(); } else if (e.target.id === 'wh_c') { FS.c = e.target.value; refresh(); }
+  if (e.target.id === 'wh_m' || e.target.id === 'wh_c') { FS[e.target.id === 'wh_m' ? 'm' : 'c'] = e.target.value; return app.crmSub && app.crmSub('3d'); }
+  else if (e.target.id === 'wh_q') { FS.q = e.target.checked ? 'high' : 'low'; LSs('whQ', FS.q); if (S.sc) S.sc.setQuality(FS.q); }
+  else if (e.target.id === 'wh_al') { FS.al = e.target.checked; refresh(); }
   else if (e.target.id === 'wh_stg' && FS.sel) commitPlan(setProps(currentPlanSilent(), FS.sel, { stage: e.target.value }));
   else if (e.target.id === 'wh_bacin' && FS.sel) { const v = e.target.value.trim(), q = {}; q.bac = v === '' ? undefined : v === t('Sans bac') ? '' : v; commitPlan(setProps(currentPlanSilent(), FS.sel, q)); }
 });
@@ -176,3 +194,13 @@ document.addEventListener('input', e => { if (e.target.id === 'wh_b') { FS.b = e
 /** « Entrepôt 3D » depuis ailleurs : ouvre le CRM sur la vue 3D. */
 export function openWarehouse() { if (app.setStockMode) app.setStockMode('crm'); if (app.crmSub) app.crmSub('3d'); go('list'); }
 app.openWarehouse = openWarehouse; app.whPanel = whPanel; app.whMount = whMount; app.whCan = canGL;
+
+/* ---------- traductions (v67 : CRM simplifié) ---------- */
+if (typeof window !== 'undefined' && window.K) {
+  [["Chercher une pièce, un code, une marque, un acheteur", "Search an item, a code, a brand, a buyer", "Cerca un capo, un codice, un marchio, un acquirente", "Buscar una prenda, un código, una marca, un comprador", "Artikel, Code, Marke oder Käufer suchen"],
+    ["Réglages de la 3D", "3D settings", "Impostazioni 3D", "Ajustes 3D", "3D-Einstellungen"],
+    ["Type de lieu", "Type of place", "Tipo di luogo", "Tipo de lugar", "Art des Ortes"],
+    ["Graphismes élevés", "High graphics", "Grafica elevata", "Gráficos altos", "Hohe Grafik"],
+    ["Alertes (pins rouges)", "Alerts (red pins)", "Avvisi (spilli rossi)", "Alertas (pines rojos)", "Warnungen (rote Pins)"],
+    ["Effacer les filtres", "Clear filters", "Cancella i filtri", "Borrar filtros", "Filter löschen"]].forEach(a => window.K(...a));
+}
