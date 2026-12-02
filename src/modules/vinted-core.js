@@ -1,6 +1,7 @@
 /* ---------- Synchro Vinted : logique côté appli (pure, sans écran ni réseau) ----------
-   Suggestions de lien annonce ↔ pièce (jamais de lien automatique), vente appliquée à une fiche, et « garde » qui réapplique
+   Suggestions de lien annonce ↔ pièce (lien automatique seulement quand c'est sûr, voir autoLinks), vente appliquée à une fiche, et « garde » qui réapplique
    une vente écrite par le serveur si une modification locale l'a écrasée lors de la synchronisation. */
+import { hamming, usableHash, SAME_PHOTO } from './photo-hash.js';
 
 export const normTxt = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const isN = x => typeof x === 'number' && isFinite(x);
@@ -37,6 +38,125 @@ export function bulkProposals(annonces, pieces, linked) {
   });
   const byPiece = {}; cand.forEach(c => { (byPiece[c.pieceId] = byPiece[c.pieceId] || []).push(c); });
   return cand.filter(c => byPiece[c.pieceId].length === 1).sort((x, y) => y.score - x.score);   /* une pièce visée par plusieurs annonces : on laisse choisir à la main */
+}
+
+/** Associations automatiques, faites sans relecture (chacune peut être défaite) : seulement quand c'est sûr.
+    1) Même photo : empreinte à 6 bits près, une seule pièce Disponible / Pas Disponible non liée la porte.
+    2) Sinon le texte : même marque ET même taille ET (prix proche ou même type), une seule meilleure pièce (aucun ex aequo).
+    Une pièce visée par plusieurs annonces n'est jamais associée ; un couple déjà défait par l'utilisateur (`refused`) non plus.
+    pieceHashes : { idPièce: empreinte }. Renvoie [{ vintedId, pieceId, how: 'photo' | 'texte' }]. */
+export function autoLinks(annonces, pieces, linked, pieceHashes, refused) {
+  const H = pieceHashes || {}, no = refused || new Set(), cand = [];
+  const free = p => !linked.has(p.id) && (p.statut === 'Disponible' || p.statut === 'Pas Disponible');
+  annonces.forEach(a => {
+    if (a.piece_id || a.ignoree) return;
+    if (usableHash(a.photo_hash)) {
+      const m = pieces.filter(p => free(p) && H[p.id] && hamming(H[p.id], a.photo_hash) <= SAME_PHOTO && !no.has(a.vinted_id + '|' + p.id));
+      if (m.length === 1) { cand.push({ vintedId: a.vinted_id, pieceId: m[0].id, how: 'photo' }); return; }
+      if (m.length > 1) return;                                                  /* plusieurs pièces avec la même photo : choix manuel */
+    }
+    const s = suggestPieces(a, pieces, linked, 3).filter(x => !no.has(a.vinted_id + '|' + x.id));
+    if (!s.length || !s[0].why.includes('taille') || !(s[0].why.includes('prix') || s[0].why.includes('type'))) return;
+    if (s[1] && s[1].score >= s[0].score) return;
+    cand.push({ vintedId: a.vinted_id, pieceId: s[0].id, how: 'texte' });
+  });
+  const by = {}; cand.forEach(c => { by[c.pieceId] = (by[c.pieceId] || 0) + 1; });
+  return cand.filter(c => by[c.pieceId] === 1);
+}
+/** Pièces dont il faut calculer l'empreinte de photo : utile seulement si une annonce non liée a une empreinte. */
+export const piecesToHash = (annonces, pieces, linked, known) => annonces.some(a => !a.piece_id && !a.ignoree && usableHash(a.photo_hash))
+  ? pieces.filter(p => p.photo && !linked.has(p.id) && (p.statut === 'Disponible' || p.statut === 'Pas Disponible') && !(p.photo in known)) : [];
+
+/* ---------- statistiques des annonces dans le temps ---------- */
+/** Annonces en ligne à suivre : ni vendues, ni disparues du dressing, ni masquées, ni ignorées. */
+export const activeListings = annonces => annonces.filter(a => !a.is_sold && !a.missing && !a.is_hidden && !a.ignoree && a.sale_status !== 'completed' && !String(a.vinted_id).startsWith('tx'));
+/** Conseil pour une annonce. `s` = ligne de vinted_stats_resume (mesures d'il y a 7 et 30 jours). Max conseille seulement : l'utilisateur modifie lui-même sur Vinted.
+    Ordre : nouvelle (< 7 j) → offre aux favoris → prix à revoir (vue mais pas mise en favori) → ne bouge plus (≥ 30 j, presque plus vue) → ok. */
+export const ADVICE_RANK = { offre: 0, prix: 1, stagne: 2, ok: 3, nouveau: 4 };
+export function listingAdvice(a, s, nowMs = Date.now()) {
+  const start = Date.parse(a.published_at || a.first_seen_at || ''), days = isFinite(start) ? Math.max(0, Math.floor((nowMs - start) / 864e5)) : null;
+  const views = a.views ?? (s && s.views) ?? null, fav = a.favourites ?? (s && s.favourites) ?? null, price = Number(a.price);
+  const week = s && s.day_7 && s.views_7 != null && views != null ? { dv: Math.max(0, views - s.views_7), df: fav != null && s.favourites_7 != null ? fav - s.favourites_7 : null, since: s.day_7 } : null;
+  const rate = days && views != null ? views / days : null;
+  const drop = f => (isFinite(price) && price > 0 ? Math.max(1, Math.round(price * f)) : null);
+  let verdict = 'ok', newPrice = null;
+  if (days == null || days < 7) verdict = 'nouveau';
+  else if (fav != null && fav >= 5 && days >= 14) verdict = 'offre';
+  else if (views != null && views >= 50 && (fav || 0) <= 1 && days >= 14) { verdict = 'prix'; newPrice = drop(0.9); }
+  else if (days >= 30 && (week ? week.dv < 5 : rate != null && rate < 1)) { verdict = 'stagne'; newPrice = drop(0.85); }
+  return { days, views, fav, week, rate, verdict, newPrice, trackedSince: s ? s.first_day : null };
+}
+/** Annonces en ligne avec leur conseil, les plus urgentes d'abord (puis les plus anciennes). */
+export function listingReport(annonces, resume, nowMs = Date.now()) {
+  const by = new Map((resume || []).map(r => [String(r.vinted_id), r]));
+  return activeListings(annonces).map(a => ({ a, ...listingAdvice(a, by.get(String(a.vinted_id)), nowMs) }))
+    .sort((x, y) => ADVICE_RANK[x.verdict] - ADVICE_RANK[y.verdict] || (y.days ?? -1) - (x.days ?? -1));
+}
+
+/* ---------- porte-monnaie Vinted ---------- */
+/** Nature d'une opération, d'après son libellé et son signe (le champ « type » de Vinted n'est pas fiable : une vente y est notée « debit »). */
+export function walletCategory(l) {
+  const t = normTxt(l.title), amt = Number(l.amount);
+  if (/virement|retrait|transfert|withdraw|payout|banque/.test(t)) return 'virement';
+  if (/rembours|refund/.test(t)) return 'remboursement';
+  if (/vente|sale|sold/.test(t) && amt > 0) return 'vente';
+  if (/frais|etiquette|boost|vitrine|mise en avant|fee|bordereau|envoi|shipping|protection/.test(t)) return 'frais';
+  if (/achat|purchase|commande|order/.test(t) && amt < 0) return 'achat';
+  return amt >= 0 ? 'entree' : 'sortie';
+}
+const monthKey = iso => { const d = new Date(iso); return isFinite(d) ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') : ''; };
+/** Totaux par mois (du plus récent au plus ancien). Les virements vers la banque ne sont ni une recette ni une dépense : comptés à part. */
+export function walletMonths(lines, mois) {
+  const by = {};
+  (lines || []).forEach(l => {
+    const k = monthKey(l.date); if (!k) return; const m = by[k] || (by[k] = { key: k, ventes: 0, nbVentes: 0, frais: 0, achats: 0, remboursements: 0, virements: 0, autres: 0 });
+    const c = walletCategory(l), a = Number(l.amount) || 0;
+    if (c === 'vente') { m.ventes += a; m.nbVentes++; } else if (c === 'frais') m.frais += a; else if (c === 'achat') m.achats += a; else if (c === 'remboursement') m.remboursements += a; else if (c === 'virement') m.virements += a; else m.autres += a;
+  });
+  (mois || []).forEach(s => { const k = s.annee + '-' + String(s.mois).padStart(2, '0'); const m = by[k] || (by[k] = { key: k, ventes: 0, nbVentes: 0, frais: 0, achats: 0, remboursements: 0, virements: 0, autres: 0 }); m.soldeFin = s.solde_fin == null ? null : Number(s.solde_fin); });
+  const r2 = n => Math.round(n * 100) / 100;
+  return Object.values(by).map(m => ({ ...m, ventes: r2(m.ventes), frais: r2(m.frais), achats: r2(m.achats), remboursements: r2(m.remboursements), virements: r2(m.virements), autres: r2(m.autres), net: r2(m.ventes + m.frais + m.achats + m.remboursements + m.autres) }))
+    .sort((a, b) => (a.key < b.key ? 1 : -1));
+}
+const sameT = (a, b) => { const x = normTxt(String(a || '').replace(/(\.\.\.|…)\s*$/, '')), y = normTxt(String(b || '').replace(/(\.\.\.|…)\s*$/, '')); return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 12 && (x.startsWith(y) || y.startsWith(x)))); };
+/** Relie chaque vente encaissée à son annonce Vinted (numéro de transaction, sinon même titre à 3 semaines près, sans ambiguïté), puis à la pièce Max liée.
+    `ecart` = montant encaissé − prix de vente noté dans Max (une offre acceptée plus bas que l'annonce, par exemple). */
+export function walletMatches(lines, annonces, pieces) {
+  const used = new Set(), byP = new Map((pieces || []).map(p => [p.id, p]));
+  return (lines || []).filter(l => walletCategory(l) === 'vente').map(l => {
+    let a = l.tx_id ? annonces.find(x => x.transaction_id && String(x.transaction_id) === String(l.tx_id) && !used.has(x.vinted_id)) : null;
+    if (!a) {
+      const t = Date.parse(l.date), c = annonces.filter(x => !used.has(x.vinted_id) && (x.is_sold || x.sale_status) && sameT(x.title, l.subtitle)
+        && (() => { const d = Date.parse(x.completed_at || x.sold_at || ''); return !isFinite(d) || Math.abs(d - t) <= 21 * 864e5; })());
+      if (c.length === 1) a = c[0];
+    }
+    if (a) used.add(a.vinted_id);
+    const p = a && a.piece_id ? byP.get(a.piece_id) : null, pv = p && p.pv != null && p.pv !== '' ? Number(p.pv) : null, amt = Number(l.amount);
+    return { line: l, annonce: a || null, piece: p || null, ecart: pv != null && isFinite(pv) ? Math.round((amt - pv) * 100) / 100 : null };
+  });
+}
+
+/* ---------- transfert automatique des e-mails Vinted ---------- */
+/** Fichier de filtre Gmail (Paramètres › Filtres › Importer des filtres) : e-mails envoyés par Vinted → transférés à l'adresse Max.
+    Gmail n'accepte ce transfert qu'une fois l'adresse confirmée (étape précédente de l'assistant). */
+export const VINTED_SENDERS = ['vinted.fr', 'vinted.com', 'vinted.be', 'vinted.es', 'vinted.it', 'vinted.de', 'vinted.nl', 'vinted.co.uk', 'vinted.lu', 'vinted.pt', 'vinted.at', 'vinted.pl'];
+export function gmailFilterXml(address) {
+  if (!/^[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(address || '')) throw new Error('adresse invalide');
+  const x = s => String(s).replace(/&/g, '&amp;').replace(/'/g, '&apos;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns='http://www.w3.org/2005/Atom' xmlns:apps='http://schemas.google.com/apps/2006'>
+  <title>Mail Filters</title>
+  <entry>
+    <category term='filter'></category>
+    <title>Max - e-mails Vinted</title>
+    <content></content>
+    <apps:property name='from' value='${x('{' + VINTED_SENDERS.join(' ') + '}')}'/>
+    <apps:property name='forwardTo' value='${x(address)}'/>
+    <apps:property name='sizeOperator' value='s_sl'/>
+    <apps:property name='sizeUnit' value='s_smb'/>
+  </entry>
+</feed>
+`;
 }
 
 /* ---------- importer le dressing Vinted dans le stock Max ---------- */
