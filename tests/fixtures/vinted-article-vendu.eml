@@ -1,0 +1,164 @@
+From: =?UTF-8?Q?L=27=C3=A9quipe_Vinted?= <no-reply@vinted.fr>
+Subject: Ton article s'est vendu !
+To: test@example.com
+Message-ID: <test-article-vendu@example.com>
+MIME-Version: 1.0
+Content-Transfer-Encoding: quoted-printable
+Content-Type: text/html; charset=UTF-8
+
+<!DOCTYPE html><html lang=3D"fr-FR"><head>
+    <meta charset=3D"utf-8"/>
+      <meta name=3D"viewport" content=3D"width=3Ddevice-width,initial-scale=
+=3D1"/>
+        <meta name=3D"x-apple-disable-message-reformatting"/>
+          <title>
+            E-mail Vinted
+          </title>
+          <style>
+      @media screen and (max-width: 600px) {
+        .email-container {
+          width: 100% !important;
+        }
+      }
+
+            @media screen and (max-width: 480px) {
+              .mobile-button-full-width {
+                display: block !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+              }
+
+              .mobile-button-full-width a {
+                display: block !important;
+                text-align: center !important;
+              }
+            }
+
+            @media screen and (min-width: 481px) {
+              .item-area-desktop-row {
+                display: table !important;
+              }
+
+              .item-area-mobile-stack {
+                display: none !important;
+              }
+            }
+          </style>
+        </head>
+        <body style=3D"margin:0; padding:0; background:#ffffff; font-family=
+:&#39;Helvetica Neue&#39;,Helvetica,Arial,sans-serif;"><img src=3D"https://=
+core.vinted.com/crm/email_track?correlation_id=3Dx&amp;crm_email_id=3D-1&am=
+p;email_code=3DINFORM-SELLER-DEBIT-UNIFIED&amp;hash=3Dx" width=3D"1" height=
+=3D"1" alt=3D""/>
+<table style=3D"border: 0; background: #ffffff;" role=3D"presentation" widt=
+h=3D"100%" cellspacing=3D"0" cellpadding=3D"0">
+<tbody>
+<tr>
+<td style=3D"padding: 24px 12px; font-family: &#39;Helvetica Neue&#39;,Helv=
+etica,Arial,sans-serif;" align=3D"center">
+<table class=3D"email-container" style=3D"max-width: 600px; border: 0; marg=
+in: 0 auto;" role=3D"presentation" width=3D"600" cellspacing=3D"0" cellpadd=
+ing=3D"0" align=3D"center"><!-- Header logo -->
+<tbody>
+<tr>
+<td style=3D"padding-bottom: 40px;"><a aria-label=3D"Vinted" href=3D"https:=
+//links.vinted.com/t/aHR0cHM6Ly93d3cudmludGVkLmZyfDAwMDAwMDAwLTAwMDAtNDAwMC=
+04MDAwLTAwMDAwMDAwMDAwMHxTSUc=3D" rel=3D"noopener" target=3D"_blank"> <img =
+style=3D"display: block; border: 0; outline: none; text-decoration: none;" =
+role=3D"presentation" src=3D"https://static-assets.vinted.com/vcrm/email-te=
+mplate-content/vinted_logo.png" alt=3D"" width=3D"86"/> </a></td>
+</tr>
+<tr>
+<td><p>=E2=80=8B=E2=80=8B<strong>Bonjour vendeur_test,</strong></p>
+<p><strong>acheteur_test</strong> a achet=C3=A9</p>
+<table style=3D"border-collapse: collapse; margin: 12px 0 8px;" role=3D"pre=
+sentation" border=3D"0" cellspacing=3D"0" cellpadding=3D"0">
+<tbody>
+<tr>
+<td style=3D"padding: 0 12px 0 0;" valign=3D"top">
+<div style=3D"position: relative; width: 48px; height: 48px; border-radius:=
+ 6px; overflow: hidden; background: #f2f2f2;"><img style=3D"display: block;=
+ width: 48px; height: 48px; object-fit: cover; border: 0; outline: none; te=
+xt-decoration: none;" src=3D"https://images1.vinted.net/t/06_00c9e_71RNNehM=
+ebb8sUt7HaywafG2/150x210/5432c0b2.jpeg?s=3D0" alt=3D"Caroll =E2=80=93 Blaze=
+r femme Made in France =E2=80=93 Noir/Bleu marine =E2=80=93 Coton et viscos=
+e =E2=80=93 Taille 38" width=3D"48" height=3D"48"/> </div>
+</td>
+<td style=3D"padding: 0;" valign=3D"top">
+<div style=3D"font-size: 16px; line-height: 1.4; font-weight: bold; color: =
+#000000;">Caroll =E2=80=93 Blazer femme Made in France =E2=80=93 Noir/Bleu =
+marine =E2=80=93 Coton et viscose =E2=80=93 Taille 38</div>
+<div style=3D"margin-top: 2px; font-size: 16px; line-height: 1.4; font-weig=
+ht: bold; color: #000000;">20,00 =E2=82=AC</div>
+</td>
+</tr>
+</tbody>
+</table>
+<p>Nous transf=C3=A9rerons le paiement sur=C2=A0ton porte-monnaie Vinted un=
+e fois la commande termin=C3=A9e.</p>
+<p></p>
+<p>Exp=C3=A9die=C2=A0cette commande au cours des 5 prochains jours.</p>
+<p>Voici comment proc=C3=A9der :</p>
+<ol>
+<li><span style=3D"font-weight: 400;"> Rends-toi dans le <a href=3D"https:/=
+/links.vinted.com/t/aHR0cHM6Ly93d3cudmludGVkLmZyL2luYm94LzBhYWExMTExLWJiYmI=
+tNGNjYy04ZGRkLWVlZWVmZmZmMDAwMT9sPWVtYWlsLmJvZHkubmV3X21zZy52aWV3JmxvZ2luPX=
+RydWUmc291cmNlPWVtYWlsJnQ9aW4mdHlwZT1jb252ZXJzYXRpb258MDAwMDAwMDAtMDAwMC00M=
+DAwLTgwMDAtMDAwMDAwMDAwMDAwfFNJRw=3D=3D" style=3D"color: #007782;">fil de c=
+onversation</a> entre l=E2=80=99acheteur et toi pour t=C3=A9l=C3=A9charger =
+ton bordereau d=E2=80=99envoi.=C2=A0</span></li>
+<li><span style=3D"font-weight: 400;"> Suis les premi=C3=A8res =C3=A9tapes =
+sur Vinted et les =C3=A9tapes suivantes dans l=E2=80=99e-mail qui te sera e=
+nvoy=C3=A9 apr=C3=A8s la cr=C3=A9ation du bordereau.=C2=A0=C2=A0</span></li=
+>
+<li><span style=3D"font-weight: 400;"> Si tu as besoin d=E2=80=99imprimer l=
+e bordereau pour l=E2=80=99apposer sur le colis, veille toujours =C3=A0 ce =
+qu=E2=80=99il n=E2=80=99y ait pas de bande adh=C3=A9sive couvrant le code-b=
+arres=C2=A0: m=C3=AAme une bande transparente peut entraver la lecture de c=
+e code. Tu peux utiliser ton propre emballage ou acheter une enveloppe ou u=
+ne bo=C3=AEte s=C3=A9par=C3=A9e.</span></li>
+</ol>
+<p></p>
+<p>N&#39;h=C3=A9site pas =C3=A0 contacter acheteur_test afin de lui faire s=
+avoir quand tu as envoy=C3=A9 l&#39;article.</p>
+<p>=C2=A0</p>
+<p>L=E2=80=99=C3=A9quipe Vinted</p></td>
+</tr>
+<!-- Footer -->
+<tr>
+<td style=3D"padding-top: 60px;">
+<div style=3D"font-family: &#39;Helvetica Neue&#39;,Helvetica,Arial,sans-se=
+rif; font-size: 12px; line-height: 18px; color: #666666; text-align: left;"=
+>
+<p style=3D"font-size: 12px; line-height: 18px; margin: 0px 0px 16px; color=
+: #666666;">Cet e-mail t&#39;a =C3=A9t=C3=A9 envoy=C3=A9 par Vinted, UAB, <=
+a href=3D"https://links.vinted.com/e/t/aHR0cHM6Ly93d3cuZ29vZ2xlLmNvbS9tYXBz=
+L3NlYXJjaC8=3D_YXBpPTEmcXVlcnk9VmludGVkJTJDK3J1ZStTdml0cmlnYWlsb3MrMTMlMkMr=
+Vmlsbml1c3wwYzAwNjBhOS0zNTdkLTRiOTEtODhmZC01OGI2YTQ0OGQ5ODN8NWVNLVZSVEJhUFd=
+TTG9hQlhkbUVHQm1LZTN4Zjg0R0p6UHFCbXVGT0E5Zz0=3D" rel=3D"noopener noreferrer=
+" style=3D"color: #666666; text-decoration: none;" target=3D"_blank"><span =
+style=3D"color: #666666; text-decoration: none;">=C5=A0vitrigailos g. 13, L=
+T-03228, Vilnius, Lituanie</span></a>. Nous sommes tenus de t&#39;envoyer c=
+et e-mail conform=C3=A9ment =C3=A0 nos <a href=3D"https://links.vinted.com/=
+t/aHR0cHM6Ly93d3cudmludGVkLmZyL3Rlcm1zX2FuZF9jb25kaXRpb25zfDAwMDAwMDAwLTAwM=
+DAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMHxTSUc=3D" rel=3D"noopener" style=3D"color:=
+ #007782; text-decoration: underline;" target=3D"_blank">Termes et conditio=
+ns</a> ou =C3=A0 d&#39;autres obligations l=C3=A9gales. Pour conna=C3=AEtre=
+ tes droits et obtenir des informations plus d=C3=A9taill=C3=A9es sur la fa=
+=C3=A7on dont nous utilisons tes donn=C3=A9es personnelles, nous t&#39;invi=
+tons =C3=A0 consulter notre <a href=3D"https://links.vinted.com/t/aHR0cHM6L=
+y93d3cudmludGVkLmZyL3ByaXZhY3ktcG9saWN5fDAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAw=
+MDAwMDAwMDAwMHxTSUc=3D" rel=3D"noopener" style=3D"color: #007782; text-deco=
+ration: underline;" target=3D"_blank">Politique de confidentialit=C3=A9</a>=
+.</p>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+
+        </body></html>
