@@ -582,6 +582,16 @@ body.whfs-on{overflow:hidden}
  #fprev .fpbody{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px;align-items:start}
  #fprev .fpbody .fpi{height:260px;margin:0}
 }
+/* v67 : Ajouter sur ordinateur occupe vraiment toute la largeur (l'ancienne limite de 720 px de #v-add bloquait encore) */
+@media(min-width:900px){
+ body:has(#v-add.on) #app{max-width:none;margin:0}
+ #v-add{max-width:none}
+ #v-add.on{grid-template-columns:minmax(0,1.15fr) minmax(320px,1fr);gap:24px}
+}
+@media(min-width:1500px){
+ #fprev .kv{display:grid;grid-template-columns:auto 1fr auto 1fr;column-gap:16px;row-gap:6px}
+ #fprev .kv dt,#fprev .kv dd{margin:0}
+}
 /* Retoucher la photo */
 .pst{display:grid;place-items:center;background:var(--soft);border-radius:12px;padding:8px;margin-bottom:8px}
 .pst canvas{max-width:100%;height:auto;border-radius:6px}
