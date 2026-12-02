@@ -84,11 +84,11 @@ describe.skipIf(!existsSync('extension-tiktok/manifest.json'))('TikTok Live : ex
     const src = readFileSync('extension-tiktok/max-bridge.js', 'utf8');
     const run = (host, path, msg) => { const store = {}, sent = [], ls = []; const root = { dataset: {} };
       const win = { addEventListener: (_, f) => ls.push(f), postMessage: m => sent.push(m) };
-      const chrome = { runtime: { getManifest: () => ({ version: '0.1.2' }) }, storage: { local: { set: async o => Object.assign(store, o) } } };
+      const chrome = { runtime: { getManifest: () => ({ version: '0.1.3' }) }, storage: { local: { set: async o => Object.assign(store, o) } } };
       new Function('window', 'document', 'location', 'chrome', src)(win, { documentElement: root }, { hostname: host, pathname: path, origin: 'https://' + host }, chrome);
       return (async () => { for (const f of ls) await f({ source: win, origin: 'https://' + host, data: msg }); return { root, store, sent }; })(); };
     const good = { source: 'max-app', type: 'MAX_VINTED_PAIR', token: 'max_' + 'b'.repeat(48), apiUrl: 'https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/vinted-sync' };
-    let r = await run('campio31.github.io', '/Vinted-2-test/', good); expect(r.root.dataset.maxTiktokExt).toBe('0.1.2'); expect(r.store.ttApiUrl).toBe('https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/tiktok-sync'); expect(r.sent[0]).toMatchObject({ type: 'MAX_TIKTOK_PAIRED', ok: true });
+    let r = await run('campio31.github.io', '/Vinted-2-test/', good); expect(r.root.dataset.maxTiktokExt).toBe('0.1.3'); expect(r.store.ttApiUrl).toBe('https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/tiktok-sync'); expect(r.sent[0]).toMatchObject({ type: 'MAX_TIKTOK_PAIRED', ok: true });
     r = await run('evil.example', '/Vinted-2/', good); expect(r.store.apiToken).toBeUndefined();
     r = await run('campio31.github.io', '/Vinted-2/', { ...good, apiUrl: 'https://pirate.example/functions/v1/tiktok-sync' }); expect(r.store.apiToken).toBeUndefined(); expect(r.sent[0].ok).toBe(false);
   });
@@ -111,6 +111,11 @@ describe('TikTok Live : liens dans Max', () => {
     expect(K.photoSuggestions([{ product_id: '1', photo_hash: h }], P, { a: h }, new Set())).toEqual({ 1: 'a' });
     expect(K.photoSuggestions([{ product_id: '1', photo_hash: h }], P, { a: h, c: h }, new Set())).toEqual({});           // deux pièces : choix manuel
     expect(K.photoSuggestions([{ product_id: '1', photo_hash: h }], P, { a: h }, new Set(['a']))).toEqual({});           // déjà reliée
+    /* cas réel : deux T-shirts différents photographiés sur le même fond orange (9 bits d'écart) → aucune proposition */
+    expect(K.photoSuggestions([{ product_id: '1', photo_hash: '10e094d4c4c0c084' }], P, { a: '10e88eccccc4c484' }, new Set())).toEqual({});
+    /* photo identique, mais un autre produit TikTok lui ressemble trop (6 bits) : ce style de photo ne permet pas de trancher */
+    expect(K.photoSuggestions([{ product_id: '1', photo_hash: '10e88cccccc4c060' }, { product_id: '2', photo_hash: '10e88eccccc4c484' }], P, { a: '10e88cccccc4c060' }, new Set())).toEqual({});
+    expect(K.photoSuggestions([{ product_id: '1', photo_hash: 'caa2a8a8f0e8e0e8' }, { product_id: '2', photo_hash: '10e88eccccc4c484' }], P, { a: 'caa2a8a8f0e8e0ea' }, new Set())).toEqual({ 1: 'a' });
     expect(K.checkNewBallot('Lot', '120,50', '40')).toBe(null); expect(K.checkNewBallot('', '1', '1')).toBe('nom'); expect(K.checkNewBallot('L', 'abc', '1')).toBe('prix'); expect(K.checkNewBallot('L', '1', '0')).toBe('nombre');
   });
   function fakeSb(uid, db, writes) {
