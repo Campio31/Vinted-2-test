@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { demarrer } from './helpers.js';
 import { app } from '../src/state.js';
+import { existsSync } from 'node:fs';
 
 let T, VV;
 const $ = id => document.getElementById(id);
@@ -52,7 +53,8 @@ describe('Vinted (écrans)', () => {
       expect(got[0].token).toMatch(/^max_[0-9a-f]{48}$/); expect(got[0].apiUrl).toBe('https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/vinted-sync'); expect($('vt_tok')).toBe(null);
     } finally { C.supabaseUrl = url0; window.removeEventListener('message', bridge); delete document.documentElement.dataset.maxVintedExt; app.cloud = c; app.sb = s; app.user = u; }
   });
-  it('extension : le pont n\'accepte que les pages de Max et un serveur Max', async () => {
+  /* le dossier de l'extension n'est pas dans le dépôt du site : test sauté là-bas, fait sur l'ordinateur de travail */
+  it.skipIf(!existsSync('extension-vinted/max-bridge.js'))('extension : le pont n\'accepte que les pages de Max et un serveur Max', async () => {
     const src = (await import('node:fs')).readFileSync('extension-vinted/max-bridge.js', 'utf8');
     const run = (host, path, msg) => { const store = {}, sent = [], ls = []; const root = { dataset: {} };
       const win = { addEventListener: (_, f) => ls.push(f), postMessage: m => sent.push(m) };

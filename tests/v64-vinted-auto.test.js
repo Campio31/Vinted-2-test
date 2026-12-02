@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import * as L from '../supabase/functions/_shared/vintedLogic.ts';
 import * as V from '../src/modules/vinted-core.js';
 import * as P from '../src/modules/photo-hash.js';
@@ -15,7 +15,8 @@ const img = (shift = 0, noise = 0) => {
 };
 
 describe('empreinte de photo', () => {
-  it('même calcul dans l\'extension et dans l\'appli', () => {
+  /* le dossier de l'extension n'est pas dans le dépôt du site : test sauté là-bas, fait sur l'ordinateur de travail */
+  it.skipIf(!existsSync('extension-vinted/photo-hash.js'))('même calcul dans l\'extension et dans l\'appli', () => {
     const self = {};
     new Function('self', readFileSync('extension-vinted/photo-hash.js', 'utf8'))(self);
     for (const s of [0, 3, 11]) expect(self.MaxDhash.dhashFromRGBA(img(s))).toBe(P.dhashFromRGBA(img(s)));
