@@ -152,7 +152,7 @@ async function onClick(e) {
     busy = true; render(); const r = await app.sb.rpc('vinted_generer_jeton'); const row = !r.error && (Array.isArray(r.data) ? r.data[0] : r.data);
     if (!row || !row.jeton) { busy = false; err = t('Génération impossible : {e}', { e: r.error ? r.error.message : '' }); return render(); }
     const ok = await pairTiktok(row.jeton, ttSyncUrl()); busy = false;
-    if (ok) { jeton = ''; err = ''; app.toast(t('Extension connectée : ouvre ta Console LIVE de TikTok Shop.')); } else { jeton = row.jeton; err = t('L\'extension n\'a pas répondu : copie ce jeton et colle-le dans l\'extension.'); }
+    if (ok) { jeton = ''; err = ''; app.toast(t('Extension connectée : ouvre ta Console LIVE de TikTok Shop.')); } else { jeton = row.jeton; err = t('L\'extension TikTok n\'a pas répondu. Si tu viens de l\'installer ou de la mettre à jour, recharge cette page (F5) et clique à nouveau ; sinon, colle ce jeton dans l\'extension.'); }
     return render();
   }
 }
@@ -162,6 +162,7 @@ app.openTiktok = openTiktok;
 if (typeof window !== 'undefined' && window.K) {
   const K = window.K;
   [["TikTok Live", "TikTok Live", "TikTok Live", "TikTok Live", "TikTok Live"], ["Rafraîchir", "Refresh", "Aggiorna", "Actualizar", "Aktualisieren"],
+    ["L'extension TikTok n'a pas répondu. Si tu viens de l'installer ou de la mettre à jour, recharge cette page (F5) et clique à nouveau ; sinon, colle ce jeton dans l'extension.", "The TikTok extension did not respond. If you just installed or updated it, reload this page (F5) and click again; otherwise paste this token into the extension.", "L'estensione TikTok non ha risposto. Se l'hai appena installata o aggiornata, ricarica questa pagina (F5) e clicca di nuovo; altrimenti incolla questo token nell'estensione.", "La extensión de TikTok no ha respondido. Si acabas de instalarla o actualizarla, recarga esta página (F5) y vuelve a hacer clic; si no, pega este token en la extensión.", "Die TikTok-Erweiterung hat nicht geantwortet. Wenn du sie gerade installiert oder aktualisiert hast, lade diese Seite neu (F5) und klicke erneut; sonst füge dieses Token in die Erweiterung ein."],
     ["{n} produit(s) TikTok", "{n} TikTok product(s)", "{n} prodotto/i TikTok", "{n} producto(s) de TikTok", "{n} TikTok-Produkt(e)"],
     ["Le prix d'achat de chaque produit affiché dans ta Console LIVE TikTok", "The purchase price of each product shown in your TikTok LIVE Console", "Il prezzo d'acquisto di ogni prodotto mostrato nella tua Console LIVE TikTok", "El precio de compra de cada producto en tu Consola LIVE de TikTok", "Der Einkaufspreis jedes Produkts in deiner TikTok LIVE-Konsole"],
     ["Connecte-toi à ton compte Max (Réglages) pour utiliser la synchro TikTok Live : elle passe par le serveur.", "Sign in to your Max account (Settings) to use TikTok Live sync: it goes through the server.", "Accedi al tuo account Max (Impostazioni) per usare la sincronizzazione TikTok Live: passa dal server.", "Inicia sesión en tu cuenta Max (Ajustes) para usar la sincronización TikTok Live: pasa por el servidor.", "Melde dich bei deinem Max-Konto an (Einstellungen), um die TikTok-Live-Synchronisierung zu nutzen: Sie läuft über den Server."],

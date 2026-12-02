@@ -2,7 +2,7 @@
    Un produit TikTok est relié à UNE pièce (cas A : 1 produit = 1 pièce) ou à UN ballot (cas B : produit générique vendu par lot).
    Ballots possibles : ceux du Live connecté (« lc:<id> », prix total + nombre de pièces saisis dans Max) ou ceux des fiches (« pc:<nom> »,
    champ « Ballot » des pièces : prix = somme des prix d'achat). Même calcul que supabase/functions/_shared/tiktokLogic.ts (étiquettes de l'extension). */
-import { hamming, usableHash, SAME_PHOTO } from './photo-hash.js';
+import { hamming, usableHash } from './photo-hash.js';
 
 const num = v => { if (v == null || v === '') return null; const n = Number(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
 const r2 = n => Math.round(n * 100) / 100;
@@ -38,13 +38,19 @@ export function productCost(prod, pieces, liveco) {
   }
   return { kind: 'none', cost: null, margin: null };
 }
-/** Pièce proposée pour un produit non relié : même photo (empreinte à 6 bits près), une seule pièce libre et non reliée la porte. */
+/** Pièce proposée pour un produit non relié : vraiment la même photo, sans doute possible.
+    Les photos TikTok se ressemblent beaucoup (même fond, vêtement au centre) : deux T-shirts différents peuvent n'avoir que 6 bits d'écart.
+    Donc : écart ≤ 3 bits (même image recompressée) ; aucune autre pièce (libre ou non) à moins de 10 bits ; et l'empreinte du produit doit se
+    distinguer des autres produits TikTok (aucun à moins de 10 bits), sinon ce style de photo ne permet pas de trancher. */
+export const TT_SAME = 3, TT_MARGIN = 10;
 export function photoSuggestions(products, pieces, pieceHashes, linkedPieceIds) {
   const H = pieceHashes || {}, out = {};
   products.forEach(pr => {
     if (pr.piece_id || pr.ballot_ref || !usableHash(pr.photo_hash)) return;
-    const m = pieces.filter(p => freePiece(p) && !linkedPieceIds.has(p.id) && H[p.id] && hamming(H[p.id], pr.photo_hash) <= SAME_PHOTO);
-    if (m.length === 1) out[pr.product_id] = m[0].id;
+    if (products.some(o => o !== pr && o.product_id !== pr.product_id && usableHash(o.photo_hash) && hamming(o.photo_hash, pr.photo_hash) < TT_MARGIN)) return;
+    const near = pieces.filter(p => H[p.id] && hamming(H[p.id], pr.photo_hash) < TT_MARGIN);
+    if (near.length !== 1) return;
+    const p = near[0]; if (freePiece(p) && !linkedPieceIds.has(p.id) && hamming(H[p.id], pr.photo_hash) <= TT_SAME) out[pr.product_id] = p.id;
   });
   const by = {}; Object.values(out).forEach(id => { by[id] = (by[id] || 0) + 1; });
   Object.keys(out).forEach(k => { if (by[out[k]] > 1) delete out[k]; });   /* une pièce visée par deux produits : choix manuel */
