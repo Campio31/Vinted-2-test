@@ -109,6 +109,18 @@ export function dateFixes(annonces, pieces) {
   return out;
 }
 
+/** Fiches vendues liées à une annonce Vinted, sans date de vente, alors que Vinted l'a fournie depuis (historique des ventes lu après l'import).
+    Seule une date vide est remplie : une date saisie à la main n'est jamais modifiée. Renvoie [{ id, dv }]. */
+export function soldDateFixes(annonces, pieces) {
+  const out = [];
+  annonces.forEach(a => {
+    const when = saleDate(a); if (!when || !a.piece_id) return;
+    const p = pieces.find(x => x.id === a.piece_id);
+    if (p && p.statut === 'Vendu' && !p.dv) out.push({ id: p.id, dv: parisDate(when) });
+  });
+  return out;
+}
+
 /** Date AAAA-MM-JJ (heure de Paris) d'un horodatage ISO, comme `dv` dans Max. */
 export const parisDate = iso => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
 /** Champs de vente pour une annonce Vinted terminée (même règle que le serveur). */

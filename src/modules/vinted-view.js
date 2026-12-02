@@ -192,9 +192,12 @@ function achatsHTML() {
 
 /* ---- dates de publication : les fiches importées avant que l'extension lise la vraie date sont corrigées ---- */
 export function fixDates() {
-  const L = V.dateFixes(cache.ann, app.P); if (!L.length) return 0;
+  const L = V.dateFixes(cache.ann, app.P), S = V.soldDateFixes(cache.ann, app.P);
   L.forEach(f => { const p = app.P.find(x => x.id === f.id); if (p) app.save(Object.assign({}, p, { pub: f.pub, entree: f.entree })); });
-  app.toast(t('{n} date(s) de publication corrigée(s) d\'après Vinted', { n: L.length })); return L.length;
+  S.forEach(f => { const p = app.P.find(x => x.id === f.id); if (p) app.save(Object.assign({}, p, { dv: f.dv })); });
+  if (L.length) app.toast(t('{n} date(s) de publication corrigée(s) d\'après Vinted', { n: L.length }));
+  if (S.length) app.toast(t('{n} date(s) de vente ajoutée(s) d\'après Vinted', { n: S.length }));
+  return L.length + S.length;
 }
 
 /* ---- garde : la vente écrite par le serveur n'est jamais perdue ---- */
@@ -277,7 +280,8 @@ if (typeof window !== 'undefined' && window.K) {
     ["Importer mes ventes passées", "Import my past sales", "Importa le mie vendite passate", "Importar mis ventas pasadas", "Meine früheren Verkäufe importieren"], ["vente peut-être déjà notée dans Max", "sale maybe already recorded in Max", "vendita forse già registrata in Max", "venta quizá ya anotada en Max", "Verkauf vielleicht schon in Max erfasst"],
     ["la pièce semble encore dans ton stock : associe-la plutôt", "the piece seems to still be in your stock: link it instead", "il pezzo sembra ancora nel tuo stock: collegalo piuttosto", "la pieza parece seguir en tu stock: mejor asóciala", "das Teil scheint noch im Bestand zu sein: lieber verknüpfen"], ["date de vente inconnue", "unknown sale date", "data di vendita sconosciuta", "fecha de venta desconocida", "Verkaufsdatum unbekannt"],
     ["Chaque vente cochée devient une fiche vendue dans Max (prix et date de vente, canal Vinted, acheteur), reliée à l'annonce. Le prix d'achat reste à compléter pour connaître ton bénéfice.", "Each ticked sale becomes a sold piece in Max (sale price and date, Vinted channel, buyer), linked to the listing. Fill in the purchase price to know your profit.", "Ogni vendita spuntata diventa una scheda venduta in Max (prezzo e data, canale Vinted, acquirente), collegata all'annuncio. Completa il prezzo d'acquisto per conoscere l'utile.", "Cada venta marcada se convierte en una ficha vendida en Max (precio y fecha, canal Vinted, comprador), vinculada al anuncio. Completa el precio de compra para conocer tu beneficio.", "Jeder angehakte Verkauf wird ein verkaufter, verknüpfter Artikel in Max (Preis, Datum, Kanal Vinted, Käufer). Trage den Einkaufspreis ein, um deinen Gewinn zu kennen."],
-    ["{n} date(s) de publication corrigée(s) d'après Vinted", "{n} publication date(s) corrected from Vinted", "{n} data/e di pubblicazione corretta/e da Vinted", "{n} fecha(s) de publicación corregida(s) según Vinted", "{n} Veröffentlichungsdatum/-daten nach Vinted korrigiert"],
+    ["{n} date(s) de vente ajoutée(s) d'après Vinted", "{n} sale date(s) added from Vinted", "{n} data/e di vendita aggiunta/e da Vinted", "{n} fecha(s) de venta añadida(s) según Vinted", "{n} Verkaufsdatum/-daten nach Vinted ergänzt"],
+    ["{n} date(s) de publication corrigée(s) d'après Vinted","{n} publication date(s) corrected from Vinted", "{n} data/e di pubblicazione corretta/e da Vinted", "{n} fecha(s) de publicación corregida(s) según Vinted", "{n} Veröffentlichungsdatum/-daten nach Vinted korrigiert"],
     ["Récupération des photos…", "Fetching photos…", "Recupero delle foto…", "Recuperando las fotos…", "Fotos werden geholt…"],
     ["Import en cours… {a}/{b}", "Importing… {a}/{b}", "Importazione… {a}/{b}", "Importando… {a}/{b}", "Import läuft… {a}/{b}"], ["Importer les {n} cochée(s)", "Import the {n} ticked", "Importa i {n} spuntati", "Importar las {n} marcadas", "Die {n} angehakten importieren"],
     ["{n} fiche(s) créée(s) dans ton stock", "{n} piece(s) created in your stock", "{n} scheda/e creata/e nel tuo stock", "{n} ficha(s) creada(s) en tu stock", "{n} Artikel im Bestand angelegt"], ["{n} sans photo", "{n} without photo", "{n} senza foto", "{n} sin foto", "{n} ohne Foto"], ["{n} non importée(s)", "{n} not imported", "{n} non importato/i", "{n} no importada(s)", "{n} nicht importiert"],
