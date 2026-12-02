@@ -53,27 +53,36 @@ describe.skipIf(!existsSync('extension-tiktok/manifest.json'))('TikTok Live : ex
     expect(n).toEqual({ productId: '1730000000000000001', title: 'Pull col roulé laine', price: 20, availablePrice: 15, photo: RAW.cover.url_list[0], photoUri: RAW.cover.uri, stock: 3 });
     expect(root.MaxTT.normalizeProduct({ product_id: 'x' })).toBe(null);
     const m = new Map(); expect(root.MaxTT.mergeProducts(m, [RAW, RAW])).toBe(true); expect(m.size).toBe(1); expect(root.MaxTT.mergeProducts(m, [RAW])).toBe(false);
+    /* produit d'enchère (champs dans product_info, prix de départ) ; vu ensuite dans une liste plus pauvre : rien de connu n'est effacé */
+    const AUC = { auction_id: '55', product_info: { product_id: '1730000000000000007', product_name: 'Lot 3 pulls', format_start_price: '1 €', main_image: { url_list: ['https://p16-oec-eu-common-no.tiktokcdn-eu.com/a/b.jpeg'], uri: 'a/b' }, stock: 1 } };
+    expect(root.MaxTT.normalizeProduct(AUC)).toMatchObject({ productId: '1730000000000000007', title: 'Lot 3 pulls', price: 1, stock: 1, photoUri: 'a/b' });
+    root.MaxTT.mergeProducts(m, [AUC]); root.MaxTT.mergeProducts(m, [{ product_id: '1730000000000000007' }]); expect(m.get('1730000000000000007')).toMatchObject({ title: 'Lot 3 pulls', price: 1 });
   });
-  it('la page reçoit sa réponse intacte ; seule une copie des produits est transmise, sans l\'adresse (jetons TikTok)', async () => {
-    const sent = [], body = { code: 0, data: { products: [RAW], full_list_data: { full_product_ids: [RAW.product_id] }, page_info: {} } };
-    const resp = new Response(JSON.stringify(body)), win = { fetch: async () => resp, postMessage: m => sent.push(m), XMLHttpRequest: null };
-    load('page-hook.js', { window: win, location: { origin: 'https://shop.tiktok.com' } });
+  it('la page reçoit sa réponse intacte ; seule une copie des produits est transmise (toutes les listes, enchères comprises), sans l\'adresse', async () => {
+    const sent = [], bodies = {
+      page_list: { code: 0, data: { products: [RAW], full_list_data: { full_product_ids: [RAW.product_id] }, page_info: {} } },
+      auction_list: { code: 0, data: { auction_info_list: [{ auction_id: '9', product_info: { product_id: '1730000000000000008', product_name: 'Enchère' } }] } },
+      get: { code: 0, data: { unread_count: 3 } } };
+    const resps = []; const win = { fetch: async (u) => { const r = new Response(JSON.stringify(bodies[u.split('?')[0].split('/').pop()])); resps.push(r); return r; }, postMessage: m => sent.push(m), XMLHttpRequest: null };
+    load('page-hook.js', { window: win, location: { origin: 'https://shop.tiktok.com', href: 'https://shop.tiktok.com/streamer/live/product/dashboard' } });
     const url = 'https://shop.tiktok.com/api/v1/streamer_desktop/live_product/page_list?page_scene=3&msToken=SECRET&X-Bogus=SECRET';
-    const r = await win.fetch(url); expect(r).toBe(resp); expect((await r.json()).code).toBe(0);
+    const r = await win.fetch(url); expect(r).toBe(resps[0]); expect((await r.json()).code).toBe(0);
     for (let i = 0; i < 20 && !sent.length; i++) await new Promise(x => setTimeout(x, 5));
-    expect(sent).toHaveLength(1); expect(sent[0].payload.products[0].product_id).toBe(RAW.product_id); expect(sent[0].payload.allIds).toEqual([RAW.product_id]);
+    expect(sent).toHaveLength(1); expect(sent[0].payload).toMatchObject({ list: 'page_list' }); expect(sent[0].payload.products[0].product_id).toBe(RAW.product_id);
     expect(JSON.stringify(sent)).not.toContain('SECRET');
-    await win.fetch('https://shop.tiktok.com/api/v1/streamer_desktop/notification/unread_count/get'); await new Promise(x => setTimeout(x, 20)); expect(sent).toHaveLength(1);
+    await win.fetch('https://shop.tiktok.com/api/v1/streamer_desktop/live_auction/auction_list?x=1'); for (let i = 0; i < 20 && sent.length < 2; i++) await new Promise(x => setTimeout(x, 5));
+    expect(sent[1].payload.list).toBe('auction_list'); expect(sent[1].payload.products[0].product_info.product_id).toBe('1730000000000000008');
+    await win.fetch('https://shop.tiktok.com/api/v1/streamer_desktop/notification/unread_count/get'); await new Promise(x => setTimeout(x, 20)); expect(sent).toHaveLength(2);
   });
   it('pont : seulement les pages de Max ; l\'adresse du serveur devient tiktok-sync', async () => {
     const src = readFileSync('extension-tiktok/max-bridge.js', 'utf8');
     const run = (host, path, msg) => { const store = {}, sent = [], ls = []; const root = { dataset: {} };
       const win = { addEventListener: (_, f) => ls.push(f), postMessage: m => sent.push(m) };
-      const chrome = { runtime: { getManifest: () => ({ version: '0.1.0' }) }, storage: { local: { set: async o => Object.assign(store, o) } } };
+      const chrome = { runtime: { getManifest: () => ({ version: '0.1.1' }) }, storage: { local: { set: async o => Object.assign(store, o) } } };
       new Function('window', 'document', 'location', 'chrome', src)(win, { documentElement: root }, { hostname: host, pathname: path, origin: 'https://' + host }, chrome);
       return (async () => { for (const f of ls) await f({ source: win, origin: 'https://' + host, data: msg }); return { root, store, sent }; })(); };
     const good = { source: 'max-app', type: 'MAX_VINTED_PAIR', token: 'max_' + 'b'.repeat(48), apiUrl: 'https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/vinted-sync' };
-    let r = await run('campio31.github.io', '/Vinted-2-test/', good); expect(r.root.dataset.maxTiktokExt).toBe('0.1.0'); expect(r.store.ttApiUrl).toBe('https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/tiktok-sync'); expect(r.sent[0]).toMatchObject({ type: 'MAX_TIKTOK_PAIRED', ok: true });
+    let r = await run('campio31.github.io', '/Vinted-2-test/', good); expect(r.root.dataset.maxTiktokExt).toBe('0.1.1'); expect(r.store.ttApiUrl).toBe('https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/tiktok-sync'); expect(r.sent[0]).toMatchObject({ type: 'MAX_TIKTOK_PAIRED', ok: true });
     r = await run('evil.example', '/Vinted-2/', good); expect(r.store.apiToken).toBeUndefined();
     r = await run('campio31.github.io', '/Vinted-2/', { ...good, apiUrl: 'https://pirate.example/functions/v1/tiktok-sync' }); expect(r.store.apiToken).toBeUndefined(); expect(r.sent[0].ok).toBe(false);
   });
@@ -130,6 +139,17 @@ describe('TikTok Live : liens dans Max', () => {
       expect(writes.every(w => w.table === 'tiktok_produits' && Object.keys(w.patch).every(k => ['piece_id', 'ballot_ref', 'lien_at'].includes(k)) && w.n === 1)).toBe(true);
       expect(db.tiktok_produits[2]).not.toHaveProperty('piece_id');
     } finally { app.remove('tt-p1'); app.setCfg({ liveco: cfg0 }); app.cloud = c; app.sb = s; app.user = u; $('sheet').hidden = true; }
+  });
+  it('écran ouvert avant l\'arrivée des produits : il se met à jour sans être rouvert, sans effacer une saisie', async () => {
+    const c = app.cloud, s = app.sb, u = app.user, db = { tiktok_produits: [] };
+    try {
+      app.cloud = true; app.sb = fakeSb('u1', db, []); app.user = { id: 'u1' };
+      await TV.openTiktok('relier'); expect($('shc').textContent).toContain(t('Aucun produit reçu pour l\'instant. Installe l\'extension « Max – Synchro TikTok Live », connecte-la (onglet Réglages), puis ouvre ta Console LIVE de TikTok Shop.'));
+      db.tiktok_produits.push({ user_id: 'u1', product_id: '1730000000000000003', title: 'Occasion Haut de sport', price: 20, stock: 41, piece_id: null, ballot_ref: null, missing: false, last_seen_at: '2026-12-02T20:38:19Z' });
+      expect(await TV.refreshTiktok()).toBe(true); expect($('shc').textContent).toContain('Occasion Haut de sport');
+      document.querySelector('[data-code="1730000000000000003"]').value = 'X1'; db.tiktok_produits[0].last_seen_at = '2026-12-02T20:39:00Z';
+      expect(await TV.refreshTiktok()).toBe(false); expect(document.querySelector('[data-code="1730000000000000003"]').value).toBe('X1');
+    } finally { app.cloud = c; app.sb = s; app.user = u; $('sheet').hidden = true; }
   });
   it('connexion en un clic : même message que Vinted, réponse de l\'extension TikTok attendue', async () => {
     expect(await TV.pairTiktok('max_' + 'a'.repeat(48), 'x', window, 30)).toBe(false);
