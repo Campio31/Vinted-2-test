@@ -54,7 +54,9 @@ export function applyEvent(event: Record<string, any>, items: Item[], nowIso: st
 /* ---------- correspondance camelCase ↔ colonnes ---------- */
 const COLS: Record<string, string> = { vintedId: "vinted_id", title: "title", price: "price", currency: "currency", brand: "brand", size: "size", status: "status", url: "url", photo: "photo", favourites: "favourites", views: "views",
   isSold: "is_sold", isReserved: "is_reserved", isHidden: "is_hidden", pieceId: "piece_id", saleStatus: "sale_status", transactionId: "transaction_id", trackingNumber: "tracking_number", buyer: "buyer", soldPrice: "sold_price",
-  payout: "payout", lotSize: "lot_size", shipBefore: "ship_before", soldAt: "sold_at", shippedAt: "shipped_at", completedAt: "completed_at", offersCount: "offers_count", messagesCount: "messages_count", lastOffer: "last_offer", missing: "missing", publishedAt: "published_at", firstSeenAt: "first_seen_at" };
+  payout: "payout", lotSize: "lot_size", shipBefore: "ship_before", soldAt: "sold_at", shippedAt: "shipped_at", completedAt: "completed_at", offersCount: "offers_count", messagesCount: "messages_count", lastOffer: "last_offer", missing: "missing", publishedAt: "published_at", firstSeenAt: "first_seen_at", photoHash: "photo_hash" };
+/* Empreinte de photo facultative (extension 0.5+) : 16 caractères hexadécimaux. */
+const HASH = (v: any) => v === undefined || v === null || (typeof v === "string" && /^[0-9a-f]{16}$/.test(v));
 const REV: Record<string, string> = Object.fromEntries(Object.entries(COLS).map(([k, v]) => [v, k]));
 export const toDb = (p: Record<string, any>) => Object.fromEntries(Object.entries(p).filter(([k]) => COLS[k]).map(([k, v]) => [COLS[k], v]));
 export const fromDb = (row: Record<string, any>): Item => { const o: Item = {}; for (const [k, v] of Object.entries(row)) o[REV[k] || k] = typeof v === "string" && ["price", "sold_price", "payout", "last_offer"].includes(k) ? Number(v) : v; return o; };
@@ -89,12 +91,40 @@ export function validateSyncPayload(b: any): { ok: true; data: any } | { ok: fal
     const ok = it && typeof it === "object" && S(it.vintedId, 40) && /^\d+$/.test(it.vintedId) && S(it.title, 500) && NN(it.price) && S(it.currency, 8) && SN(it.brand, 200) && SN(it.size, 100) && SN(it.status, 100)
       && SN(it.url, 2000) && SN(it.photo, 2000) && NN(it.favourites) && NN(it.views) && B(it.isSold) && B(it.isReserved) && B(it.isHidden)
       && (it.url === null || /^https:\/\/([a-z0-9-]+\.)*vinted\.[a-z.]+\//i.test(it.url)) && (it.photo === null || /^https:\/\//i.test(it.photo))
-      && (it.publishedAt === undefined || it.publishedAt === null || (S(it.publishedAt, 40) && !isNaN(Date.parse(it.publishedAt))));   /* facultatif : ancienne extension sans date */
+      && (it.publishedAt === undefined || it.publishedAt === null || (S(it.publishedAt, 40) && !isNaN(Date.parse(it.publishedAt)))) && HASH(it.photoHash);   /* facultatif : ancienne extension sans date */
     if (!ok) return { ok: false, error: "annonce " + i + " invalide" };
   }
   const ids = new Set(b.items.map((x: any) => x.vintedId)); if (ids.size !== b.items.length) return { ok: false, error: "annonces en double" };
   return { ok: true, data: b };
 }
+
+/* ---------- statistiques dans le temps ---------- */
+/** Mesure du jour (heure de Paris) pour chaque annonce en ligne : vues, favoris, prix. Une ligne par annonce et par jour (la dernière synchro du jour l'emporte). */
+export function statsRows(items: Item[], syncedAt: string): { vinted_id: string; jour: string; views: number | null; favourites: number | null; price: number | null }[] {
+  const jour = parisDate(syncedAt);
+  return items.filter((i) => !i.isSold && (i.views != null || i.favourites != null))
+    .map((i) => ({ vinted_id: i.vintedId, jour, views: i.views ?? null, favourites: i.favourites ?? null, price: i.price ?? null }));
+}
+/** Historique gardé 400 jours (au-delà, effacé à la synchro suivante). */
+export const STATS_KEEP_DAYS = 400;
+
+/* ---------- porte-monnaie (bouton « Synchroniser mon porte-monnaie ») ---------- */
+/** Validation stricte de { kind: "wallet", syncedAt, lines[], months[] } : montants, dates et libellés seulement. */
+export function validateWalletPayload(b: any): { ok: true; data: any } | { ok: false; error: string } {
+  if (!b || typeof b !== "object" || b.kind !== "wallet") return { ok: false, error: "envoi du porte-monnaie attendu" };
+  if (!S(b.syncedAt, 40) || isNaN(Date.parse(b.syncedAt))) return { ok: false, error: "syncedAt invalide" };
+  if (!Array.isArray(b.lines) || b.lines.length > 20000) return { ok: false, error: "lines invalide (20 000 au plus)" };
+  if (!Array.isArray(b.months) || b.months.length > 120) return { ok: false, error: "months invalide" };
+  for (let i = 0; i < b.lines.length; i++) {
+    const l = b.lines[i];
+    const ok = l && typeof l === "object" && S(l.id, 20) && /^\d+$/.test(l.id) && S(l.date, 40) && !isNaN(Date.parse(l.date)) && typeof l.amount === "number" && Number.isFinite(l.amount) && Math.abs(l.amount) < 1e7
+      && S(l.currency, 8) && S(l.title, 200) && S(l.subtitle, 500) && S(l.kind, 40) && S(l.entityType, 60) && SN(l.entityId, 80) && (l.txId === null || (S(l.txId, 20) && /^\d+$/.test(l.txId)));
+    if (!ok) return { ok: false, error: "opération " + i + " invalide" };
+  }
+  for (const m of b.months) if (!m || !Number.isInteger(m.year) || m.year < 2000 || m.year > 2100 || !Number.isInteger(m.month) || m.month < 1 || m.month > 12 || !NN(m.start) || !NN(m.end)) return { ok: false, error: "mois invalide" };
+  return { ok: true, data: b };
+}
+export const walletRows = (lines: any[]) => lines.map((l) => ({ line_id: l.id, date: l.date, amount: l.amount, currency: l.currency, title: l.title, subtitle: l.subtitle, kind: l.kind, entity_type: l.entityType, entity_id: l.entityId, tx_id: l.txId }));
 
 /* ---------- historique des ventes (extension, bouton « Synchroniser mes ventes passées ») ---------- */
 /** Validation stricte de l'envoi { kind: "sales", syncedAt, sales[] }. */
@@ -105,7 +135,7 @@ export function validateSalesPayload(b: any): { ok: true; data: any } | { ok: fa
   for (let i = 0; i < b.sales.length; i++) {
     const s = b.sales[i];
     const ok = s && typeof s === "object" && S(s.transactionId, 30) && /^\d+$/.test(s.transactionId) && (s.itemId === null || (S(s.itemId, 30) && /^\d+$/.test(s.itemId))) && S(s.title, 500) && NN(s.price) && S(s.currency, 8)
-      && (s.date === null || (S(s.date, 40) && !isNaN(Date.parse(s.date)))) && S(s.status, 100) && (s.photo === null || (S(s.photo, 2000) && /^https:\/\//i.test(s.photo))) && SN(s.buyer, 100);
+      && (s.date === null || (S(s.date, 40) && !isNaN(Date.parse(s.date)))) && S(s.status, 100) && (s.photo === null || (S(s.photo, 2000) && /^https:\/\//i.test(s.photo))) && SN(s.buyer, 100) && HASH(s.photoHash);
     if (!ok) return { ok: false, error: "vente " + i + " invalide" };
   }
   return { ok: true, data: b };
@@ -123,12 +153,15 @@ export function mergeSales(items: Item[], sales: any[], nowIso: string): { updat
   for (const s of sales) {
     const st = saleStatusFrom(s.status || ""), when = s.date || null;
     /* 1) identifiant d'article ; 2) titre identique, une seule annonce vendue du dressing sans transaction ; 3) numéro de transaction */
+    // Même vente reçue sous un autre numéro (liste lue ailleurs que sur « Mes commandes ») : même titre et même instant de vente, à 2 min près.
+    const sameMoment = (i: Item) => !!(i.soldAt && when && Math.abs(Date.parse(i.soldAt) - Date.parse(when)) < 120000);
     let t = items.find((i) => s.itemId && i.vintedId === s.itemId);
     if (!t && s.title) {
-      const same = items.filter((i) => !String(i.vintedId).startsWith("tx") && i.isSold && !seen.has(i.vintedId) && (!i.transactionId || i.transactionId === s.transactionId) && sameTitle(i.title, s.title));
+      const same = items.filter((i) => !String(i.vintedId).startsWith("tx") && i.isSold && !seen.has(i.vintedId) && (!i.transactionId || i.transactionId === s.transactionId || sameMoment(i)) && sameTitle(i.title, s.title));
       if (same.length === 1) { t = same[0]; const orphan = items.find((i) => String(i.vintedId).startsWith("tx") && i.transactionId === s.transactionId); if (orphan) removes.push(orphan.vintedId); }
     }
     if (!t) t = items.find((i) => i.transactionId && i.transactionId === s.transactionId);
+    if (!t && s.title) t = items.find((i) => !seen.has(i.vintedId) && sameMoment(i) && sameTitle(i.title, s.title));
     if (t) {
       if (seen.has(t.vintedId)) continue; seen.add(t.vintedId);
       const p: Record<string, any> = {};
@@ -138,12 +171,13 @@ export function mergeSales(items: Item[], sales: any[], nowIso: string): { updat
       if (!t.soldAt && when) p.soldAt = when;
       if (!t.completedAt && when && st === "completed") p.completedAt = when;
       if (!t.buyer && s.buyer) p.buyer = s.buyer;
+      if (!t.photoHash && s.photoHash) p.photoHash = s.photoHash;
       if ((RANK[st] || 0) > (RANK[t.saleStatus] || 0)) p.saleStatus = st;
       if (Object.keys(p).length) updates.push({ vintedId: t.vintedId, patch: p });
     } else {
       const id = s.itemId || "tx" + s.transactionId; if (seen.has(id)) continue; seen.add(id);
       inserts.push({ vintedId: id, title: s.title || "", price: s.price, currency: s.currency || "EUR", photo: s.photo, isSold: true, saleStatus: st, transactionId: s.transactionId,
-        soldPrice: s.price, soldAt: when, completedAt: st === "completed" ? when : null, buyer: s.buyer, firstSeenAt: when || nowIso });
+        soldPrice: s.price, soldAt: when, completedAt: st === "completed" ? when : null, buyer: s.buyer, firstSeenAt: when || nowIso, ...(s.photoHash ? { photoHash: s.photoHash } : {}) });
     }
   }
   return { updates, inserts, removes };
