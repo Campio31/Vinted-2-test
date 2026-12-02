@@ -64,6 +64,22 @@ describe.skipIf(!existsSync('extension-tiktok/manifest.json'))('TikTok Live : ex
     expect(root.MaxTT.imgKey('tos-x/abcdef0123456789')).toBe('abcdef0123456789');
     root.MaxTT.mergeProducts(m, [AUC]); root.MaxTT.mergeProducts(m, [{ product_id: '1730000000000000007' }]); expect(m.get('1730000000000000007')).toMatchObject({ title: 'Lot 3 pulls', price: 1 });
   });
+  it('mode « Enregistrer le live » : rien avant activation, puis copie sans paramètres d\'adresse ni jetons', async () => {
+    const sent = [], ls = [], ORDER = { code: 0, data: { orders: [{ order_id: '5770000000000000001', buyer_nickname: 'acheteur_test', x_token: 'SECRET' }] } };
+    const win = { fetch: async () => new Response(JSON.stringify(ORDER)), postMessage: m => sent.push(m), addEventListener: (_, f) => ls.push(f), XMLHttpRequest: null };
+    load('page-hook.js', { window: win, location: { origin: 'https://shop.tiktok.com', href: 'https://shop.tiktok.com/streamer/live/product/dashboard' } });
+    expect(sent.map(m => m.type)).toEqual(['TT_HELLO']);
+    const url = 'https://shop.tiktok.com/api/v1/live/orders?msToken=SECRET';
+    await win.fetch(url); await new Promise(x => setTimeout(x, 20)); expect(sent).toHaveLength(1);
+    ls.forEach(f => f({ source: { not: 'window' }, origin: 'https://shop.tiktok.com', data: { source: 'max-tt-ext', type: 'TT_REC', on: true } }));
+    await win.fetch(url); await new Promise(x => setTimeout(x, 20)); expect(sent).toHaveLength(1);
+    ls.forEach(f => f({ source: win, origin: 'https://shop.tiktok.com', data: { source: 'max-tt-ext', type: 'TT_REC', on: true } }));
+    const r = await win.fetch(url); expect((await r.json()).code).toBe(0);
+    for (let i = 0; i < 20 && sent.length < 2; i++) await new Promise(x => setTimeout(x, 5));
+    expect(sent[1]).toMatchObject({ type: 'TT_RAW', payload: { kind: 'http', path: 'shop.tiktok.com/api/v1/live/orders' } });
+    expect(sent[1].payload.body.data.orders[0]).toMatchObject({ order_id: '5770000000000000001', x_token: '[masqué]' });
+    expect(JSON.stringify(sent)).not.toContain('SECRET');
+  });
   it('la page reçoit sa réponse intacte ; seule une copie des produits est transmise (toutes les listes, enchères comprises), sans l\'adresse', async () => {
     const sent = [], bodies = {
       page_list: { code: 0, data: { products: [RAW], full_list_data: { full_product_ids: [RAW.product_id] }, page_info: {} } },
@@ -95,7 +111,7 @@ describe.skipIf(!existsSync('extension-tiktok/manifest.json'))('TikTok Live : ex
   it('manifeste : lecture seule, aucune permission superflue', () => {
     const m = JSON.parse(readFileSync('extension-tiktok/manifest.json', 'utf8'));
     expect(m.permissions).toEqual(['storage']); expect(m.host_permissions.every(h => /^https:\/\/(shop\.tiktok\.com|\*\.tiktokcdn(-eu|-us)?\.com|(akbwyxbllrfeibmtwdbh|amuszvkfmvumsopylyyh)\.supabase\.co)\/\*$/.test(h))).toBe(true);
-    const all = ['content.js', 'page-hook.js', 'background.js'].map(f => readFileSync('extension-tiktok/' + f, 'utf8')).join('\n');
+    const all = ['content.js', 'page-hook.js', 'background.js', 'recorder.js', 'popup.js'].map(f => readFileSync('extension-tiktok/' + f, 'utf8')).join('\n');
     expect(all).not.toMatch(/\.click\(|scrollTo|scrollBy|dispatchEvent|X-Bogus|msToken/);
   });
 });
