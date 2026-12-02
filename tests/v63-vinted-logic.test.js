@@ -57,6 +57,14 @@ describe('historique des ventes', () => {
     const r = L.mergeSales(items, [sale({ itemId: null, title: 'Pull Nike - taille m' }), sale({ itemId: null, transactionId: '901', title: 'Jean Levi\'s' })], '2026-12-02T00:00:00Z');
     expect(r.updates.map(u => u.vintedId)).toEqual(['30']); expect(r.removes).toEqual(['tx900']); expect(r.inserts.map(x => x.vintedId)).toEqual(['tx901']);
   });
+  it('même vente reçue sous un autre numéro (lue depuis le profil) : même titre et même instant = pas de doublon, le vrai numéro est gardé', () => {
+    const items = [{ vintedId: '40', title: 'Dickies – Sweat', isSold: true, transactionId: '24440521766', soldAt: '2026-11-19T20:56:09Z', saleStatus: 'shipped' },
+      { vintedId: '41', title: 'Short Hommes', isSold: true, transactionId: '555', soldAt: '2026-01-01T10:00:00Z' }];
+    const r = L.mergeSales(items, [sale({ itemId: null, transactionId: '91234567890123456', title: 'Dickies – Sweat', date: '2026-11-19T20:56:09Z', status: 'Commande finalisée' }),
+      sale({ itemId: null, transactionId: '91234567890123457', title: 'Short Hommes', date: '2026-06-01T10:00:00Z' })], '2026-12-02T00:00:00Z');
+    expect(r.updates).toEqual([{ vintedId: '40', patch: { soldPrice: 15, completedAt: '2026-11-19T20:56:09Z', buyer: 'acheteur1', saleStatus: 'completed' } }]);
+    expect(r.inserts.map(x => x.vintedId)).toEqual(['tx91234567890123457']);   // autre date : c'est une autre vente (article remis en vente)
+  });
   it('validation stricte de l\'envoi', () => {
     expect(L.validateSalesPayload({ kind: 'sales', syncedAt: '2026-12-02T00:00:00Z', sales: [sale()] }).ok).toBe(true);
     expect(L.validateSalesPayload({ kind: 'sales', syncedAt: '2026-12-02T00:00:00Z', sales: [sale({ transactionId: 'abc' })] }).ok).toBe(false);

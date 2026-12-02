@@ -5,7 +5,7 @@ import { app } from '../src/state.js';
 const $ = id => document.getElementById(id);
 let W, R, texts;
 const mois = (d = new Date()) => d.toISOString().slice(0, 7);
-const moisAvant = (n = 1) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - n); return d.toISOString().slice(0, 7); };
+const moisAvant = (n = 1) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };   // mois local (pas UTC : faux entre 0 h et 1 h)
 
 beforeAll(async () => {
   await demarrer(200);
