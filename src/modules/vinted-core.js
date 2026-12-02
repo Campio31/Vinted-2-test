@@ -124,7 +124,9 @@ const sameT = (a, b) => { const x = normTxt(String(a || '').replace(/(\.\.\.|…
 export function walletMatches(lines, annonces, pieces) {
   const used = new Set(), byP = new Map((pieces || []).map(p => [p.id, p]));
   return (lines || []).filter(l => walletCategory(l) === 'vente').map(l => {
-    let a = l.tx_id ? annonces.find(x => x.transaction_id && String(x.transaction_id) === String(l.tx_id) && !used.has(x.vinted_id)) : null;
+    /* 1) même conversation (identifiant sûr, venu des e-mails ou des ventes) ; 2) n° de transaction ; 3) titre unique à 21 jours près */
+    let a = l.entity_id ? annonces.find(x => x.conversation_id && String(x.conversation_id).toLowerCase() === String(l.entity_id).toLowerCase() && !used.has(x.vinted_id)) : null;
+    if (!a && l.tx_id) a = annonces.find(x => x.transaction_id && String(x.transaction_id) === String(l.tx_id) && !used.has(x.vinted_id));
     if (!a) {
       const t = Date.parse(l.date), c = annonces.filter(x => !used.has(x.vinted_id) && (x.is_sold || x.sale_status) && sameT(x.title, l.subtitle)
         && (() => { const d = Date.parse(x.completed_at || x.sold_at || ''); return !isFinite(d) || Math.abs(d - t) <= 21 * 864e5; })());
