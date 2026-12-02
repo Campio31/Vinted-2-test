@@ -2,7 +2,7 @@
 // Pas de JWT utilisateur : déployer avec --no-verify-jwt. Accès par « Authorization: Bearer <jeton Max> » dont le SHA-256 est comparé à vinted_connexions.token_hash.
 // Secrets : VINTED_EXTENSION_ORIGIN (ex. chrome-extension://abcdef…), SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY (fournis par Supabase).
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { fromDb, mergeSales, sha256Hex, toDb, validateSalesPayload, validateSyncPayload } from "../_shared/vintedLogic.ts";
+import { fromDb, mergeSales, sha256Hex, STATS_KEEP_DAYS, statsRows, toDb, validateSalesPayload, validateSyncPayload, validateWalletPayload, walletRows } from "../_shared/vintedLogic.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const ORIGIN = Deno.env.get("VINTED_EXTENSION_ORIGIN") || "";
@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
   // Historique des ventes : complète les annonces connues, ajoute les ventes d'annonces retirées du dressing. Le dressing n'est pas touché.
   if ((body as { kind?: string })?.kind === "sales") {
     const vs = validateSalesPayload(body); if (!vs.ok) return json(req, { error: "Données invalides : " + vs.error }, 400);
-    const { data: rows, error: e1 } = await db.from("vinted_annonces").select("vinted_id,title,transaction_id,is_sold,sold_price,sold_at,completed_at,buyer,sale_status,piece_id").eq("user_id", uid).limit(20000);
+    const { data: rows, error: e1 } = await db.from("vinted_annonces").select("vinted_id,title,transaction_id,is_sold,sold_price,sold_at,completed_at,buyer,sale_status,piece_id,photo_hash,photo,conversation_id").eq("user_id", uid).limit(20000);
     if (e1) return json(req, { error: "base indisponible" }, 500);
     const m = mergeSales((rows || []).map(fromDb), vs.data.sales, new Date().toISOString());
     for (const u of m.updates) { const { error } = await db.from("vinted_annonces").update(toDb(u.patch)).eq("user_id", uid).eq("vinted_id", u.vintedId); if (error) return json(req, { error: "enregistrement impossible" }, 500); }
@@ -41,6 +41,16 @@ Deno.serve(async (req) => {
     if (rm.length) await db.from("vinted_annonces").delete().eq("user_id", uid).in("vinted_id", rm);
     for (let i = 0; i < m.inserts.length; i += 500) { const { error } = await db.from("vinted_annonces").insert(m.inserts.slice(i, i + 500).map((x) => ({ user_id: uid, ...toDb(x) }))); if (error) return json(req, { error: "enregistrement impossible" }, 500); }
     return json(req, { total: vs.data.sales.length, created: m.inserts.length, updated: m.updates.length });
+  }
+  // Porte-monnaie : opérations (une ligne par identifiant Vinted, renvoyée = mise à jour) et soldes de chaque mois.
+  if ((body as { kind?: string })?.kind === "wallet") {
+    const vw = validateWalletPayload(body); if (!vw.ok) return json(req, { error: "Données invalides : " + vw.error }, 400);
+    const rows = walletRows(vw.data.lines), ids = rows.map((r) => r.line_id), known = new Set<string>();
+    for (let i = 0; i < ids.length; i += 500) { const { data } = await db.from("vinted_porte_monnaie").select("line_id").eq("user_id", uid).in("line_id", ids.slice(i, i + 500)); (data || []).forEach((r) => known.add(r.line_id)); }
+    for (let i = 0; i < rows.length; i += 500) { const { error } = await db.from("vinted_porte_monnaie").upsert(rows.slice(i, i + 500).map((r) => ({ user_id: uid, ...r })), { onConflict: "user_id,line_id" }); if (error) return json(req, { error: "enregistrement impossible" }, 500); }
+    const ms = vw.data.months.map((m: any) => ({ user_id: uid, annee: m.year, mois: m.month, solde_debut: m.start, solde_fin: m.end }));
+    if (ms.length) await db.from("vinted_porte_monnaie_mois").upsert(ms, { onConflict: "user_id,annee,mois" });
+    return json(req, { total: rows.length, created: rows.filter((r) => !known.has(r.line_id)).length });
   }
   const v = validateSyncPayload(body); if (!v.ok) return json(req, { error: "Données invalides : " + v.error }, 400);
   const { vintedUserId, syncedAt, items } = v.data;
@@ -61,6 +71,10 @@ Deno.serve(async (req) => {
   // Annonces connues absentes du dressing : vendues ou supprimées (les e-mails trancheront).
   const gone = [...known.entries()].filter(([id, miss]) => !seen.has(id) && !miss).map(([id]) => id);
   for (let i = 0; i < gone.length; i += 500) { const { error } = await db.from("vinted_annonces").update({ missing: true }).eq("user_id", uid).in("vinted_id", gone.slice(i, i + 500)); if (error) return json(req, { error: "enregistrement impossible" }, 500); }
+  // Statistiques dans le temps : une mesure par annonce et par jour. Un échec ici n'empêche pas la synchro.
+  const st = statsRows(items, syncedAt || now).map((r) => ({ user_id: uid, ...r }));
+  for (let i = 0; i < st.length; i += 500) { const { error } = await db.from("vinted_stats").upsert(st.slice(i, i + 500), { onConflict: "user_id,vinted_id,jour" }); if (error) break; }
+  await db.from("vinted_stats").delete().eq("user_id", uid).lt("jour", new Date(Date.now() - STATS_KEEP_DAYS * 864e5).toISOString().slice(0, 10));
   await db.from("vinted_connexions").update({ last_sync_at: now, vinted_user_id: vintedUserId }).eq("user_id", uid);
   return json(req, { total: items.length, created, updated, missing: gone.length });
 });
