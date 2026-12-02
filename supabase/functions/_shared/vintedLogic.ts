@@ -115,11 +115,20 @@ const RANK: Record<string, number> = { sold: 1, label_created: 2, shipped: 3, aw
 export const saleStatusFrom = (s: string) => /termin|finalis|complet|cl[oô]tur|done|success|succ[eè]s|r[ée]ussi/i.test(s) ? "completed" : /exp[ée]di|envoy|shipped|transit|livr|deliver/i.test(s) ? "shipped" : "sold";
 /** Fusionne l'historique des ventes dans les annonces connues. Les informations déjà présentes (souvent plus précises, venues des e-mails) ne sont jamais écrasées ;
  *  l'étape de vente ne recule jamais. Une vente dont l'annonce n'est plus dans le dressing devient une annonce « vendue ». */
-export function mergeSales(items: Item[], sales: any[], nowIso: string): { updates: Update[]; inserts: Item[] } {
-  const updates: Update[] = [], inserts: Item[] = [], seen = new Set<string>();
+const normT = (s = "") => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/(\.\.\.|…)$/, "").replace(/[^a-z0-9]+/g, " ").trim();
+// Même titre ; un titre coupé par Vinted (« … ») suffit s'il est assez long et que le titre complet commence pareil.
+const sameTitle = (full = "", s = "") => { const a = normT(full), b = normT(s); return !!b && (a === b || (/(\.\.\.|…)\s*$/.test(String(s)) && b.length >= 12 && a.startsWith(b))); };
+export function mergeSales(items: Item[], sales: any[], nowIso: string): { updates: Update[]; inserts: Item[]; removes: string[] } {
+  const updates: Update[] = [], inserts: Item[] = [], removes: string[] = [], seen = new Set<string>();
   for (const s of sales) {
     const st = saleStatusFrom(s.status || ""), when = s.date || null;
-    const t = items.find((i) => s.itemId && i.vintedId === s.itemId) || items.find((i) => i.transactionId && i.transactionId === s.transactionId);
+    /* 1) identifiant d'article ; 2) titre identique, une seule annonce vendue du dressing sans transaction ; 3) numéro de transaction */
+    let t = items.find((i) => s.itemId && i.vintedId === s.itemId);
+    if (!t && s.title) {
+      const same = items.filter((i) => !String(i.vintedId).startsWith("tx") && i.isSold && !seen.has(i.vintedId) && (!i.transactionId || i.transactionId === s.transactionId) && sameTitle(i.title, s.title));
+      if (same.length === 1) { t = same[0]; const orphan = items.find((i) => String(i.vintedId).startsWith("tx") && i.transactionId === s.transactionId); if (orphan) removes.push(orphan.vintedId); }
+    }
+    if (!t) t = items.find((i) => i.transactionId && i.transactionId === s.transactionId);
     if (t) {
       if (seen.has(t.vintedId)) continue; seen.add(t.vintedId);
       const p: Record<string, any> = {};
@@ -137,7 +146,7 @@ export function mergeSales(items: Item[], sales: any[], nowIso: string): { updat
         soldPrice: s.price, soldAt: when, completedAt: st === "completed" ? when : null, buyer: s.buyer, firstSeenAt: when || nowIso });
     }
   }
-  return { updates, inserts };
+  return { updates, inserts, removes };
 }
 
 /* ---------- e-mails entrants : Cloudflare Email Routing (par défaut) ---------- */
