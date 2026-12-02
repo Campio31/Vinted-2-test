@@ -46,12 +46,25 @@ export async function openTiktok(t0) {
   try { await load(); err = ''; await suggestions().catch(() => {}); } catch (e) { err = t('Lecture impossible : {e}', { e: e && e.message || '' }); }
   render();
 }
+/* Les produits arrivent quand la Console LIVE est ouverte : l'écran se met à jour seul (toutes les 15 s, écran ouvert et visible),
+   sans jamais effacer une saisie en cours (code tapé, ballot choisi, champ actif). */
+const sig = () => rows.map(r => r.product_id + r.last_seen_at + (r.piece_id || '') + (r.ballot_ref || '')).join('|');
+const editing = () => { const c = $('shc'); if (!c) return true; if (c.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return true;
+  return [...c.querySelectorAll('input,select')].some(x => x.value && !x.readOnly); };
+export async function refreshTiktok(force) {
+  if (!ready() || busy) return false; const before = sig();
+  try { await load(); } catch (e) { return false; }
+  if (sig() === before && !force) return false;
+  await suggestions().catch(() => {}); if (!force && editing()) return false; render(); return true;
+}
+const onScreen = () => { const s = $('sheet'), c = $('shc'); return !!(s && !s.hidden && c && c.querySelector('[data-tt]')); };
+if (typeof window !== 'undefined') setInterval(() => { if (onScreen() && !document.hidden) refreshTiktok().catch(() => {}); }, 15000);
 
 const active = () => rows.filter(r => !r.missing);
 const toLink = () => active().filter(r => !r.piece_id && !r.ballot_ref);
 function render(loading) {
   const T = [['relier', 'À relier'], ['relies', 'Reliés'], ['ballots', 'Ballots'], ['reglages', 'Réglages']], n = toLink().length;
-  const tabs = `<div class="chips" style="margin-bottom:12px">${T.map(([k, l]) => `<button type="button" class="chip${tab === k ? ' on' : ''}" data-tt="tab" data-v="${k}">${t(l)}${k === 'relier' && n ? ' · ' + n : ''}</button>`).join('')}</div>`;
+  const tabs = `<div class="chips" style="margin-bottom:12px">${T.map(([k, l]) => `<button type="button" class="chip${tab === k ? ' on' : ''}" data-tt="tab" data-v="${k}">${t(l)}${k === 'relier' && n ? ' · ' + n : ''}</button>`).join('')}<button type="button" class="chip" data-tt="refresh" title="${t('Rafraîchir')}">↻</button></div>`;
   const body = loading && !at ? `<div class="hint">${t('Chargement…')}</div>` : tab === 'reglages' ? reglagesHTML() : tab === 'ballots' ? ballotsHTML() : listHTML(tab === 'relier' ? toLink() : active().filter(r => r.piece_id || r.ballot_ref), tab === 'relier');
   showSheet(sheetHead(t('TikTok Live')) + tabs + (err ? `<div class="hint" style="color:var(--red);margin-bottom:8px">${esc(err)}</div>` : '') + body);
   $('shc').onclick = onClick;
@@ -118,7 +131,8 @@ async function setLink(pid, patch) {
 }
 async function onClick(e) {
   const b = e.target.closest('[data-tt]'); if (!b) return; const a = b.dataset.tt, v = b.dataset.v;
-  if (a === 'tab') { tab = v; return render(); }
+  if (a === 'tab') { tab = v; render(); return refreshTiktok().catch(() => {}); }
+  if (a === 'refresh') { await refreshTiktok(true).catch(() => {}); app.toast(t('{n} produit(s) TikTok', { n: active().length })); return; }
   if (a === 'unlink') return setLink(v, {});
   if (a === 'sugg') { const id = sugg[v]; if (id) { delete sugg[v]; return setLink(v, { piece_id: id }); } return; }
   if (a === 'piece') {
@@ -147,7 +161,8 @@ app.openTiktok = openTiktok;
 /* ---------- traductions ---------- */
 if (typeof window !== 'undefined' && window.K) {
   const K = window.K;
-  [["TikTok Live", "TikTok Live", "TikTok Live", "TikTok Live", "TikTok Live"],
+  [["TikTok Live", "TikTok Live", "TikTok Live", "TikTok Live", "TikTok Live"], ["Rafraîchir", "Refresh", "Aggiorna", "Actualizar", "Aktualisieren"],
+    ["{n} produit(s) TikTok", "{n} TikTok product(s)", "{n} prodotto/i TikTok", "{n} producto(s) de TikTok", "{n} TikTok-Produkt(e)"],
     ["Le prix d'achat de chaque produit affiché dans ta Console LIVE TikTok", "The purchase price of each product shown in your TikTok LIVE Console", "Il prezzo d'acquisto di ogni prodotto mostrato nella tua Console LIVE TikTok", "El precio de compra de cada producto en tu Consola LIVE de TikTok", "Der Einkaufspreis jedes Produkts in deiner TikTok LIVE-Konsole"],
     ["Connecte-toi à ton compte Max (Réglages) pour utiliser la synchro TikTok Live : elle passe par le serveur.", "Sign in to your Max account (Settings) to use TikTok Live sync: it goes through the server.", "Accedi al tuo account Max (Impostazioni) per usare la sincronizzazione TikTok Live: passa dal server.", "Inicia sesión en tu cuenta Max (Ajustes) para usar la sincronización TikTok Live: pasa por el servidor.", "Melde dich bei deinem Max-Konto an (Einstellungen), um die TikTok-Live-Synchronisierung zu nutzen: Sie läuft über den Server."],
     ["À relier", "To link", "Da collegare", "Por vincular", "Zu verknüpfen"], ["Reliés", "Linked", "Collegati", "Vinculados", "Verknüpft"], ["Ballots", "Bales", "Balle", "Lotes", "Ballen"],
