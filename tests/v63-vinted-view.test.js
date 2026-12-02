@@ -35,6 +35,33 @@ describe('Vinted (écrans)', () => {
     await VV.openVinted('reglages'); document.querySelector('[data-vt="gen"]').click(); for (let i = 0; i < 50 && !$('vt_tok'); i++) await new Promise(r => setTimeout(r, 10)); expect($('vt_tok').value).toMatch(/^max_[0-9a-f]{48}$/);
     app.remove('vt-p1'); app.cloud = c; app.sb = s; app.user = u;
   });
+  it('connexion de l\'extension en un clic : jeton et adresse du serveur transmis, rien à copier ; sans réponse, le jeton s\'affiche', async () => {
+    expect(VV.syncUrl({ supabaseUrl: 'https://amuszvkfmvumsopylyyh.supabase.co/' })).toBe('https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/vinted-sync'); expect(VV.syncUrl({})).toBe('');
+    expect(await VV.pairExtension('max_' + 'a'.repeat(48), 'x', window, 30)).toBe(false);                     // extension absente : pas de réponse
+    const c = app.cloud, s = app.sb, u = app.user, got = [];
+    const bridge = e => { const d = e.data; if (d && d.source === 'max-app') { got.push(d); window.postMessage({ source: 'max-vinted-ext', type: 'MAX_VINTED_PAIRED', ok: true }, '*'); } };
+    const C = window.STOCK_CONFIG = window.STOCK_CONFIG || {}, url0 = C.supabaseUrl; C.supabaseUrl = 'https://amuszvkfmvumsopylyyh.supabase.co';
+    window.addEventListener('message', bridge); document.documentElement.dataset.maxVintedExt = '0.4.0';
+    try {
+      app.cloud = true; app.sb = fakeSb('u1', { vinted_connexions: [{ user_id: 'u1', inbox_id: 'f'.repeat(32) }], vinted_annonces: [], vinted_evenements: [], vinted_achats: [] }); app.user = { id: 'u1' };
+      await VV.openVinted('reglages'); expect($('shc').textContent).toContain(t('Connecter l\'extension'));
+      document.querySelector('[data-vt="pair"]').click(); for (let i = 0; i < 100 && !got.length; i++) await new Promise(r => setTimeout(r, 10));
+      for (let i = 0; i < 100 && $('vt_tok'); i++) await new Promise(r => setTimeout(r, 10));
+      expect(got[0].token).toMatch(/^max_[0-9a-f]{48}$/); expect(got[0].apiUrl).toBe('https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/vinted-sync'); expect($('vt_tok')).toBe(null);
+    } finally { C.supabaseUrl = url0; window.removeEventListener('message', bridge); delete document.documentElement.dataset.maxVintedExt; app.cloud = c; app.sb = s; app.user = u; }
+  });
+  it('extension : le pont n\'accepte que les pages de Max et un serveur Max', async () => {
+    const src = (await import('node:fs')).readFileSync('extension-vinted/max-bridge.js', 'utf8');
+    const run = (host, path, msg) => { const store = {}, sent = [], ls = []; const root = { dataset: {} };
+      const win = { addEventListener: (_, f) => ls.push(f), postMessage: m => sent.push(m) };
+      const chrome = { runtime: { getManifest: () => ({ version: '0.4.0' }) }, storage: { local: { set: async o => Object.assign(store, o) } } };
+      new Function('window', 'document', 'location', 'chrome', src)(win, { documentElement: root }, { hostname: host, pathname: path, origin: 'https://' + host }, chrome);
+      return (async () => { for (const f of ls) await f({ source: win, origin: 'https://' + host, data: msg }); return { root, store, sent }; })(); };
+    const good = { source: 'max-app', type: 'MAX_VINTED_PAIR', token: 'max_' + 'b'.repeat(48), apiUrl: 'https://amuszvkfmvumsopylyyh.supabase.co/functions/v1/vinted-sync' };
+    let r = await run('campio31.github.io', '/Vinted-2-test/index.html', good); expect(r.root.dataset.maxVintedExt).toBe('0.4.0'); expect(r.store.apiToken).toBe(good.token); expect(r.sent[0].ok).toBe(true);
+    r = await run('campio31.github.io', '/autre-site/', good); expect(r.root.dataset.maxVintedExt).toBeUndefined(); expect(r.store.apiToken).toBeUndefined();
+    r = await run('campio31.github.io', '/Vinted-2/', { ...good, apiUrl: 'https://pirate.example/functions/v1/vinted-sync' }); expect(r.store.apiToken).toBeUndefined(); expect(r.sent[0].ok).toBe(false);
+  });
   it('association en masse : relecture, vente terminée décochée par défaut, validation en une fois', async () => {
     const c = app.cloud, s = app.sb, u = app.user;
     app.save({ id: 'vb-1', statut: 'Disponible', marque: 'Carhartt', taille: 'M' }); app.save({ id: 'vb-2', statut: 'Disponible', marque: 'Patagonia', taille: 'L' });
