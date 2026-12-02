@@ -32,10 +32,13 @@ Deno.serve(async (req) => {
   // Historique des ventes : complète les annonces connues, ajoute les ventes d'annonces retirées du dressing. Le dressing n'est pas touché.
   if ((body as { kind?: string })?.kind === "sales") {
     const vs = validateSalesPayload(body); if (!vs.ok) return json(req, { error: "Données invalides : " + vs.error }, 400);
-    const { data: rows, error: e1 } = await db.from("vinted_annonces").select("vinted_id,transaction_id,is_sold,sold_price,sold_at,completed_at,buyer,sale_status").eq("user_id", uid).limit(20000);
+    const { data: rows, error: e1 } = await db.from("vinted_annonces").select("vinted_id,title,transaction_id,is_sold,sold_price,sold_at,completed_at,buyer,sale_status,piece_id").eq("user_id", uid).limit(20000);
     if (e1) return json(req, { error: "base indisponible" }, 500);
     const m = mergeSales((rows || []).map(fromDb), vs.data.sales, new Date().toISOString());
     for (const u of m.updates) { const { error } = await db.from("vinted_annonces").update(toDb(u.patch)).eq("user_id", uid).eq("vinted_id", u.vintedId); if (error) return json(req, { error: "enregistrement impossible" }, 500); }
+    // Doublons « tx… » créés lors d'un envoi précédent, maintenant rattachés à leur annonce : retirés (jamais une ligne liée à une fiche).
+    const rm = m.removes.filter((id) => !(rows || []).find((r) => r.vinted_id === id && r.piece_id));
+    if (rm.length) await db.from("vinted_annonces").delete().eq("user_id", uid).in("vinted_id", rm);
     for (let i = 0; i < m.inserts.length; i += 500) { const { error } = await db.from("vinted_annonces").insert(m.inserts.slice(i, i + 500).map((x) => ({ user_id: uid, ...toDb(x) }))); if (error) return json(req, { error: "enregistrement impossible" }, 500); }
     return json(req, { total: vs.data.sales.length, created: m.inserts.length, updated: m.updates.length });
   }
