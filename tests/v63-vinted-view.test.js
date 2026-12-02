@@ -4,16 +4,18 @@ import { app } from '../src/state.js';
 
 let T, VV;
 const $ = id => document.getElementById(id);
-beforeAll(async () => { await demarrer(60); T = await import('../src/modules/tools-index.js'); VV = await import('../src/modules/vinted-view.js'); });
+beforeAll(async () => { await demarrer(60); localStorage.setItem('vtAutoOff', 'true'); T = await import('../src/modules/tools-index.js'); VV = await import('../src/modules/vinted-view.js'); });
 afterAll(() => { VV.stopGuard(); $('sheet').hidden = true; });
 
 /* Faux client Supabase : RLS simulé par user_id, pour vérifier ce que l'appli lit et écrit. */
 function fakeSb(uid, db) {
   const q = (table) => { let rows = db[table].filter(r => r.user_id === uid), patch = null; const api = {
-    select() { return api; }, order() { return api; }, limit() { return api; }, eq(k, v) { rows = rows.filter(r => String(r[k]) === String(v)); return api; },
+    select() { return api; }, order() { return api; }, limit() { return api; }, range(a, b) { rows = rows.slice(a, b + 1); return api; }, is(k, v) { rows = rows.filter(r => (r[k] ?? null) === v); return api; }, eq(k, v) { rows = rows.filter(r => String(r[k]) === String(v)); return api; },
     update(p) { patch = p; return api; }, maybeSingle() { return Promise.resolve({ data: rows[0] || null, error: null }); },
     then(res) { if (patch) rows.forEach(r => Object.assign(r, patch)); return Promise.resolve({ data: rows, error: null }).then(res); } }; return api; };
-  return { from: q, rpc: async (n) => n === 'vinted_generer_jeton' ? { data: [{ jeton: 'max_' + 'a'.repeat(48), inbox_id: 'f'.repeat(32) }], error: null } : { data: null, error: null } };
+  const rpc = (n) => { const res = n === 'vinted_generer_jeton' ? { data: [{ jeton: 'max_' + 'a'.repeat(48), inbox_id: 'f'.repeat(32) }], error: null } : n === 'vinted_stats_resume' ? { data: db.resume || [], error: null } : { data: null, error: null };
+    const p = Promise.resolve(res); p.range = (a, b) => Promise.resolve({ ...res, data: res.data && res.data.slice(a, b + 1) }); return p; };
+  return { from: q, rpc };
 }
 
 describe('Vinted (écrans)', () => {
@@ -104,6 +106,69 @@ describe('Vinted (écrans)', () => {
     const p = app.P.find(x => x.id === 'vt-62'); expect(p.statut).toBe('Vendu'); expect(p.pv).toBe(28); expect(p.dv).toBe('2026-09-15'); expect(p.canal).toBe('Vinted'); expect(p.acheteur).toBe('ach2');
     expect(db.vinted_annonces[1].piece_id).toBe('vt-62'); expect(db.vinted_annonces[0].piece_id).toBe(null); expect(app.P.length).toBe(avant + 2);
     app.remove('vt-62'); app.remove('mx-1'); app.cloud = c; app.sb = s; app.user = u;
+  });
+  it('assistant e-mails : 4 étapes, filtre Gmail téléchargeable, lien de confirmation Gmail affiché, vert dès le premier e-mail', async () => {
+    const c = app.cloud, s = app.sb, u = app.user, cou = URL.createObjectURL, files = [];
+    URL.createObjectURL = b => { files.push(b); return 'blob:x'; };
+    const db = { vinted_connexions: [{ user_id: 'u1', inbox_id: 'f'.repeat(32), retention_mois: 36 }], vinted_annonces: [], vinted_evenements: [], vinted_achats: [] };
+    try {
+      app.cloud = true; app.sb = fakeSb('u1', db); app.user = { id: 'u1' };
+      await VV.openVinted('reglages'); const txt = $('shc').textContent;
+      expect($('vt_addr').value).toBe('f'.repeat(32) + '@synoshops.com'); expect(txt).toContain(t('Importe le filtre Vinted')); expect(document.querySelector('[data-vt="refresh"]')).not.toBe(null);
+      document.querySelector('[data-vt="filtre"]').click(); expect(files.length).toBe(1);
+      const xml = await files[0].text(); expect(xml).toContain("name='forwardTo' value='" + 'f'.repeat(32) + "@synoshops.com'");
+      db.vinted_connexions[0].gmail_link = 'https://mail.google.com/mail/vf-abc'; db.vinted_evenements.push({ user_id: 'u1', auth_ok: true, created_at: '2026-12-02T10:00:00Z' });
+      await VV.openVinted('reglages'); expect(document.querySelector('a[href="https://mail.google.com/mail/vf-abc"]')).not.toBe(null);
+      expect($('shc').textContent).toContain(t('C\'est en place : dernier e-mail Vinted reçu le {d}.', { d: new Date('2026-12-02T10:00:00Z').toLocaleString(app.LOC) }));
+    } finally { URL.createObjectURL = cou; app.cloud = c; app.sb = s; app.user = u; }
+  });
+  it('association automatique : la pièce sûre est reliée et passe en Vendu ; « Défaire » remet tout comme avant et ne recommence pas', async () => {
+    const c = app.cloud, s = app.sb, u = app.user; localStorage.removeItem('vtAutoOff'); localStorage.removeItem('vtAutoLog'); localStorage.removeItem('vtAutoNo');
+    app.save({ id: 'au-1', statut: 'Disponible', marque: 'AutoTestBrand', taille: 'L', pvise: 45, code: 'AU1' });
+    const db = { vinted_connexions: [{ user_id: 'u1', inbox_id: 'f'.repeat(32) }], vinted_evenements: [], vinted_achats: [], vinted_annonces: [
+      { user_id: 'u1', vinted_id: '71', title: 'Veste AutoTestBrand', brand: 'AutoTestBrand', size: 'L', price: 44, sale_status: 'completed', sold_price: 44, completed_at: '2026-11-30T10:00:00Z', piece_id: null, ignoree: false, last_seen_at: '2026-12-01' }] };
+    try {
+      app.cloud = true; app.sb = fakeSb('u1', db); app.user = { id: 'u1' };
+      await VV.openVinted('associer');
+      expect(db.vinted_annonces[0].piece_id).toBe('au-1'); expect(app.P.find(x => x.id === 'au-1').statut).toBe('Vendu');
+      expect($('shc').textContent).toContain(t('Associées automatiquement'));
+      document.querySelector('[data-vt="undo"][data-v="71"]').click(); for (let i = 0; i < 50 && db.vinted_annonces[0].piece_id; i++) await new Promise(r => setTimeout(r, 10));
+      expect(db.vinted_annonces[0].piece_id).toBe(null); expect(db.vinted_annonces[0].app_ack).toBe(true);
+      const p = app.P.find(x => x.id === 'au-1'); expect(p.statut).toBe('Disponible'); expect(p.pv == null || p.pv === '').toBe(true);
+      expect(await VV.autoAssociate(db.vinted_annonces)).toBe(0); expect(db.vinted_annonces[0].piece_id).toBe(null);   // refusée une fois : plus jamais automatique
+    } finally { localStorage.setItem('vtAutoOff', 'true'); app.remove('au-1'); app.cloud = c; app.sb = s; app.user = u; }
+  });
+  it('onglet Annonces : vues et favoris dans le temps, annonces à revoir d\'abord, conseil chiffré', async () => {
+    const c = app.cloud, s = app.sb, u = app.user, old = new Date(Date.now() - 40 * 864e5).toISOString(), d7 = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
+    const db = { vinted_connexions: [{ user_id: 'u1', inbox_id: 'f'.repeat(32) }], vinted_evenements: [], vinted_achats: [], vinted_annonces: [
+      { user_id: 'u1', vinted_id: '81', title: 'Manteau qui stagne', price: 40, views: 300, favourites: 2, published_at: old, url: 'https://www.vinted.fr/items/81', piece_id: null, ignoree: false, last_seen_at: '2026-12-01' },
+      { user_id: 'u1', vinted_id: '82', title: 'Pull tout neuf', price: 20, views: 10, favourites: 1, published_at: new Date().toISOString(), piece_id: null, ignoree: false, last_seen_at: '2026-12-01' },
+      { user_id: 'u1', vinted_id: '83', title: 'Vendu déjà', price: 20, views: 90, favourites: 9, is_sold: true, published_at: old, piece_id: null, ignoree: false, last_seen_at: '2026-12-01' }],
+      resume: [{ vinted_id: '81', first_day: d7, day_7: d7, views: 300, views_7: 298, favourites: 2, favourites_7: 2 }] };
+    try {
+      app.cloud = true; app.sb = fakeSb('u1', db); app.user = { id: 'u1' };
+      await VV.openVinted('stats'); for (let i = 0; i < 50 && !$('shc').textContent.includes('Manteau'); i++) await new Promise(r => setTimeout(r, 10));
+      const txt = $('shc').textContent;
+      expect(txt).toContain(t('{n} annonce(s) en ligne', { n: 2 })); expect(txt).not.toContain('Vendu déjà');
+      expect(txt).toContain(t('Ne bouge plus')); expect(txt).toContain(t('+{n} en 7 j', { n: 2 }));
+      expect(txt.indexOf('Manteau qui stagne')).toBeLessThan(txt.indexOf('Pull tout neuf'));
+      expect(document.querySelector('#shc a[href="https://www.vinted.fr/items/81"]')).not.toBe(null);
+    } finally { app.cloud = c; app.sb = s; app.user = u; }
+  });
+  it('onglet Porte-monnaie : totaux, écart avec le prix noté dans Max, correction au clic', async () => {
+    const c = app.cloud, s = app.sb, u = app.user; app.save({ id: 'pm-1', statut: 'Vendu', marque: 'PmTest', pv: 25, dv: '2026-11-28' });
+    const db = { vinted_connexions: [{ user_id: 'u1', inbox_id: 'f'.repeat(32) }], vinted_evenements: [], vinted_achats: [], vinted_annonces: [
+      { user_id: 'u1', vinted_id: '91', title: 'Blazer PmTest', is_sold: true, transaction_id: '9555', piece_id: 'pm-1', ignoree: false, last_seen_at: '2026-12-01' }],
+      vinted_porte_monnaie: [{ user_id: 'u1', line_id: '1', date: '2026-11-29T01:20:18Z', amount: 20, title: 'Vente', subtitle: 'Blazer PmTest', tx_id: '9555' },
+        { user_id: 'u1', line_id: '2', date: '2026-12-01T23:47:14Z', amount: -420.9, title: 'Virement', subtitle: '', tx_id: null }],
+      vinted_porte_monnaie_mois: [{ user_id: 'u1', annee: 2026, mois: 11, solde_debut: 58, solde_fin: 420.9 }] };
+    try {
+      app.cloud = true; app.sb = fakeSb('u1', db); app.user = { id: 'u1' };
+      await VV.openVinted('porte'); for (let i = 0; i < 50 && !document.querySelector('[data-vt="pmfix"]'); i++) await new Promise(r => setTimeout(r, 10));
+      expect($('shc').textContent).toContain(t('Prix de vente à vérifier')); expect($('shc').textContent).toContain(t('Mois par mois'));
+      document.querySelector('[data-vt="pmfix"][data-v="1"]').click();
+      expect(app.P.find(x => x.id === 'pm-1').pv).toBe(20);
+    } finally { app.remove('pm-1'); app.cloud = c; app.sb = s; app.user = u; }
   });
   it('garde : une vente écrasée par une modification locale est réappliquée, puis accusée', async () => {
     const c = app.cloud, s = app.sb, u = app.user; app.save({ id: 'vt-p2', statut: 'Disponible', marque: 'X' });
