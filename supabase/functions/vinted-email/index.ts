@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
       await db.from("vinted_acheteurs").upsert({ user_id: uid, pseudo: event.buyer, nom: event.buyerContact.name, adresse: event.buyerContact.address, email: event.buyerContact.email, expire_at: exp.toISOString() }, { onConflict: "user_id,pseudo" });
     }
 
-    const { data: rows } = await db.from("vinted_annonces").select("vinted_id,title,price,sale_status,transaction_id,tracking_number,offers_count,favourites,messages_count,piece_id,buyer,sold_price,completed_at").eq("user_id", uid).limit(20000);
+    const { data: rows } = await db.from("vinted_annonces").select("vinted_id,title,price,sale_status,transaction_id,tracking_number,offers_count,favourites,messages_count,piece_id,buyer,sold_price,completed_at,photo,conversation_id").eq("user_id", uid).limit(20000);
     const items = (rows || []).map(fromDb);
     const { updates, matched } = applyEvent(event, items, nowIso);
     for (const u of updates) await db.from("vinted_annonces").update(toDb(u.patch)).eq("user_id", uid).eq("vinted_id", u.vintedId);
