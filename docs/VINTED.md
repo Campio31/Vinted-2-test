@@ -13,7 +13,7 @@ Rien n'est déployé : la migration et les deux fonctions attendent ton accord (
 | `supabase/functions/vinted-email/index.ts` | Reçoit les e-mails entrants (Cloudflare, ou Postmark). |
 | `supabase/functions/_shared/mime.ts` | Décodage d'un e-mail brut (en-têtes, sujet encodé, texte, HTML). |
 | `cloudflare-email/` | Worker Cloudflare qui transmet les e-mails reçus à `vinted-email`. |
-| `extension-vinted/` | Extension Chrome (lecture seule, au clic). |
+| `extension-vinted/` | Extension Chrome (lecture seule : au clic, ou 1 fois par jour si l'option est cochée). |
 | `src/modules/vinted-core.js`, `src/modules/vinted-view.js` | Outil « Vinted » dans Max : Réglages, À associer, Activité, Achats, compteurs sur la fiche, garde de synchro. |
 | `tests/v63-vinted-*.test.js` | 28 tests (dont les 11 de référence portés). |
 
@@ -25,6 +25,9 @@ Rien n'est déployé : la migration et les deux fonctions attendent ton accord (
 4. **Webhook protégé** : authentification HTTP Basic (Postmark ne signe pas ses webhooks).
 5. **Renvois** : un e-mail déjà traité (même `Message-ID`) ne compte pas deux fois.
 6. **Conditions de Vinted** : l'extension lit une interface interne non documentée ; un avertissement est affiché. Le risque pour le compte Vinted n'est pas supprimé.
+7. **Synchro automatique (règle modifiée par le propriétaire, 3 décembre 2026)** : l'extension reste en lecture seule et n'agit jamais sur Vinted. En plus des boutons, une option **désactivée par défaut** permet une lecture automatique **au plus une fois par 24 h** (dressing, ventes, porte-monnaie), **seulement quand l'utilisateur ouvre lui-même une page Vinted**. Même rythme que les boutons, arrêt immédiat si Vinted demande de ralentir ou si la session a expiré. Aucune technique pour masquer l'activité : badge sur l'icône pendant la lecture et compte rendu dans la fenêtre de l'extension. Pas de lecture en arrière-plan ni d'onglet ouvert en cachette.
+
+8. **Reconnaître l'article d'un e-mail sans se fier au titre** : le mail « Ton article s'est vendu ! » contient la miniature de l'article (même identifiant d'image que la photo de l'annonce, seule la taille change) et un lien vers la conversation de la vente (`/inbox/<uuid>`, caché dans un lien `links.vinted.com/t/<base64>`). Ordre de rapprochement : n° de transaction / suivi / conversation déjà connu → même photo (une seule annonce) → titre. La conversation est enregistrée (`vinted_annonces.conversation_id`) : elle relie ensuite les mails suivants, les ventes lues par l'extension et les opérations du porte-monnaie (`entity_id`).
 
 ## Réception des e-mails : Cloudflare Email Routing (gratuit)
 
