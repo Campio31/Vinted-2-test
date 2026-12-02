@@ -51,6 +51,12 @@ describe('historique des ventes', () => {
     expect(r.inserts.map(x => [x.vintedId, x.saleStatus, x.soldPrice, x.completedAt])).toEqual([['20', 'completed', 15, '2026-06-02T10:00:00Z'], ['tx777', 'shipped', 15, null]]);
     expect(L.toDb(r.inserts[0]).first_seen_at).toBe('2026-06-02T10:00:00Z');
   });
+  it('sans identifiant d\'article : rattachée par titre identique (une seule annonce), l\'ancien doublon « tx » est retiré ; titre ambigu = pas de rattachement', () => {
+    const items = [{ vintedId: '30', title: 'Pull Nike – Taille M', isSold: true }, { vintedId: 'tx900', title: 'Pull Nike – Taille M', isSold: true, transactionId: '900' },
+      { vintedId: '31', title: 'Jean Levi\'s', isSold: true }, { vintedId: '32', title: 'Jean Levi\'s', isSold: true }];
+    const r = L.mergeSales(items, [sale({ itemId: null, title: 'Pull Nike - taille m' }), sale({ itemId: null, transactionId: '901', title: 'Jean Levi\'s' })], '2026-12-02T00:00:00Z');
+    expect(r.updates.map(u => u.vintedId)).toEqual(['30']); expect(r.removes).toEqual(['tx900']); expect(r.inserts.map(x => x.vintedId)).toEqual(['tx901']);
+  });
   it('validation stricte de l\'envoi', () => {
     expect(L.validateSalesPayload({ kind: 'sales', syncedAt: '2026-12-02T00:00:00Z', sales: [sale()] }).ok).toBe(true);
     expect(L.validateSalesPayload({ kind: 'sales', syncedAt: '2026-12-02T00:00:00Z', sales: [sale({ transactionId: 'abc' })] }).ok).toBe(false);
@@ -144,6 +150,9 @@ describe('appli : suggestions, garde, vente appliquée', () => {
       { vinted_id: '3', piece_id: 'autre', published_at: '2026-05-01T10:00:00Z', first_seen_at: '2026-12-01T22:00:00Z' }, { vinted_id: '4', piece_id: 'vt-4', published_at: null, first_seen_at: '2026-12-01T22:00:00Z' }];
     const P = [{ id: 'vt-1', pub: '2026-12-01', entree: '2026-12-01' }, { id: 'vt-2', pub: '2026-11-20', entree: '2026-12-01' }, { id: 'autre', pub: '2026-12-01' }, { id: 'vt-4', pub: '2026-12-01' }];
     expect(V.dateFixes(ann, P)).toEqual([{ id: 'vt-1', pub: '2026-03-14', entree: '2026-03-14' }]);
+    // date de vente arrivée après l'import : remplie seulement si vide
+    const sa = [{ vinted_id: '7', piece_id: 'vt-7', sold_at: '2026-11-12T23:30:00Z' }, { vinted_id: '8', piece_id: 'vt-8', sold_at: '2026-11-12T10:00:00Z' }, { vinted_id: '9', piece_id: 'vt-9', sold_at: null }];
+    expect(V.soldDateFixes(sa, [{ id: 'vt-7', statut: 'Vendu' }, { id: 'vt-8', statut: 'Vendu', dv: '2026-11-10' }, { id: 'vt-9', statut: 'Vendu' }])).toEqual([{ id: 'vt-7', dv: '2026-11-13' }]);
     expect(L.validateSyncPayload({ vintedUserId: '42', country: 'x', syncedAt: '2026-12-01T10:00:00Z', items: [{ vintedId: '1', title: 'T', price: 1, currency: 'EUR', brand: null, size: null, status: null, url: null, photo: null, favourites: null, views: null, isSold: false, isReserved: false, isHidden: false, publishedAt: 'pas une date' }] }).ok).toBe(false);
     expect(L.toDb({ publishedAt: '2026-03-14T10:00:00Z' })).toEqual({ published_at: '2026-03-14T10:00:00Z' });
   });
