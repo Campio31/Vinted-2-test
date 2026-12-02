@@ -47,8 +47,8 @@ describe('v56 : quartier des acheteurs', () => {
 });
 
 describe('v56 : la 3D est la vue de base du CRM', () => {
-  it('la vue de départ est la 3D, avec repli sur le pipeline quand la 3D n\'est pas disponible', () => {
-    expect(lire('src/modules/crm.js')).toContain("LSg('crmSub', '3d')");
+  it('repli sur le pipeline quand la 3D n\'est pas disponible (v67 : le Pipeline est la vue de départ)', () => {
+    expect(lire('src/modules/crm.js')).toContain("LSg('crmSub', 'pipe')");
     expect(W.canGL()).toBe(false);
     app.setStockMode('crm'); app.crmSub('3d');
     expect(document.querySelector('#crm .cxcol')).toBeTruthy();

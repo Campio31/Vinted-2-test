@@ -16,9 +16,9 @@ describe('v55 : entrepôt 3D, branchement', () => {
     expect(lire('vite.config.js')).toContain('three');
     expect(JSON.parse(lire('package.json')).dependencies.three).toBeTruthy();
   });
-  it('le bouton du CRM est présent et l\'ouverture sans WebGL retombe sur le pipeline', () => {
+  it('l\'ouverture sans WebGL retombe sur le pipeline (v67 : la 3D est un onglet, plus un bouton de la barre)', () => {
     app.setStockMode('crm'); app.crmSub('pipe');
-    expect(document.querySelector('#crm [data-cxwh]')).toBeTruthy();
+    expect(document.querySelector('#crm [data-cxwh]')).toBeNull();
     W.openWarehouse();
     expect(document.getElementById('crm').querySelector('.cxcol')).toBeTruthy();
     app.setStockMode('stock');
