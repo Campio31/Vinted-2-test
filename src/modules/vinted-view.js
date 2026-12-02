@@ -4,6 +4,7 @@ import { TI, TOOLS, sheetHead, showSheet } from './tools-index.js';
 import * as V from './vinted-core.js';
 import { hashBlob } from './photo-hash.js';
 import { genCode } from './form.js';
+import './tiktok-view.js';   /* outil « TikTok Live » (même jeton d'extension) : chargé ici pour ne pas toucher à main.js */
 
 /* ---------- Synchro Vinted : écrans ---------- */
 /* Réglages (jeton, adresse de réception, transfert Gmail, extension), À associer, Activité, Achats ; compteurs sur la fiche d'une pièce liée.
