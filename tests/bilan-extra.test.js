@@ -11,7 +11,7 @@ afterEach(() => { D.bilSet({ pf: '', cat: '', marque: '', prov: '', genre: '' })
 const secCard = k => document.querySelector(`#dsh h3[data-sec="${k}"]`)?.closest('.card');
 
 describe('Bilan : bénéfice net en haut, indicateur du mois, 6 graphiques par onglet', () => {
-  it('v75 : chiffres clés en haut, puis le grand graphique avec, à sa droite, l\'objectif puis le score', () => {
+  it('v76 : chiffres clés, grand graphique avec l\'objectif à droite, puis objectifs détaillés et score côte à côte', () => {
     app.setCfg({ goal: 800, goalMode: 'net', goalCA: 0 }, true); app.renderDash();
     const box = document.getElementById('dsh'), hero = box.querySelector('.hero'), goal = box.querySelector('.gcard'), bmo = box.querySelector('.bmo'), sum = box.querySelector('.bsum');
     expect(goal).toBeTruthy(); expect(sum).toBeTruthy();
@@ -22,9 +22,9 @@ describe('Bilan : bénéfice net en haut, indicateur du mois, 6 graphiques par o
     expect(hb.previousElementSibling.matches('.btiles.bt-g')).toBe(true);
     expect(hb.querySelector(':scope > .bmain .mo').children).toHaveLength(12);
     expect(goal.parentElement.matches('.bhero > .bside')).toBe(true);
-    expect(goal.nextElementSibling).toBe(sum);
-    /* l'objectif du mois et les objectifs détaillés sont dans le même cadran */
-    expect(goal.querySelector(':scope > .bobj')).toBeTruthy();
+    /* sous le graphique : les objectifs détaillés et le score, côte à côte (plus de colonne trop haute ni de vide) */
+    const duo = hb.nextElementSibling; expect(duo.matches('.bduo.bt-g')).toBe(true);
+    expect([...duo.children].map(c => c.classList.contains('bobj') ? 'obj' : c.classList.contains('bsum') ? 'sum' : '?')).toEqual(['obj', 'sum']);
     app.setCfg({ goal: 0, goalMode: 'net', goalCA: 0 }, true);
   });
   it('le score est présenté en grand, avec le résumé en dessous', () => {
@@ -61,7 +61,8 @@ describe('Bilan : bénéfice net en haut, indicateur du mois, 6 graphiques par o
   });
   it('chaque onglet propose au moins 6 graphiques avec le jeu d\'essai', () => {
     app.renderDash();
-    ['m', 'a', 's'].forEach(tab => { const n = document.querySelectorAll(`#dsh .bgrid.bt-${tab} > .card.bgr`).length; expect(n, tab).toBeGreaterThanOrEqual(tab === 's' ? 4 : 6); });
+    /* v76 : six cartes de Finance sont passées dans « En cours » */
+    Object.entries({ m: 3, a: 6, s: 4, c: 4 }).forEach(([tab, min]) => { const n = document.querySelectorAll(`#dsh .bgrid.bt-${tab} > .card.bgr`).length; expect(n, tab).toBeGreaterThanOrEqual(min); });
   });
   it('les graphiques suivent les filtres du Bilan', () => {
     app.renderDash();

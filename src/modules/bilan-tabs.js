@@ -1,10 +1,11 @@
 import { app } from '../state.js';
 import { $, LSg, LSs, addDays, age, avail, days, dj, esc, ok, sold, today, eurR } from './core.js';
 import { bilCtx, bilOk, bilRange, hbars, stats } from './dashboard.js';
-import { addedIn, barsHTML, dim, mShort, monthProfit, monthsBack, prevM, soldIn as soldInM, sum } from './bilan-extra.js';
+import { addedIn, barsHTML, dim, mLong, mShort, monthProfit, monthsBack, prevM, soldIn as soldInM, sum } from './bilan-extra.js';
 import { sheetHead, showSheet } from './tools-index.js';
 import { closeSheet } from './piece-sheet.js';
 import './bilan-plus.js';
+import './bilan-interact.js';
 
 /* ---------- Bilan : quatre onglets en haut, chacun avec sa couleur ---------- */
 /* Général (rose), Finance (vert), Activité (bleu), Stock (orange). Les onglets prennent la place des filtres, qui passent juste dessous.
@@ -14,7 +15,9 @@ import './bilan-plus.js';
 /* v75 (proposition A, « tableau de bord pro ») : onglets soulignés et sobres, période en un seul bouton segmenté, 6 chiffres clés comparés
    à la période d'avant, sur la Vue d'ensemble un grand graphique sur 12 mois à côté de l'objectif, et des cartes à leur vraie taille
    (plus de vignettes réduites). Le bouton ⤢ d'une carte (ou son titre) l'ouvre en plein écran. Sur téléphone : tout sur une colonne, chiffres sur deux. */
-const TABS = [['g', 'Vue d\'ensemble'], ['m', 'Finance'], ['a', 'Activité'], ['s', 'Stock']];
+/* v76 : 5e onglet « En cours » : les graphiques pas encore rangés (Dépenses, Six derniers mois, Seuil de rentabilité, Saisonnalité,
+   Comparer deux périodes, Fournitures). Sur ordinateur, les cartes sont directement en grand (2 colonnes, pas de plein écran). */
+const TABS = [['g', 'Vue d\'ensemble'], ['m', 'Finance'], ['a', 'Activité'], ['s', 'Stock'], ['c', 'En cours']];
 const TAB_IDS = TABS.map(x => x[0]);
 (() => {
   const css = TAB_IDS.map(x => `#dsh[data-bt="${x}"]>${TAB_IDS.filter(o => o !== x).map(o => `.bt-${o}`).join(`,#dsh[data-bt="${x}"]>`)}{display:none!important}`).join('')
@@ -35,7 +38,17 @@ const TAB_IDS = TABS.map(x => x[0]);
     + ':root[data-theme="dark"] #dsh .btiles .bka.ok{background:#173B2A;color:#7FD8A8}:root[data-theme="dark"] #dsh .btiles .bka.ko{background:#3D1B1A;color:#F49A93}'
     /* Vue d'ensemble : grand graphique sur 12 mois et objectif côte à côte */
     + '#dsh>.bhero{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0 0 14px}.bhero>.card{margin:0}.bmain .mo{height:200px}.bside{display:flex;flex-direction:column;gap:12px;min-width:0}.bside>.card{margin:0!important}'
-    + '#dsh .btiles .bkt span{margin:0 0 4px}#dsh [data-allsec]{display:none}'
+    + '#dsh .btiles .bkt span{margin:0 0 4px}#dsh [data-allsec]{display:none}#dsh>.bcin{grid-column:1/-1;margin:0 0 12px}#dsh>.dsa{grid-column:1/-1;order:2;margin:0 0 12px}'
+    + '#dsh>.bduo{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0 0 14px}.bduo>.card{margin:0!important}'
+    + '@media(min-width:900px){#dsh>.bduo{grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:14px;margin:0 0 16px}}'
+    /* v76 : le grand graphique remplit la hauteur de sa ligne (plus de vide sous les barres) */
+    + '.bmain{display:flex;flex-direction:column}.bmain .mo{flex:1 1 auto;min-height:200px;height:auto}'
+    /* v76 : cadran de l'objectif aux couleurs du thème (il était noir, avec des textes illisibles) */
+    + '#dsh .gcard{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none}#dsh .gcard .gh2 button{color:var(--ink)}'
+    + '#dsh .gcard .gau .gtr{stroke:var(--soft)}#dsh .gcard .gau .gnd{stroke:var(--ink)}#dsh .gcard .gau .gnd0{fill:var(--ink)}#dsh .gcard .gau .gfg.gc-g{stroke:#2E9E6B}#dsh .gcard .gau .gfg.gc-o{stroke:#E07B12}#dsh .gcard .gau .gfg.gc-r{stroke:#D64545}#dsh .gcard .gau .gpjarc{stroke:var(--mute)}'
+    + '#dsh .gcard .gau .gpc.gc-g{color:#1F7A55}#dsh .gcard .gau .gpc.gc-o{color:#B85F0A}#dsh .gcard .gau .gst.up{background:#DDF3EA;color:#146B4C}#dsh .gcard .gau .gst.dn{background:#FBE3D2;color:#9A4A12}#dsh .gcard .gau .gov{color:#9A6A12}#dsh .gcard .gau .gov2{stroke:#D9A441}'
+    + '#dsh .gcard .gc-pj{color:var(--mute)}#dsh .gcard .gpj .pjd{background:var(--mute)}#dsh .gcard .hint,#dsh .gcard small{color:var(--mute)}'
+    + '.gcard>.bobj{background:none!important;border:0!important;border-radius:0!important;padding:14px 0 0!important;margin:16px 0 0!important;border-top:1px solid var(--line)!important;box-shadow:none!important}'
     + '@media(max-width:600px){.bmain .mo b{display:none}.bmain .mo{gap:3px}.bmain .mo>div{font-size:9.5px}#dsh .btiles .bkt{padding:10px 12px;gap:2px}#dsh .btiles .bkt b{font-size:19px}#dsh .btiles .bkt span{font-size:12px;margin:0 0 3px}}'
     /* cartes à leur vraie taille, une colonne sur téléphone */
     + '#dsh>.bgrid{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0 0 14px;align-items:start}'
@@ -52,14 +65,16 @@ const TAB_IDS = TABS.map(x => x[0]);
     + '#per .btabs{flex:1;border:0;margin:0}#per .bflt{width:auto;flex:none;margin:0 0 6px;flex-wrap:nowrap}'
     + '#dsh>.btiles{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:0 0 16px}#dsh .btiles .bkt{padding:16px}#dsh .btiles .bkt b{font-size:26px}'
     + '#dsh>.bhero{grid-template-columns:minmax(0,2fr) minmax(320px,1fr);gap:14px;margin:0 0 16px}#dsh>.bhero.solo{grid-template-columns:minmax(0,1fr)}.bmain .mo{height:260px}'
-    + '#dsh>.bgrid{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;margin:0 0 18px}.bgrid>.card.bgr:not(.open){padding:18px 20px}'
+    /* v76 : sur ordinateur, les graphiques sont directement en grand : 2 colonnes, courbes et barres pleine largeur, pas de bouton plein écran */
+    + '#dsh>.bgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0 0 18px}.bgrid>.card.bgr:not(.open){padding:20px 24px}'
+    + '.bgr .bge{display:none}.bgr>h3,.bgr>.hd,.bgr>.calh{cursor:default;padding-right:0}.bgr .mo{height:240px}.bgr .bgv svg{max-width:100%!important}'
     + '.bgrid>.card.bgr.open{left:248px;padding:24px 32px}}';
   if (typeof document !== 'undefined' && !document.getElementById('bt5css')) { const s = document.createElement('style'); s.id = 'bt5css'; s.textContent = css; document.head.appendChild(s); }
 })();
 const BY_TOOL = { treso: 'm', rapport: 'm', fisc: 'm', calcom: 'a', defis: 'a' };
-const BY_CK = { seuil: 'm', cohorte: 's', fourn: 's', live: 'a', planning: 'a' };
-const BY_SEC = { 'Ventes': 'a', 'Dépenses': 'm', 'Stock actuel': 's', 'Six derniers mois': 'm', 'Par plateforme': 'm', 'Par compte': 'm', 'Par catégorie': 'a', 'Meilleures marques': 'a', 'Provenance': 's', 'Retours': 'a', 'Analyse par ballot': 's',
-  'D\'où vient chaque euro': 'm', 'Marge par mois': 'm', 'Bénéfice cumulé du mois': 'm', 'Ventes par jour de semaine': 'a', 'Ventes semaine par semaine': 'a', 'Ancienneté du stock': 's', 'Valeur du stock par catégorie': 's', 'Entrées et sorties par mois': 's', 'Comparer deux périodes': 'm', 'Saisonnalité': 'm',
+const BY_CK = { seuil: 'c', cohorte: 's', fourn: 'c', live: 'a', planning: 'a' };
+const BY_SEC = { 'Ventes': 'a', 'Dépenses': 'c', 'Stock actuel': 's', 'Six derniers mois': 'c', 'Par plateforme': 'm', 'Par compte': 'm', 'Par catégorie': 'a', 'Meilleures marques': 'a', 'Provenance': 's', 'Retours': 'a', 'Analyse par ballot': 's',
+  'D\'où vient chaque euro': 'm', 'Marge par mois': 'm', 'Bénéfice cumulé du mois': 'm', 'Ventes par jour de semaine': 'a', 'Ventes semaine par semaine': 'a', 'Ancienneté du stock': 's', 'Valeur du stock par catégorie': 's', 'Entrées et sorties par mois': 's', 'Comparer deux périodes': 'c', 'Saisonnalité': 'c',
   'Évolution du score': 'g', 'Chiffre d\'affaires par plateforme': 'g', 'Objectifs mois par mois': 'g' };
 const FIXED = el => el.matches('.ap, .dsa, .gcard, .hero, .bhero, .bmain, .bmo, .bobj, .bsum, .bnote, .empty, .btabs, .btiles, .bchips, [data-ck="today"], button.btn');
 
@@ -194,7 +209,7 @@ const tilesHTML = k => `<div class="btiles bt-${k}">${tilesOf(k).map(([v, l, too
 
 /** Vue d'ensemble : le grand graphique, chiffre d'affaires et bénéfice net des 12 derniers mois (filtres du Bilan appliqués). */
 function mainChartHTML() {
-  const L = app.P.filter(bilOk), cols = monthsBack(12).map(m => { const S = stats(soldInM(L, m)); return { a: S.ca, b: Math.max(0, S.ben), l: mShort(m), tag: S.n ? eurR(S.ben) : '' }; });
+  const L = app.P.filter(bilOk), cols = monthsBack(12).map(m => { const S = stats(soldInM(L, m)); return { a: S.ca, b: Math.max(0, S.ben), l: mShort(m), tag: S.n ? eurR(S.ben) : '', tip: `${mLong(m)} · ${t('Chiffre d\'affaires')} ${eurR(S.ca)} · ${t('Bénéfice net')} ${eurR(S.ben)} · ${tn(S.n, 'vente', 'ventes')}` }; });
   return `<div class="card bmain"><h3>${t('Chiffre d\'affaires et bénéfice')}</h3><p class="sub">${t('Les 12 derniers mois, par mois de vente')}</p>${barsHTML(cols, `<div class="lgd"><span>${t('Chiffre d\'affaires')}</span><span class="p">${t('Bénéfice net')}</span></div>`)}</div>`;
 }
 
@@ -284,20 +299,28 @@ app.renderDash = function () {
   const head = ['g', 'm', 'a', 's'].map(tilesHTML).join('');
   if (rest[0]) rest[0].insertAdjacentHTML('beforebegin', head); else box.insertAdjacentHTML('beforeend', head);
   /* les graphiques de chaque onglet : vignettes rangées sur 3 colonnes, sous les indicateurs */
-  ['g', 'm', 'a', 's'].forEach(k => {
+  TAB_IDS.forEach(k => {
     const L = cards.filter(el => el.classList.contains('bt-' + k)); if (!L.length) return;
     const grid = document.createElement('div'); grid.className = 'bgrid bt-' + k; L[0].before(grid);
     L.forEach(el => { vignette(el); grid.appendChild(el); });
   });
+  /* « En cours » : une phrase d'explication au-dessus des graphiques en attente de rangement */
+  const gc = box.querySelector(':scope > .bgrid.bt-c');
+  box.insertAdjacentHTML('beforeend', `<p class="sub bt-c bcin">${t(gc ? 'Les graphiques pas encore rangés dans un onglet.' : 'Aucun graphique en attente de rangement.')}</p>`);
+  if (gc) gc.before(box.lastElementChild);
   /* v75 : Vue d'ensemble = chiffres clés tout en haut (sous le rappel du rapport), puis le grand graphique et l'objectif côte à côte */
   const tg = box.querySelector(':scope > .btiles.bt-g');
   if (tg) {
     const note = box.querySelector(':scope > .bnote'); if (note) note.after(tg); else box.prepend(tg);
     tg.insertAdjacentHTML('afterend', `<div class="bhero bt-g">${mainChartHTML()}</div>`);
     /* à droite du graphique : l'objectif (cadran et objectifs détaillés), puis le score du mois */
+    /* v76 : à droite, seulement l'objectif du mois (ou, sans objectif, les objectifs détaillés) ; dessous, côte à côte, les objectifs détaillés et le score.
+       Le graphique garde ainsi une hauteur raisonnable et remplit sa ligne sans vide. */
     const hb = tg.nextElementSibling, side = document.createElement('div'); side.className = 'bside';
-    [goal || bobj, bsum].filter(Boolean).forEach(el => { TAB_IDS.forEach(k => el.classList.remove('bt-' + k)); side.appendChild(el); });
-    if (side.children.length) hb.appendChild(side); else hb.classList.add('solo');
+    const untab = el => TAB_IDS.forEach(k => el.classList.remove('bt-' + k));
+    const first = goal || bobj; if (first) { untab(first); side.appendChild(first); hb.appendChild(side); } else hb.classList.add('solo');
+    const duo = [goal ? bobj : null, bsum].filter(Boolean);
+    if (duo.length) { const d = document.createElement('div'); d.className = 'bduo bt-g'; duo.forEach(el => { untab(el); d.appendChild(el); }); hb.after(d); }
   }
   /* les onglets prennent la place des filtres ; la période devient un seul bouton segmenté, suivi de Filtres */
   const shown = shownTabs(), per = $('per'); if (!shown.some(x => x[0] === tab)) tab = 'g';
@@ -324,7 +347,9 @@ $('dsh').addEventListener('click', e => {
   if (e.target.closest('.bgx')) { basculer(el, false); e.stopPropagation(); return; }
   /* v75 : le bouton ⤢ ou le titre de la carte l'ouvrent ; le reste de la carte (listes, boutons, menus) garde son rôle */
   const h = e.target.closest('h3, .hd, .calh'), onHead = h && el.contains(h) && !h.closest('.bgv') && !e.target.closest('button:not(.bge), select, input, a');
-  if (e.target.closest('.bge') || onHead) { if (!el.classList.contains('open')) basculer(el, true); e.stopPropagation(); }
+  /* v76 : sur ordinateur la carte est déjà en grand, le titre ne l'ouvre plus */
+  const pc = typeof matchMedia === 'function' && matchMedia('(min-width:900px)').matches;
+  if (e.target.closest('.bge') || (onHead && !pc)) { if (!el.classList.contains('open')) basculer(el, true); e.stopPropagation(); } else if (onHead) e.stopPropagation();
 }, true);
 /* Échap ferme le graphique ; changer d'écran aussi */
 document.addEventListener('keydown', e => { if (e.key === 'Escape') toutFermer(); });

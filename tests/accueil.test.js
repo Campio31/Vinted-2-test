@@ -44,7 +44,7 @@ describe('Bilan complet, sans « Aujourd\'hui » (v74)', () => {
       expect(document.querySelector('#dsh .tdt, #dsh [data-td="full"], #dsh [data-td="compact"]'), mode).toBeNull();
       expect(document.querySelector('#dsh > .ap'), mode).toBeNull();
       expect(document.getElementById('per').style.display, mode).toBe('');
-      expect(document.querySelectorAll('#per .btabs [data-bt]').length, mode).toBe(4);
+      expect(document.querySelectorAll('#per .btabs [data-bt]').length, mode).toBe(5);   /* v76 : + « En cours » */
       expect(visibles().length, mode).toBeGreaterThan(5);
     }
     expect(document.querySelector('#v-dash > .tstrip .tdo')).not.toBeNull();

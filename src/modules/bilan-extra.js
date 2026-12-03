@@ -45,7 +45,7 @@ function monthCardHTML() {
 const card = (title, sub, body) => `<div class="card"><h3>${t(title)}</h3><p class="sub">${sub}</p>${body}</div>`;
 const none = () => '<div class="hint">' + t('Pas encore de données.') + '</div>';
 /** Courbes : series = [{ v:[nombre|null…], c: couleur, dash }], xl = étiquettes de l'axe, fmt = format des valeurs. */
-function lineSVG(series, xl, fmt, label) {
+function lineSVG(series, xl, fmt, label, tipL) {
   const n = Math.max(...series.map(s => s.v.length)), all = series.flatMap(s => s.v.filter(x => x != null));
   if (!all.length) return none();
   const W = 320, H = 150, L = 40, R = 10, T = 16, B = 22, lo = Math.min(0, ...all), hi0 = Math.max(...all, 1), hi = hi0 + (hi0 - lo) * 0.1;
@@ -58,12 +58,16 @@ function lineSVG(series, xl, fmt, label) {
     return `<path d="${d}" style="fill:none;stroke:${s.c};stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round${s.dash ? ';stroke-dasharray:5 4' : ''}"/>${dots}${tag}`;
   }).join('');
   const xs = xl.map((l, i) => l ? `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" style="fill:var(--mute);font-size:10px">${esc(l)}</text>` : '').join('');
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(label || '')}" style="display:block;max-width:520px">${grid}${paths}${xs}</svg>`;
+  /* v76 : zones de survol sur chaque point, avec l'infobulle (nom de la courbe, repère, valeur) */
+  const tl = tipL || xl, hits = series.filter(s => !s.noTip).map(s => s.v.map((v, i) => v == null ? '' : `<circle class="hit" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="7" data-tip="${esc([s.name, tl[i], fmt(v)].filter(Boolean).join(' · '))}" style="fill:${s.c}"/>`).join('')).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(label || '')}" style="display:block;max-width:520px">${grid}${paths}${xs}${hits}</svg>`;
 }
 /** Colonnes (même dessin que « Six derniers mois ») : cols = [{ a, b?, l, tag }], b = deuxième barre. */
 function barsHTML(cols, legend) {
   const mx = Math.max(1, ...cols.map(c => Math.max(c.a, c.b || 0)));
-  return `<div class="mo">${cols.map(c => `<div><b>${c.tag != null ? c.tag : (c.a || '')}</b><div class="pair"><i class="c" style="height:${c.a / mx * 100}%;${c.a ? '' : 'display:none'}${c.b == null ? ';width:70%' : ''}"></i>${c.b == null ? '' : `<i class="p" style="height:${c.b / mx * 100}%;${c.b ? '' : 'display:none'}"></i>`}</div>${esc(c.l)}</div>`).join('')}</div>${legend || ''}`;
+  /* v76 : c.tip = texte de l'infobulle au survol ou au toucher (bilan-interact.js) */
+  const tipOf = c => c.tip || [c.l, c.tag != null && c.tag !== '' ? c.tag : c.b == null ? c.a : c.a + ' · ' + c.b].filter(x => x !== '' && x != null).join(' · ');
+  return `<div class="mo">${cols.map(c => `<div data-tip="${esc(String(tipOf(c)))}"><b>${c.tag != null ? c.tag : (c.a || '')}</b><div class="pair"><i class="c" style="height:${c.a / mx * 100}%;${c.a ? '' : 'display:none'}${c.b == null ? ';width:70%' : ''}"></i>${c.b == null ? '' : `<i class="p" style="height:${c.b / mx * 100}%;${c.b ? '' : 'display:none'}"></i>`}</div>${esc(c.l)}</div>`).join('')}</div>${legend || ''}`;
 }
 
 /* ---------- Finances ---------- */
@@ -97,8 +101,8 @@ function cumulChart(L, m) {
   const nn = Math.max(nd, B.length), pad0 = a => a.concat(new Array(Math.max(0, nn - a.length)).fill(null));
   const projS = new Array(nn).fill(null); if (isCur) for (let i = dn - 1; i <= nd - 1; i++) projS[i] = nd > dn ? so + (proj - so) * (i - (dn - 1)) / (nd - dn) : so;
   const xl = Array.from({ length: nn }, (_, i) => ([0, 6, 13, 20, 27].includes(i) ? String(i + 1) : ''));
-  const ser = [{ v: pad0(B), c: 'var(--mute)' }]; if (isCur) ser.push({ v: projS, c: 'var(--mint)', dash: true }); ser.push({ v: pad0(A), c: 'var(--ink)', tag: true });
-  return { so, proj, isCur, html: lineSVG(ser, xl, v => eurR(v), t('Bénéfice cumulé du mois'))
+  const ser = [{ v: pad0(B), c: 'var(--mute)', name: isCur ? t('Mois dernier') : mShort(pm) }]; if (isCur) ser.push({ v: projS, c: 'var(--mint)', dash: true, name: t('Projection') }); ser.push({ v: pad0(A), c: 'var(--ink)', tag: true, name: isCur ? t('Ce mois-ci') : mShort(m) });
+  return { so, proj, isCur, html: lineSVG(ser, xl, v => eurR(v), t('Bénéfice cumulé du mois'), Array.from({ length: nn }, (_, i) => t('jour {n}', { n: i + 1 })))
     + `<div class="lgd"><span style="color:var(--ink)">${isCur ? t('Ce mois-ci') : mShort(m)}</span><span style="color:var(--mute)">${isCur ? t('Mois dernier') : mShort(pm)}</span>${isCur ? `<span style="color:var(--mint)">${t('Projection')}</span>` : ''}</div>` };
 }
 function cumulCard() {

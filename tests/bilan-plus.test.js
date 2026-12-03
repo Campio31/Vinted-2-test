@@ -32,9 +32,9 @@ describe('Bilan : comparer deux périodes', () => {
     const s = X.periodStats(app.P, { a: m + '-01', b: m + '-28' });
     expect(s.n).toBeGreaterThanOrEqual(2); expect(s.ca).toBeGreaterThanOrEqual(100); expect(s.nAdded).toBeGreaterThanOrEqual(2);
   });
-  it('la carte est dans l\'onglet Finances, change de période et se rappelle', () => {
+  it('v76 : la carte est dans l\'onglet « En cours », change de période et se rappelle', () => {
     app.renderDash();
-    const c = secCard('Comparer deux périodes'); expect(c).toBeTruthy(); expect(c.classList.contains('bt-m')).toBe(true);
+    const c = secCard('Comparer deux périodes'); expect(c).toBeTruthy(); expect(c.classList.contains('bt-c')).toBe(true);
     const sel = c.querySelector('[data-cmp="b"]'); sel.value = 'l2m'; sel.dispatchEvent(new Event('change', { bubbles: true }));
     expect(JSON.parse(localStorage.getItem('bcmp')).b).toBe('l2m');
     expect(c.querySelector('.bcmpb table')).toBeTruthy();
@@ -51,8 +51,8 @@ describe('Bilan : saisonnalité', () => {
     const s = X.seasonData(L);
     expect(s).toHaveLength(12); expect(s[2].years).toBe(2); expect(s[2].ca).toBe(200); expect(s[6].ca).toBe(50); expect(s[0].ca).toBe(0);
   });
-  it('la carte existe dans l\'onglet Finances', () => {
-    app.renderDash(); const c = secCard('Saisonnalité'); expect(c).toBeTruthy(); expect(c.classList.contains('bt-m')).toBe(true);
+  it('v76 : la carte existe dans l\'onglet « En cours »', () => {
+    app.renderDash(); const c = secCard('Saisonnalité'); expect(c).toBeTruthy(); expect(c.classList.contains('bt-c')).toBe(true);
   });
 });
 
@@ -81,10 +81,10 @@ describe('Bilan : objectifs par indicateur', () => {
 });
 
 describe('Bilan : résumé en une phrase et rappel du rapport', () => {
-  it('le résumé suit l\'objectif, à droite du grand graphique, et dit où en est le mois', () => {
+  it('le résumé suit l\'objectif, sous le grand graphique, et dit où en est le mois', () => {
     app.setCfg({ goal: 800, goalMode: 'net', goalCA: 0 }, true); app.renderDash(); const box = document.getElementById('dsh'), goal = box.querySelector('.gcard'), sum = box.querySelector('.bsum');
     expect(sum).toBeTruthy();
-    expect(goal.compareDocumentPosition(sum) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); expect(sum.closest('.bhero .bside')).toBeTruthy();
+    expect(goal.compareDocumentPosition(sum) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); expect(sum.closest('.bduo')).toBeTruthy();
     app.setCfg({ goal: 0, goalMode: 'net', goalCA: 0 }, true);
     expect(sum.querySelector('[data-mrep]')).toBeTruthy(); expect(X.summarySentence().length).toBeGreaterThan(15);
     expect(X.summarySentence()).not.toMatch(/undefined|NaN|\{[a-z]\}/);

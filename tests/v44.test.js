@@ -97,7 +97,7 @@ describe('v44 : Bilan en onglets', () => {
     nav.go('dash'); app.renderDash(); await tick(30);
     const box = $('dsh'), bar = $('per').querySelector('.btabs');
     expect(bar).not.toBeNull();
-    expect([...bar.querySelectorAll('[data-bt]')].map(b => b.dataset.bt)).toEqual(['g', 'm', 'a', 's']);
+    expect([...bar.querySelectorAll('[data-bt]')].map(b => b.dataset.bt)).toEqual(['g', 'm', 'a', 's', 'c']);
     expect(box.dataset.bt).toBe('g');
     /* les filtres sont toujours là, juste sous les onglets */
     expect($('per').querySelector('.bflt [data-badv]')).not.toBeNull();

@@ -2906,3 +2906,6 @@ K('Agrandir','Expand','Ingrandisci','Ampliar','Vergrößern');
 K('Chiffre d\'affaires et bénéfice','Revenue and profit','Fatturato e utile','Facturación y beneficio','Umsatz und Gewinn');
 K('Les 12 derniers mois, par mois de vente','The last 12 months, by month of sale','Gli ultimi 12 mesi, per mese di vendita','Los últimos 12 meses, por mes de venta','Die letzten 12 Monate, nach Verkaufsmonat');
 K('Vue d\'ensemble','Summary','Panoramica','Resumen','Übersicht');
+K('Les graphiques pas encore rangés dans un onglet.','Charts not yet sorted into a tab.','I grafici non ancora sistemati in una scheda.','Los gráficos que aún no están en una pestaña.','Diagramme, die noch keinem Tab zugeordnet sind.');
+K('Aucun graphique en attente de rangement.','No charts waiting to be sorted.','Nessun grafico in attesa di essere sistemato.','Ningún gráfico pendiente de ordenar.','Keine Diagramme, die auf eine Zuordnung warten.');
+K('jour {n}','day {n}','giorno {n}','día {n}','Tag {n}');

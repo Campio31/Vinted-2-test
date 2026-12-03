@@ -28,7 +28,7 @@ describe('v45 : Bilan', () => {
     nav.go('dash'); app.renderDash(); await tick(30);
     const box = $('dsh'), hero = box.querySelector('.hero'), sum = box.querySelector('.bsum');
     expect(hero).not.toBeNull(); expect(hero.style.display).toBe('none');
-    expect(box.querySelector('.bhero .bside .gcard').nextElementSibling).toBe(sum);   /* v75 : l'objectif puis le score, à droite du grand graphique */
+    expect(box.querySelector('.bhero .bside .gcard')).not.toBeNull(); expect(box.querySelector('.bduo .bsum')).toBe(sum);   /* v76 : l'objectif à droite du graphique, le score dessous */
     expect(hero.className).not.toMatch(/bt-[mas]/);
     app.setCfg({ goal: 0, goalMode: 'net', goalCA: 0 }, true);
   });
