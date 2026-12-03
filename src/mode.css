@@ -383,24 +383,24 @@ input[type=month]{display:block;width:100%;min-width:0;max-width:100%;-webkit-ap
 .mdl{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-style:normal;font-size:12px;font-weight:800;margin-right:6px;color:#1f1700;vertical-align:1px}
 .md-gold .mdl{background:#F2C94C}.md-silver .mdl{background:#C9CED6}.md-bronze .mdl{background:#D08A4E}
 /* Stock : cartes « vitrine photo » */
-#lst .tl.vit{overflow:hidden}
-#lst .tl.vit .ph{position:relative}
-#lst .tl.vit .im{height:auto;aspect-ratio:4/5;border-radius:0;position:relative}
-#lst .tl.vit .im::after{content:"";position:absolute;left:0;right:0;bottom:0;height:58%;background:linear-gradient(transparent,rgba(10,14,24,.82));pointer-events:none}
-#lst .tl.vit .pr{top:10px;left:10px}
-#lst .tl.vit .stb{position:absolute;top:10px;right:10px;z-index:2;font-size:12px;font-weight:700;line-height:1.3;border-radius:999px;padding:3px 10px;background:rgba(255,255,255,.94);color:#17233B}
-#lst .tl.vit .stb.on{background:var(--mint);color:#fff}#lst .tl.vit .stb.off{background:var(--acc);color:#111}
-#lst .tl.vit .ov{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:0 11px 9px}
-#lst .tl.vit .ov .ti b{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
-#lst .tl.vit .ov .cdm{color:rgba(255,255,255,.88)}
+:is(#lst,#slst) .tl.vit{overflow:hidden}
+:is(#lst,#slst) .tl.vit .ph{position:relative}
+:is(#lst,#slst) .tl.vit .im{height:auto;aspect-ratio:4/5;border-radius:0;position:relative}
+:is(#lst,#slst) .tl.vit .im::after{content:"";position:absolute;left:0;right:0;bottom:0;height:58%;background:linear-gradient(transparent,rgba(10,14,24,.82));pointer-events:none}
+:is(#lst,#slst) .tl.vit .pr{top:10px;left:10px}
+:is(#lst,#slst) .tl.vit .stb{position:absolute;top:10px;right:10px;z-index:2;font-size:12px;font-weight:700;line-height:1.3;border-radius:999px;padding:3px 10px;background:rgba(255,255,255,.94);color:#17233B}
+:is(#lst,#slst) .tl.vit .stb.on{background:var(--mint);color:#fff}:is(#lst,#slst) .tl.vit .stb.off{background:var(--acc);color:#111}
+:is(#lst,#slst) .tl.vit .ov{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:0 11px 9px}
+:is(#lst,#slst) .tl.vit .ov .ti b{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+:is(#lst,#slst) .tl.vit .ov .cdm{color:rgba(255,255,255,.88)}
 /* compteurs Vinted (vues, favoris, offres) d'une pièce liée, sur sa carte du stock */
 .vst{display:flex;gap:10px;margin-top:3px;font-size:12px;font-weight:700;line-height:1}
 .vst span{display:inline-flex;align-items:center;gap:3px}
 .vst svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#lst .tl.vit .ov .vst{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55)}
-#lst .qrow .vst{color:var(--mute,#6b6f78)}
-#lst .tl.vit .bd{padding:9px 10px 10px}
-#lst .tl.vit .hl{display:none}
+:is(#lst,#slst) .tl.vit .ov .vst{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+:is(#lst,#slst) .qrow .vst{color:var(--mute,#6b6f78)}
+:is(#lst,#slst) .tl.vit .bd{padding:9px 10px 10px}
+:is(#lst,#slst) .tl.vit .hl{display:none}
 /* Vente : 4 tuiles colorées avec évolution */
 .sgt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .stt{border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -428,7 +428,7 @@ input[type=month]{display:block;width:100%;min-width:0;max-width:100%;-webkit-ap
 .btabs .chip{justify-content:center;text-align:center;min-height:42px;border:0;background:transparent;font-weight:700;box-shadow:none}
 .btabs .chip.on{background:var(--ink);color:var(--on)}
 /* Stock : le grade remplace le prix sur la photo ; titres de groupe par compte */
-#lst .tl.vit .pr.gr{background:none;padding:0;border-radius:0}
+:is(#lst,#slst) .tl.vit .pr.gr{background:none;padding:0;border-radius:0}
 .gbd{font-size:15px;font-weight:800;padding:4px 13px;min-width:34px;text-align:center}
 .stkh{grid-column:1/-1;margin:14px 2px 2px;font-size:15px}
 /* Outils : pastille de notification (colis à préparer) */
@@ -497,9 +497,9 @@ button.bkt{cursor:pointer}
 .bka{display:block;font-style:normal;font-size:12px;font-weight:800;line-height:1.2;min-height:15px}
 .bka.ok{color:#1B7A46}.bka.ko{color:#B3261E}.bka.eq{color:inherit;opacity:.6}
 /* Stock : le contour de la carte prend la couleur du grade */
-#lst .tl.vit.gr-A{box-shadow:0 0 0 3px var(--mint)}
-#lst .tl.vit.gr-B{box-shadow:0 0 0 3px var(--tag)}
-#lst .tl.vit.gr-C{box-shadow:0 0 0 3px var(--red)}
+:is(#lst,#slst) .tl.vit.gr-A{box-shadow:0 0 0 3px var(--mint)}
+:is(#lst,#slst) .tl.vit.gr-B{box-shadow:0 0 0 3px var(--tag)}
+:is(#lst,#slst) .tl.vit.gr-C{box-shadow:0 0 0 3px var(--red)}
 /* ===== v49 ===== */
 .gau .gov2{fill:none;stroke:#F2C94C;stroke-width:6;stroke-linecap:round}
 .gau .gov{margin:2px 0;font-size:13px;font-weight:800;color:#F2C94C}/* Ajouter : 4 étapes guidées */
@@ -644,3 +644,7 @@ body.whfs-on{overflow:hidden}
 .tsb .tic{position:relative;flex:none;width:32px;height:32px;border-radius:10px;background:var(--ink);color:var(--on,#fff);display:grid;place-items:center}
 .tsb .tic svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tsb .tbd{position:absolute;top:-6px;right:-8px}
+/* v73 : carte « À faire » sous les outils de Stock, Vente et Bilan */
+.todoh{grid-column:1/-1}.todoh:empty{display:none}.todoh>.card.todo{margin:0 0 12px}
+.todo .aph0{display:flex;align-items:center;gap:12px}.todo .aph0>.apok{flex:0 0 auto}
+.todo .apok:not(.ok){background:var(--acc);color:#111}.todo.apdone .apd{margin:0 14px 12px}

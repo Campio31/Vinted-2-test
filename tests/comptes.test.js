@@ -128,9 +128,9 @@ describe('comptes de vente : Vente et Bilan', () => {
     nav.go('sales'); app.salesFilter('all'); await tick(30);
     $('sflt').querySelector('[data-sfadv]').click();
     expect($('shc').querySelectorAll('[data-fg="cf"]').length).toBe(2);
-    const tout = $('slst').querySelectorAll('.li').length;
+    const tout = $('slst').querySelectorAll('[data-sid]').length;
     $('shc').querySelector('[data-fg="cf"][data-fv="cperso"]').click(); await tick(20); document.getElementById('fl_ok').click();
-    const n = $('slst').querySelectorAll('.li').length;
+    const n = $('slst').querySelectorAll('[data-sid]').length;
     expect(n).toBeGreaterThan(0);
     expect(n).toBeLessThan(tout);
     $('sflt').querySelector('[data-sf="all"]').click(); await tick(20);

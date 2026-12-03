@@ -124,45 +124,53 @@ describe('v43 : Stock en vitrine, Vente en tuiles', () => {
     expect(t0.querySelector('.ph .ov .ti[data-id]')).not.toBeNull();
     expect(t0.querySelector('.bd .vb')).not.toBeNull();
   });
-  it('la Vente a quatre tuiles et compare à la période précédente quand une période est choisie', async () => {
-    nav.go('sales'); app.salesFilter('all'); await tick(30);
-    expect($('ssum').querySelectorAll('.sgt .stt')).toHaveLength(4);
-    expect($('ssum').querySelector('.sev')).toBeNull();
+  /* v73 : la Vente a la même présentation que le Stock (tuiles photo ou liste) et plus de 4 indicateurs en haut */
+  it('la Vente est en tuiles comme le Stock, sans indicateurs en haut ; la période filtre toujours', async () => {
+    nav.go('sales'); app.salesFilter('all'); app.renderSales(); await tick(30);
+    expect($('ssum').querySelector('.stt, .sgt')).toBeNull();
+    expect($('slst').classList.contains('grid')).toBe(true);
+    const tl = $('slst').querySelectorAll('.tl.vit[data-sid]');
+    expect(tl.length).toBeGreaterThan(0);
+    $('sflt').querySelector('[data-slm="list"]').click(); await tick(10);
+    expect($('slst').classList.contains('grid')).toBe(false);
+    expect($('slst').querySelectorAll('.li[data-sid]').length).toBe(tl.length);
+    $('sflt').querySelector('[data-slm="grid"]').click(); await tick(10);
     $('sflt').querySelector('[data-sfadv]').click(); await tick(10);
     const m = $('shc').querySelector('[data-fg="per"][data-fv="30"]');
     expect(m).not.toBeNull();
     m.click(); $('fl_ok').click(); await tick(20);
-    expect($('ssum').querySelector('.sgc')).not.toBeNull();
+    expect($('slst').querySelector('.fact [data-fclr="per"]')).toBeTruthy();
     $('sflt').querySelector('[data-sf="all"]').click(); await tick(10);
   });
 });
 
-describe('v43 : Ma journée, tâches à glisser', () => {
+/* v73 : les tâches sont dans la carte « À faire » de chaque onglet (ici le Stock) */
+describe('v43 → v73 : tâches à glisser dans « À faire »', () => {
   it('une tâche reportée à demain disparaît, puis on peut les remettre', async () => {
-    nav.go('dash'); app.renderDash(); await tick(30);
-    const w = $('dsh').querySelector('.apw');
+    nav.go('list'); app.renderAll(); await tick(30);
+    const w = $('v-list').querySelector('.apw');
     expect(w).not.toBeNull();
     expect(w.querySelector('.apbg')).not.toBeNull();
-    const avant = $('dsh').querySelectorAll('.apw').length, id = w.dataset.tid;
+    const avant = $('v-list').querySelectorAll('.apw').length, id = w.dataset.tid;
     w.querySelector('.apz').click(); await tick(20);
-    expect($('dsh').querySelectorAll('.apw').length).toBe(avant - 1);
-    expect($('dsh').querySelector(`.apw[data-tid="${id}"]`)).toBeNull();
-    expect($('dsh').querySelector('.apsn')).not.toBeNull();
-    $('dsh').querySelector('[data-ap="unsnooze"]').click(); await tick(20);
-    expect($('dsh').querySelectorAll('.apw').length).toBe(avant);
+    expect($('v-list').querySelectorAll('.apw').length).toBe(avant - 1);
+    expect($('v-list').querySelector(`.apw[data-tid="${id}"]`)).toBeNull();
+    expect($('v-list').querySelector('.apsn')).not.toBeNull();
+    $('v-list').querySelector('[data-ap="unsnooze"]').click(); await tick(20);
+    expect($('v-list').querySelectorAll('.apw').length).toBe(avant);
   });
   it('glisser vers la gauche reporte, vers la droite ouvre la tâche', async () => {
-    nav.go('dash'); app.renderDash(); await tick(30);
-    const w = () => $('dsh').querySelector('.apw .aph').closest('.apw');
+    nav.go('list'); app.renderAll(); await tick(30);
+    const w = () => $('v-list').querySelector('.apw .aph').closest('.apw');
     const geste = (el, dx) => {
       const mk = (type, x) => new MouseEvent(type, { bubbles: true, clientX: x, clientY: 10 });
       const ev = (type, x) => { const e = mk(type, x); Object.defineProperty(e, 'pointerId', { value: 1 }); Object.defineProperty(e, 'pointerType', { value: 'touch' }); el.dispatchEvent(e); };
       ev('pointerdown', 200); ev('pointermove', 200 + dx / 2); ev('pointermove', 200 + dx); ev('pointerup', 200 + dx);
     };
-    const n = $('dsh').querySelectorAll('.apw').length;
+    const n = $('v-list').querySelectorAll('.apw').length;
     geste(w().querySelector('.aph'), -150); await tick(400);
-    expect($('dsh').querySelectorAll('.apw').length).toBe(n - 1);
-    $('dsh').querySelector('[data-ap="unsnooze"]').click(); await tick(20);
-    expect($('dsh').querySelectorAll('.apw').length).toBe(n);
+    expect($('v-list').querySelectorAll('.apw').length).toBe(n - 1);
+    $('v-list').querySelector('[data-ap="unsnooze"]').click(); await tick(20);
+    expect($('v-list').querySelectorAll('.apw').length).toBe(n);
   });
 });

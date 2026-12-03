@@ -6,15 +6,15 @@ import { sheetHead, showSheet } from './tools-index.js';
 import { closeSheet } from './piece-sheet.js';
 import './bilan-plus.js';
 
-/* ---------- Bilan : cinq onglets en haut, chacun avec sa couleur ---------- */
-/* Ma journée (violet), Général (rose), Finance (vert), Activité (bleu), Stock (orange). Les onglets prennent la place des filtres, qui passent juste dessous.
+/* ---------- Bilan : quatre onglets en haut, chacun avec sa couleur ---------- */
+/* Général (rose), Finance (vert), Activité (bleu), Stock (orange). Les onglets prennent la place des filtres, qui passent juste dessous.
    Général garde le bénéfice net (avec le bénéfice du mois, stock acheté compris), les objectifs et le résumé, sur le fond rose de l'onglet.
    Finance, Activité et Stock montrent 6 indicateurs clés avec une flèche de hausse ou de baisse, puis leurs graphiques en petites vignettes rangées comme les indicateurs :
    un toucher agrandit un graphique, un toucher sur son titre le referme. Le dernier onglet et les graphiques ouverts sont retenus. */
-const TABS = [['j', 'Ma journée'], ['g', 'Général'], ['m', 'Finance'], ['a', 'Activité'], ['s', 'Stock']];
+const TABS = [['g', 'Général'], ['m', 'Finance'], ['a', 'Activité'], ['s', 'Stock']];
 const TAB_IDS = TABS.map(x => x[0]);
 /* couleurs : [fond de l'onglet, texte, fond de l'onglet choisi] */
-const COLORS = { j: ['#EEEAFB', '#4A2FA0', '#7B5CD6'], g: ['#FCE7F0', '#99224F', '#D6336C'] };
+const COLORS = { g: ['#FCE7F0', '#99224F', '#D6336C'] };
 (() => {
   const css = TAB_IDS.map(x => `#dsh[data-bt="${x}"]>${TAB_IDS.filter(o => o !== x).map(o => `.bt-${o}`).join(`,#dsh[data-bt="${x}"]>`)}{display:none!important}`).join('')
     + Object.entries(COLORS).map(([k, c]) => `.btabs .chip[data-bt="${k}"]{color:${c[1]};background:${c[0]}}.btabs .chip.on[data-bt="${k}"]{background:${c[2]};color:#fff}#dsh[data-bt="${k}"]{--bt:${c[2]}}.bchips.bt-${k} .chip.on{background:${c[2]};border-color:${c[2]};color:#fff}`).join('')
@@ -36,7 +36,7 @@ const COLORS = { j: ['#EEEAFB', '#4A2FA0', '#7B5CD6'], g: ['#FCE7F0', '#99224F',
     + '.bgx{display:none;align-items:center;justify-content:center;width:42px;height:42px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);font-size:24px;line-height:1;cursor:pointer}.bgr.open>.bgx{display:flex;position:fixed;top:calc(10px + env(safe-area-inset-top));right:14px;z-index:2}'
     + '.bgr.open .hd::after,.bgr.open h3::after,.bgr.open h3::before{display:none!important}.bgr.open>h3,.bgr.open>.hd{padding-right:52px}.bgr.open .mo{height:min(52vh,380px)}.bgr.open svg{max-width:760px}.bgr.open>.bgv{max-width:900px}'
     + '.bt5{display:flex;gap:4px;overflow-x:auto;width:100%;margin:0 0 6px;scrollbar-width:none}.bt5::-webkit-scrollbar{display:none}.bt5 .chip{flex:1 0 auto;white-space:nowrap;min-height:44px;padding:0 9px;font-size:13px}'
-    + '.bflt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}#per[data-bt="j"] .bflt{display:none}';
+    + '.bflt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}';
   if (typeof document !== 'undefined' && !document.getElementById('bt5css')) { const s = document.createElement('style'); s.id = 'bt5css'; s.textContent = css; document.head.appendChild(s); }
 })();
 const BY_TOOL = { treso: 'm', rapport: 'm', fisc: 'm', calcom: 'a', defis: 'a' };
@@ -47,7 +47,7 @@ const BY_SEC = { 'Ventes': 'a', 'Dépenses': 'm', 'Stock actuel': 's', 'Six dern
 const FIXED = el => el.matches('.ap, .dsa, .gcard, .hero, .bmo, .bobj, .bsum, .bnote, .empty, .btabs, .btiles, .bchips, [data-ck="today"], button.btn');
 
 export const tabOf = el => {
-  if (el.matches('.tdy, .ap, .bnote, [data-ck="today"]')) return 'j';
+  if (el.matches('.tdy, .bnote, [data-ck="today"]')) return 'g';
   if (el.matches('.bsum, .hero, .gcard, .bmo, .bobj, .dsa')) return 'g';
   if (el.dataset.tool) return BY_TOOL[el.dataset.tool] || 'm';
   if (el.classList.contains('kpis')) return 'm';
@@ -218,8 +218,8 @@ export function openTile(id, tabK, i) {
 }
 $('dsh').addEventListener('click', e => { const b = e.target.closest('.btiles .bkt[data-tile]'); if (b) openTile(b.dataset.tile, b.dataset.tab, b.dataset.i); });
 
-/** Onglets visibles : « Ma journée » n'existe que si la carte du jour est là. */
-const shownTabs = box => TABS.filter(([k]) => k !== 'j' || box.querySelector('.tdy, .ap'));
+/** Onglets visibles (v73 : plus d'onglet « Ma journée », remplacé par les cartes « À faire »). */
+const shownTabs = () => TABS;
 /** La barre d'onglets, tout en haut du Bilan à la place des filtres. */
 function barHTML(shown) {
   return `<div class="bt5 btabs" role="tablist" aria-label="${t('Bilan')}">${shown.map(([k, l]) => `<button type="button" role="tab" class="chip${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-bt="${k}">${t(l)}</button>`).join('')}</div>`;
@@ -233,7 +233,7 @@ app.renderDash = function () {
   if (!box || !app.loaded) return;
   /* le bénéfice net de la période se place tout en haut, au-dessus des objectifs ; le bénéfice du mois avec le stock ajouté suit les objectifs (hors onglets) */
   /* la carte « Aujourd'hui » / « Ma journée » reste tout en haut quand elle existe */
-  const hero = box.querySelector('.hero'), goal = box.querySelector('.gcard'), top = box.querySelector('.ap, .tdy'), bmo = box.querySelector('.bmo');
+  const hero = box.querySelector('.hero'), goal = box.querySelector('.gcard'), top = box.querySelector('.tdy'), bmo = box.querySelector('.bmo');
   if (hero) { if (goal) { if (goal.previousElementSibling !== hero) goal.before(hero); } else if (top) { if (top.nextElementSibling !== hero) top.after(hero); } else if (box.firstElementChild !== hero) box.prepend(hero); }
   /* le bénéfice net sur 90 jours n'est plus en haut (il reste dans les indicateurs) et le bénéfice du mois est devenu un indicateur : on masque ces deux cartes */
   if (hero) hero.style.display = 'none';
@@ -263,7 +263,7 @@ app.renderDash = function () {
     L.forEach(el => { vignette(el); grid.appendChild(el); });
   });
   /* les onglets prennent la place des filtres, qui passent dans une ligne juste dessous */
-  const shown = shownTabs(box), per = $('per'); if (!shown.some(x => x[0] === tab)) tab = 'g';
+  const shown = shownTabs(), per = $('per'); if (!shown.some(x => x[0] === tab)) tab = 'g';
   if (per) { per.innerHTML = barHTML(shown) + '<div class="bflt">' + per.innerHTML + '</div>'; per.dataset.bt = tab; const on = per.querySelector('.btabs .chip.on'); if (on && typeof on.scrollIntoView === 'function') on.scrollIntoView({ inline: 'center', block: 'nearest' }); }
   box.dataset.bt = tab;
 };
@@ -273,7 +273,7 @@ function setTab(k) {
   const box = $('dsh'), per = $('per'); tab = k; LSs('bilTab', tab); box.dataset.bt = tab; if (per) per.dataset.bt = tab;
   document.querySelectorAll('#per .btabs .chip').forEach(c => { const on = c.dataset.bt === tab; c.classList.toggle('on', on); c.setAttribute('aria-selected', String(on)); if (on && typeof c.scrollIntoView === 'function') c.scrollIntoView({ inline: 'center', block: 'nearest' }); });
 }
-/* l'outil « Ma journée » ouvre le Bilan directement sur son onglet */
+/* choisir un onglet du Bilan depuis un autre module */
 app.setBilTab = k => { if (TAB_IDS.includes(k)) setTab(k); };
 $('per').addEventListener('click', e => { const b = e.target.closest('.btabs [data-bt]'); if (b) setTab(b.dataset.bt); });
 /* un toucher sur une vignette l'ouvre en plein écran ; la croix la referme. Les boutons à l'intérieur gardent leur rôle.

@@ -76,10 +76,12 @@ app.renderDash = function () {
   const compact = isSimple() && !showAll;
   [...box.children].forEach(el => { if (compact) el.style.display = 'none'; });
   box.querySelectorAll('.card.empty').forEach(el => { el.style.display = 'none'; });
-  let jr = app.journeeHTML && app.P.length ? app.journeeHTML() : '';
-  if (jr) jr = jr.replace(/<\/div>\s*$/, exHTML(todayData()) + '</div>');
-  box.insertAdjacentHTML('afterbegin', jr || todayHTML());
-  if (todayHidden() && !compact) box.firstElementChild.style.display = 'none';
+  /* v73 : « Ma journée » est remplacée par les cartes « À faire » (Stock, Vente, Bilan). « Aujourd'hui » reste pour le mode simple réduit et le premier démarrage ;
+     sinon, seul le rappel des pièces d'exemple reste en haut du Bilan. */
+  const d = todayData();
+  if (compact || !app.P.length) box.insertAdjacentHTML('afterbegin', todayHTML());
+  else if (d.examples) box.insertAdjacentHTML('afterbegin', `<div class="card tdy" data-ck="today" data-lb="${t('Aujourd\'hui')}">${exHTML(d)}</div>`);
+  if (todayHidden() && !compact && box.firstElementChild && box.firstElementChild.matches('.tdy')) box.firstElementChild.style.display = 'none';
   if (isSimple() && app.P.length) box.insertAdjacentHTML('beforeend', `<button type="button" class="btn sec" data-td="${showAll ? 'compact' : 'full'}" style="margin-top:4px">${showAll ? t('Revenir à l\'essentiel') : t('Voir le bilan complet')}</button>`);
   $('per').style.display = compact ? 'none' : '';
 };

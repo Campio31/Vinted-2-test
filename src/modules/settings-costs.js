@@ -35,7 +35,7 @@ export function renderCfg() {
       + `<div class="row2">${tableOf(app.cfg.shipCar || 'mr').map(([kg, pr]) => f('c_sh_' + kg, kg + ' kg', pr, '€')).join('')}</div>`
       + `<div class="hint">${t('Ces prix sont des estimations : ils changent, corrige-les avec les tarifs de ton transporteur.')}</div>`)
     + grp('ok', 'Prix de départ et alertes', 'Baisse automatique des annonces et alerte sur les marges faibles',
-      `<label class="chk cfr"><input type="checkbox" id="c_dropOn"${app.cfg.dropOn !== false ? ' checked' : ''}><span><b>${t('Baisse automatique')}</b><small>${t('Syno prépare une baisse de prix à valider dans « Ma journée ».')}</small></span></label>`
+      `<label class="chk cfr"><input type="checkbox" id="c_dropOn"${app.cfg.dropOn !== false ? ' checked' : ''}><span><b>${t('Baisse automatique')}</b><small>${t('Syno prépare une baisse de prix à valider dans la carte « À faire ».')}</small></span></label>`
       + `<div class="row2">${f('c_dropDays', 'Après (jours en ligne)', app.cfg.dropDays || 21, 'j')}${f('c_dropPct', 'Baisse de (%)', app.cfg.dropPct || 10, '%')}</div>`
       + `<div class="row2">${f('c_margeAlert', 'Alerte si la marge d\'une catégorie ou d\'une marque passe sous (%)', app.cfg.margeAlert || '', '%')}</div>`
       + `<div class="hint">${t('Laisse vide pour couper l\'alerte. Elle compte les ventes des 90 derniers jours, avec au moins 3 ventes.')}</div>`)

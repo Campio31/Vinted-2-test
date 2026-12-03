@@ -13,7 +13,7 @@ import { fiscStatus } from './fiscal.js';
 import { go } from './nav.js';
 import { streakInfo } from './gamification.js';
 
-/* ---------- Syno Autopilot, phase 1 : « Ma journée » ---------- */
+/* ---------- Syno Autopilot, phase 1 : les cartes « À faire » (ex « Ma journée ») ---------- */
 /* Un moteur de tâches calcule ce qu'il y a à faire d'après tes données (des règles, pas d'IA) et propose des lots à valider.
    Niveaux : Manuel (Syno liste, tu fais), Assisté (Syno prépare un lot, tu valides : par défaut), Automatique encadré (pas encore disponible).
    Chaque lot appliqué est inscrit dans le journal, et peut être annulé. */
@@ -86,7 +86,7 @@ function snoozeTask(id) {
 
 
 /* ---------- phase 2 : règles planifiées ---------- */
-/* Une règle = quand, si, alors. Elle ne fait que PROPOSER : elle met la tâche en tête de « Ma journée » avec la mention « Règle : … ».
+/* Une règle = quand, si, alors. Elle ne fait que PROPOSER : elle met la tâche en tête de la carte « À faire » avec la mention « Règle : … ».
    Règle coupée : sa tâche disparaît. Règle « Pas maintenant » : la tâche revient demain. Au plus 3 règles marquées par jour.
    Les règles sont évaluées à l'ouverture de l'appli (rien ne tourne appli fermée). */
 const lastDayOfMonth = () => { const d = new Date(); return d.getDate() === new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); };
@@ -140,15 +140,15 @@ export function setRule(id, patch) { const o = Object.assign({}, app.cfg.rules),
 /* ---- carte « Règles de Syno » dans Réglages ---- */
 function renderRules() {
   const c = $('rlc'); if (!c || c.contains(document.activeElement)) return;
-  c.innerHTML = `<h3>${t('Règles de Syno')}</h3><p class="sub">${t('Des règles prêtes à activer. Elles proposent des tâches dans « Ma journée », jamais d\'action sans ta validation. Évaluées à l\'ouverture de l\'appli.')}</p>`
+  c.innerHTML = `<h3>${t('Règles de Syno')}</h3><p class="sub">${t('Des règles prêtes à activer. Elles proposent des tâches dans les cartes « À faire », jamais d\'action sans ta validation. Évaluées à l\'ouverture de l\'appli.')}</p>`
     + RULES.map(r => `<div class="rur"><label class="chk cfr"><input type="checkbox" data-ru="${r.id}"${ruleOn(r.id) ? ' checked' : ''}><span><b>${t(r.name)}</b><small>${t(r.d)}</small></span></label>${r.param ? `<div class="cfld rup"><label class="l" for="rp_${r.id}">${r.id === 'dormant' ? t('À partir de') : t('Au-delà de')}</label><span class="uin"><input type="text" inputmode="numeric" id="rp_${r.id}" data-rp="${r.id}" value="${ruleParam(r.id)}"><i aria-hidden="true">${t(r.param.u)}</i></span></div>` : ''}</div>`).join('');
 }
 app.renderRules = renderRules;
 $('v-set').addEventListener('change', e => {
   const on = e.target.closest('[data-ru]');
-  if (on) { setRule(on.dataset.ru, { on: on.checked }); app.renderDash && app.renderDash(); return; }
+  if (on) { setRule(on.dataset.ru, { on: on.checked }); app.renderAll(); return; }
   const p = e.target.closest('[data-rp]');
-  if (p) { const r = RULES.find(x => x.id === p.dataset.rp), v = Math.round(+String(p.value).replace(',', '.')); setRule(r.id, { p: isFinite(v) ? Math.min(r.param.max, Math.max(r.param.min, v)) : r.param.def }); renderRules(); app.renderDash && app.renderDash(); }
+  if (p) { const r = RULES.find(x => x.id === p.dataset.rp), v = Math.round(+String(p.value).replace(',', '.')); setRule(r.id, { p: isFinite(v) ? Math.min(r.param.max, Math.max(r.param.min, v)) : r.param.def }); renderRules(); app.renderAll(); }
 });
 /* ---- appliquer un lot, avec journal et annulation ---- */
 export function applyBatch(kind, ids, rule) {
@@ -170,12 +170,15 @@ export function applyBatch(kind, ids, rule) {
   return n;
 }
 
-/* ---- écran : carte « Ma journée » en haut du Bilan ---- */
-let openId = '', excl = new Set(), showLog = false, showSet = false, jOpen = false;
-/* Ma journée est aussi un outil : il ouvre la carte même quand elle est repliée (tout est fait) */
-/* la carte se réduit d'un appui, même s'il reste des tâches : elle reste réduite jusqu'à la fin de la journée */
-const isShut = () => LSg('jShut', '') === today();
-app.openJournee = () => { jOpen = true; LSs('jShut', ''); if (app.setBilTab) app.setBilTab('j'); go('dash'); if (app.setBilTab) app.setBilTab('j'); };
+/* ---- écran : carte « À faire » en haut de Stock, Vente et Bilan (v73, remplace « Ma journée ») ---- */
+/* Chaque onglet montre ses propres tâches, sous la barre d'outils : Stock (publier, prix, fiches…), Vente (finaliser, colis, acheteurs), Bilan (plafond, marge, objectif, sauvegarde).
+   La carte se réduit d'un appui, même s'il reste des tâches : elle reste réduite jusqu'à la fin de la journée. */
+let openId = '', excl = new Set(), showLog = false, showSet = false;
+export const TODO_TAB = { pub: 'list', prix: 'list', baisse: 'list', inc: 'list', fourn: 'list', 'r-serie': 'list', fin: 'sales', colis: 'sales', relance: 'sales', offre: 'sales', plafond: 'dash', marge: 'dash', goal: 'dash', backup: 'dash', 'r-rapport': 'dash' };
+const tabOfTask = x => TODO_TAB[x.id] || 'dash';
+const isShut = tab => (LSg('todoShut', {}) || {})[tab] === today();
+const setShut = (tab, on) => { const o = Object.assign({}, LSg('todoShut', {})); if (on) o[tab] = today(); else delete o[tab]; LSs('todoShut', o); };
+app.openJournee = () => go('dash');
 const KIND_LABEL = { fin: 'Ventes finalisées', colis: 'Colis prêts', pub: 'Pièces publiées', prix: 'Prix mis à jour', baisse: 'Baisses de prix' };
 function taskHTML(x) {
   const mode = apMode(), batch = x.kind && mode === 'assist', isOpen = openId === x.id && batch;
@@ -187,41 +190,39 @@ function taskHTML(x) {
   const rl = x.rule ? `<div class="apq"><span>${t('Règle : {r}', { r: t(x.ruleName) })}</span><button type="button" class="lnk" data-ap="later:${x.rule}">${t('Pas maintenant')}</button></div>${x.ignored ? `<div class="apq ign"><span>${t('Tu as ignoré cette règle 3 fois de suite.')}</span><button type="button" class="lnk" data-ap="off:${x.rule}">${t('La désactiver')}</button></div>` : ''}` : '';
   return `<div class="apt t-${x.tone}${isOpen ? ' open' : ''}">${rl}<button type="button" class="aph" data-ap="${batch ? 'open:' + x.id : 'go:' + (x.go || '')}"><span class="apn">${x.n || '·'}</span><span class="apx"><b>${esc(x.title)}</b><small>${esc(x.why)}</small></span><span class="apb">${batch ? (isOpen ? '▴' : t('À valider')) : esc(x.btn || t('Ouvrir'))}</span></button><button type="button" class="apz" data-ap="snooze:${esc(x.id)}" aria-label="${esc(t('Reporter à demain'))}">⏭</button>${body}</div>`;
 }
-/* tuile d'un compteur : touche-la pour ouvrir la tâche correspondante (même action que la ligne dessous) */
-const TILES = [['pub', 'à publier', 'b'], ['colis', 'à préparer', 'a'], ['prix', 'à relancer', 't'], ['fin', 'à finaliser', 'g']];
-function tileHTML([id, lab, col], T, mode) {
-  const x = T.find(y => y.id === id), n = x ? x.n : 0;
-  const act = !x ? '' : ` data-ap="${x.kind && mode === 'assist' ? 'open:' + x.id : 'go:' + (x.go || '')}"`;
-  return `<button type="button" class="apc-t c-${col}${n ? '' : ' zero'}"${act}${x ? '' : ' disabled'}><b>${n}</b><span>${t(lab)}</span></button>`;
-}
-/* anneau : tâches faites aujourd'hui sur le total du jour (faites + restantes) */
-function ringHTML(done, total) {
-  const R = 26, C = 2 * Math.PI * R, pc = total ? Math.min(1, done / total) : 1;
-  return `<svg class="apring" viewBox="0 0 64 64" role="img" aria-label="${esc(t('{a} sur {b}', { a: done, b: total }))}"><circle cx="32" cy="32" r="${R}" fill="none" stroke="var(--line)" stroke-width="7"/><circle cx="32" cy="32" r="${R}" fill="none" stroke="var(--ok,#1D9E75)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(C * pc).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="15" font-weight="800" fill="currentColor">${done}/${total}</text></svg>`;
-}
-export function journeeHTML() {
-  if (!app.P.length) return '';
-  const AL = allTasks(), T = AL.filter(x => !taskSnoozed(x.id)), nSn = AL.length - T.length, mode = apMode(), st = Object.assign({ lots: 0, items: 0, min: 0 }, app.cfg.apStats), log = app.cfg.apLog || [];
-  const hi = new Date().getHours(), hello = hi < 12 ? t('Bonjour') : hi < 18 ? t('Bon après-midi') : t('Bonsoir');
-  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
-  const done = log.filter(e => e.k !== 'rule' && !e.undone && e.t >= d0.getTime()).length, total = done + T.length, sr = streakInfo().n;
-  /* tout est fait : la carte se replie en une ligne (on la rouvre d'un appui, ou depuis Outils) */
-  if (isShut() || (!T.length && !jOpen)) return `<div class="card tdy ap apdone" data-ck="today" data-lb="${esc(t('Ma journée'))}"><button type="button" class="apx0" data-ap="jopen"><span class="apok${T.length ? ' ' : ' ok'}" aria-hidden="true">${T.length ? T.length : '✓'}</span><span class="apx"><b>${T.length ? t('Ma journée') : t('Ma journée est terminée')}</b><small>${T.length ? t(T.length > 1 ? 'Voici tes {n} priorités.' : 'Voici ta priorité.', { n: T.length }) : t('Tout est à jour : rien d\'urgent aujourd\'hui.')}</small></span><span class="apb">${t('Ouvrir')}</span></button></div>`;
-  return `<div class="card tdy ap" data-ck="today" data-lb="${esc(t('Ma journée'))}"><div class="aph0">${ringHTML(done, total)}<div style="flex:1;min-width:0"><h3 style="margin:0 0 2px">${t('Ma journée')}</h3><p class="sub" style="margin:0">${hello} ! ${T.length ? t(T.length > 1 ? 'Voici tes {n} priorités.' : 'Voici ta priorité.', { n: T.length }) : t('Tout est à jour : rien d\'urgent aujourd\'hui.')}</p>${sr > 1 ? `<p class="sub" style="margin:2px 0 0">${t('{n} jours de suite', { n: sr })}</p>` : ''}</div><button type="button" class="apcl" data-ap="jclose" aria-label="${esc(t('Réduire'))}">▴</button></div>
-   <div class="apc">${TILES.map(x => tileHTML(x, T, mode)).join('')}</div>
-   ${T.length ? `<div class="hint apsw">${t('Glisse une tâche vers la droite pour la faire, vers la gauche pour la reporter à demain.')}</div>` : ''}
-   ${T.map(x => `<div class="apw" data-tid="${esc(x.id)}"><div class="apbg" aria-hidden="true"><span>${t('Faire')}</span><span>${t('Reporter')}</span></div>${taskHTML(x)}</div>`).join('')}
-   ${nSn ? `<div class="hint apsn">${t(nSn > 1 ? '{n} tâches reportées à demain.' : '{n} tâche reportée à demain.', { n: nSn })} <button type="button" class="lnk" data-ap="unsnooze">${t('Les remettre')}</button></div>` : ''}
-   <details class="apd"${showLog || showSet ? ' open' : ''}><summary>${t('Réglages de Syno')}</summary>
+/* réglages de Syno (niveau d'automatisation, règles, journal) : seulement dans la carte du Bilan */
+function setHTML() {
+  const mode = apMode(), st = Object.assign({ lots: 0, items: 0, min: 0 }, app.cfg.apStats), log = app.cfg.apLog || [];
+  return `<details class="apd"${showLog || showSet ? ' open' : ''}><summary>${t('Réglages de Syno')}</summary>
    <div class="apm" role="group" aria-label="${esc(t('Niveau d\'automatisation'))}">${AP_MODES.map(([k, l, d]) => `<button type="button" class="${mode === k ? 'on' : ''}" data-ap="mode:${k}"${k === 'auto' ? ' disabled' : ''} title="${esc(t(d))}">${t(l)}</button>`).join('')}</div>
    <div class="hint" style="margin:6px 0 0">${t(AP_MODES.find(m => m[0] === mode)[2])}.</div>
    ${st.lots ? `<div class="hint" style="margin:8px 0 0">${t('Avec Syno : {l} lots, {n} modifications, environ {m} min gagnées (estimation).', { l: st.lots, n: st.items, m: Math.round(st.min) })}</div>` : ''}
    <button type="button" class="lnk" data-ap="rules" style="margin-top:8px;margin-right:14px">${t('Règles de Syno')}</button>${log.length ? `<button type="button" class="lnk" data-ap="log" style="margin-top:8px">${showLog ? t('Masquer le journal') : t('Journal des actions')}</button>` : ''}
    ${showLog ? `<div class="apj">${log.slice(0, 15).map(e => `<div class="${e.undone ? 'un' : ''}"><span>${new Date(e.t).toLocaleString(app.LOC, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span><b>${e.k === 'rule' ? t('Règle : {r}', { r: t(e.rule) }) + ' · ' + t({ later: 'reportée à demain', off: 'désactivée' }[e.res] || e.res) : t(KIND_LABEL[e.k] || e.k) + (e.rule ? ' · ' + t('règle : {r}', { r: t(e.rule) }) : '') + ' · ' + e.n}</b>${e.undone ? `<em>${t('annulé')}</em>` : ''}</div>`).join('')}</div>` : ''}
-   </details>
+   </details>`;
+}
+/** Carte « À faire » d'un onglet : 'list' (Stock), 'sales' (Vente) ou 'dash' (Bilan). */
+export function todoHTML(tab) {
+  if (!app.P.length) return '';
+  const AL = allTasks().filter(x => tabOfTask(x) === tab), T = AL.filter(x => !taskSnoozed(x.id)), nSn = AL.length - T.length;
+  const sub = T.length ? t(T.length > 1 ? '{n} tâches pour toi.' : '{n} tâche pour toi.', { n: T.length }) : t('Rien à faire ici pour l\'instant.');
+  const snz = nSn ? `<div class="hint apsn">${t(nSn > 1 ? '{n} tâches reportées à demain.' : '{n} tâche reportée à demain.', { n: nSn })} <button type="button" class="lnk" data-ap="unsnooze">${t('Les remettre')}</button></div>` : '';
+  /* rien à faire, ou carte réduite : une seule ligne */
+  if (!T.length || isShut(tab)) {
+    const line = `<${T.length ? 'button type="button" data-ap="topen:' + tab + '"' : 'div'} class="apx0"><span class="apok${T.length ? '' : ' ok'}" aria-hidden="true">${T.length || '✓'}</span><span class="apx"><b>${t('À faire')}</b><small>${sub}</small></span>${T.length ? `<span class="apb">${t('Ouvrir')}</span>` : ''}</${T.length ? 'button' : 'div'}>`;
+    return `<div class="card todo ap apdone" data-todo-card="${tab}">${line}${T.length ? '' : snz}${!T.length && tab === 'dash' ? setHTML() : ''}</div>`;
+  }
+  return `<div class="card todo ap" data-todo-card="${tab}"><div class="aph0"><span class="apok" aria-hidden="true">${T.length}</span><div style="flex:1;min-width:0"><h3 style="margin:0 0 2px">${t('À faire')}</h3><p class="sub" style="margin:0">${sub}</p></div><button type="button" class="apcl" data-ap="tshut:${tab}" aria-label="${esc(t('Réduire'))}">▴</button></div>
+   <div class="hint apsw">${t('Glisse une tâche vers la droite pour la faire, vers la gauche pour la reporter à demain.')}</div>
+   ${T.map(x => `<div class="apw" data-tid="${esc(x.id)}"><div class="apbg" aria-hidden="true"><span>${t('Faire')}</span><span>${t('Reporter')}</span></div>${taskHTML(x)}</div>`).join('')}
+   ${snz}${tab === 'dash' ? setHTML() : ''}
   </div>`;
-}app.journeeHTML = journeeHTML;
-$('dsh').addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('apd')) showSet = e.target.open; }, true);
+}
+app.todoHTML = todoHTML;
+/** Redessine les cartes « À faire » déjà placées (voir tools-layout.js), sans toucher au reste de l'écran. */
+export function renderTodos() { document.querySelectorAll('.todoh[data-todo]').forEach(h => { h.innerHTML = todoHTML(h.dataset.todo); }); }
+app.renderTodos = renderTodos;
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('apd')) showSet = e.target.open; }, true);
 app.tasksToday = tasksToday;
 
 function goTo(spec) {
@@ -234,6 +235,7 @@ function goTo(spec) {
 }
 /* glisser une tâche : à droite = la faire (comme un appui), à gauche = la reporter à demain */
 let sw = null, swallow = false;
+const inTodo = e => e.target && e.target.closest && e.target.closest('.todoh');
 const swEnd = e => {
   if (!sw || e.pointerId !== sw.id) return;
   const { w, c, dx, on } = sw; sw = null;
@@ -243,12 +245,13 @@ const swEnd = e => {
   else if (dx < -90 && e.type === 'pointerup') snoozeTask(w.dataset.tid);
   swallow = true; setTimeout(() => { swallow = false; }, 350);
 };
-$('dsh').addEventListener('pointerdown', e => {
+document.addEventListener('pointerdown', e => {
+  if (!inTodo(e)) return;
   const h = e.target.closest('.aph'); if (!h || (e.pointerType === 'mouse' && e.button > 0)) return;
   const w = h.closest('.apw'), c = h.closest('.apt'); if (!w || c.classList.contains('open')) return;
   sw = { w, c, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId, el: h };
 });
-$('dsh').addEventListener('pointermove', e => {
+document.addEventListener('pointermove', e => {
   if (!sw || e.pointerId !== sw.id) return;
   const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
   if (!sw.on) {
@@ -261,29 +264,31 @@ $('dsh').addEventListener('pointermove', e => {
   sw.c.style.transform = `translateX(${Math.max(-140, Math.min(140, dx))}px)`;
   sw.w.classList.toggle('r', dx > 60); sw.w.classList.toggle('l', dx < -60);
 });
-$('dsh').addEventListener('pointerup', swEnd);
-$('dsh').addEventListener('pointercancel', swEnd);
-$('dsh').addEventListener('click', e => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
-$('dsh').addEventListener('click', e => {
+document.addEventListener('pointerup', swEnd);
+document.addEventListener('pointercancel', swEnd);
+document.addEventListener('click', e => { if (swallow && inTodo(e)) { e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('click', e => {
+  if (!inTodo(e)) return;
   const b = e.target.closest('[data-ap]'); if (!b) return;
   const [a, v] = [b.dataset.ap.split(':')[0], b.dataset.ap.split(':').slice(1).join(':')];
-  if (a === 'jopen') { jOpen = true; LSs('jShut', ''); return app.renderDash(); }
-  if (a === 'jclose') { jOpen = false; LSs('jShut', today()); return app.renderDash(); }
+  if (a === 'topen') { setShut(v, false); return renderTodos(); }
+  if (a === 'tshut') { setShut(v, true); return renderTodos(); }
   if (a === 'snooze') return snoozeTask(v);
   if (a === 'unsnooze') { app.setCfg({ apSnooze: {} }); return app.renderAll(); }
-  if (a === 'open') { openId = openId === v ? '' : v; excl = new Set(); return app.renderDash(); }
-  if (a === 'close') { openId = ''; return app.renderDash(); }
+  if (a === 'open') { openId = openId === v ? '' : v; excl = new Set(); return renderTodos(); }
+  if (a === 'close') { openId = ''; return renderTodos(); }
   if (a === 'go') return goTo(v);
-  if (a === 'log') { showLog = !showLog; return app.renderDash(); }
-  if (a === 'mode') { if (v !== 'auto') app.setCfg({ apMode: v }); openId = ''; return app.renderDash(); }
+  if (a === 'log') { showLog = !showLog; return renderTodos(); }
+  if (a === 'mode') { if (v !== 'auto') app.setCfg({ apMode: v }); openId = ''; return renderTodos(); }
   if (a === 'later') { snoozeRule(v); return app.renderAll(); }
   if (a === 'off') { setRule(v, { on: false }); logRule(v, 'off'); return app.renderAll(); }
   if (a === 'rules') { go('set'); if (app.openSetCard) app.openSetCard('rlc'); setTimeout(() => { const c = $('rlc'); if (c) c.scrollIntoView(); }, 60); return; }
   if (a === 'do') { const ids = batchOf(v).filter(y => !excl.has(y.p.id)).map(y => y.p.id), tk = tasksToday().find(y => y.kind === v); openId = ''; excl = new Set(); applyBatch(v, ids, tk && tk.rule); }
 });
-$('dsh').addEventListener('change', e => {
+document.addEventListener('change', e => {
+  if (!inTodo(e)) return;
   const c = e.target.closest('[data-aps]'); if (!c) return;
   c.checked ? excl.delete(c.dataset.aps) : excl.add(c.dataset.aps);
-  app.renderDash();
+  renderTodos();
 });
 renderRules();

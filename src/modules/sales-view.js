@@ -20,9 +20,13 @@ host.innerHTML = '<div class="srch"><input type="search" id="sq" autocomplete="o
 
 app.colisCount = () => colisList().length;
 app.salesFilter = k => { flt = k; LSs('salesFlt', k); lim = 60; };
+/* v73 : même présentation que le Stock (tuiles photo ou liste, au choix) */
+let smode = LSg('slmode', 'grid');
+const VT = () => `<span class="vt"><button type="button" data-slm="grid" aria-label="${t('Grille')}"${smode === 'grid' ? ' class="on"' : ''}><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button><button type="button" data-slm="list" aria-label="${t('Liste')}"${smode === 'list' ? ' class="on"' : ''}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></span>`;
+const tile = p => app.pieceTile(p).replace('<div class="tl', `<div data-sid="${esc(p.id)}" class="tl`);
 const row = p => {
   const pr = profit(p);
-  return `<button type="button" class="li" data-id="${esc(p.id)}">${p.photo ? phImg(p.photo, 'th') : `<div class="th">${catSvg(p)}</div>`}<div class="m"><b>${esc(title(p))}${p.ex ? '<span class="ex">' + t('exemple') + '</span>' : ''}</b><small>${esc([p.taille, (app.hasComptes() ? app.cptName(p) : '') || tv(p.canal || 'Vinted'), p.acheteur ? '@' + p.acheteur : '', ok(p.dv) ? fd(p.dv) : ''].filter(Boolean).join(' · '))}${isFinal(p) || !app.countsForFisc(p) ? '' : ' <span class="tag">' + t('à finaliser') + '</span>'}</small></div><div class="p ${pr >= 0 ? 'g' : 'b'}">${pr >= 0 ? '+' : ''}${eur(pr)}<small>${t('vendu {p}', { p: eur(p.pv) })}</small></div></button>`;
+  return `<button type="button" class="li" data-sid="${esc(p.id)}" data-id="${esc(p.id)}">${p.photo ? phImg(p.photo, 'th') : `<div class="th">${catSvg(p)}</div>`}<div class="m"><b>${esc(title(p))}${p.ex ? '<span class="ex">' + t('exemple') + '</span>' : ''}</b><small>${esc([p.taille, (app.hasComptes() ? app.cptName(p) : '') || tv(p.canal || 'Vinted'), p.acheteur ? '@' + p.acheteur : '', ok(p.dv) ? fd(p.dv) : ''].filter(Boolean).join(' · '))}${isFinal(p) || !app.countsForFisc(p) ? '' : ' <span class="tag">' + t('à finaliser') + '</span>'}</small></div><div class="p ${pr >= 0 ? 'g' : 'b'}">${pr >= 0 ? '+' : ''}${eur(pr)}<small>${t('vendu {p}', { p: eur(p.pv) })}</small></div></button>`;
 };
 
 /* filtres de la fenêtre « Filtres » (même système que le Stock, voir filters.js) */
@@ -84,25 +88,18 @@ function renderSales() {
   if (cf && !CP.some(c => c.id === cf)) cf = '';
   /* seuls « Toutes » et « Filtres » restent à l'écran : statut, compte, période, plateforme… sont dans la fenêtre Filtres */
   const nAdv = activeCount(adv, ADVS) + (flt !== 'all' ? 1 : 0) + (cf ? 1 : 0);
-  $('sflt').innerHTML = `<button type="button" class="chip sm${nAdv ? '' : ' on'}" data-sf="all">${t('Toutes')} · ${F.all.length}</button><button type="button" class="chip sm fbtn${nAdv ? ' on' : ''}" data-sfadv="1">${filterLabel(nAdv)}</button>`;
+  $('sflt').innerHTML = `<button type="button" class="chip sm${nAdv ? '' : ' on'}" data-sf="all">${t('Toutes')} · ${F.all.length}</button><button type="button" class="chip sm fbtn${nAdv ? ' on' : ''}" data-sfadv="1">${filterLabel(nAdv)}</button>${VT()}`;
+  $('slst').className = smode === 'grid' ? 'grid' : '';
   const toks = app.searchToks(q), pseudo = q.replace(/^@/, '');
   const TRI = { benD: (a, b) => profit(b) - profit(a), benA: (a, b) => profit(a) - profit(b), prixD: (a, b) => (b.pv || 0) - (a.pv || 0), old: (a, b) => (a.dv || '').localeCompare(b.dv || '') }[adv.tri];
   const L = F[flt].filter(p => !cf || (app.compteOf(p) || {}).id === cf).filter(advOk).filter(p => !q || (toks.length && app.searchScore(p, toks) >= 0) || (p.acheteur || '').toLowerCase().includes(pseudo) || (p.code || '').toLowerCase().includes(q))
     .sort((a, b) => (TRI ? TRI(a, b) : 0) || (b.dv || '').localeCompare(a.dv || '') || (b.vt || 0) - (a.vt || 0));
   const STN = { month: t('Ce mois-ci'), prep: t('À préparer'), fin: t('À finaliser') };
   const act = activeChips(Object.assign({}, adv, { st: flt !== 'all' ? flt : '', cf }), ['st', 'cf', ...ADVS], { st: v => STN[v], cf: v => (CP.find(c => c.id === v) || {}).n || v, pf: v => tv(v), cat: v => tv(v), per: v => ({ 7: t('7 derniers jours'), 30: t('30 derniers jours'), mo: t('Ce mois-ci'), yr: t('Cette année') })[v] });
-  const ca = L.reduce((a, p) => a + (p.pv || 0), 0), ben = L.reduce((a, p) => a + profit(p), 0);
-  /* 4 tuiles colorées ; avec une période choisie dans « Filtres », une flèche compare à la période d'avant (même longueur) */
-  const win = prevWin(), PV = win ? F[flt].filter(p => !cf || (app.compteOf(p) || {}).id === cf).filter(advOkNoPer).filter(p => win(p.dv || '')) : null;
-  const pCa = PV ? PV.reduce((a, p) => a + (p.pv || 0), 0) : 0, pBen = PV ? PV.reduce((a, p) => a + profit(p), 0) : 0;
-  const mg = ca ? ben / ca * 100 : 0, pMg = pCa ? pBen / pCa * 100 : 0;
-  const evo = (c, p, pts) => { if (!PV || !(p || c)) return ''; const d = pts ? c - p : (p ? (c - p) / Math.abs(p) * 100 : 100), r = Math.round(d); return `<small class="sev ${r > 0 ? 'up' : r < 0 ? 'dn' : ''}">${r > 0 ? '↑' : r < 0 ? '↓' : '='} ${Math.abs(r)}${pts ? ' pt' : ' %'}</small>`; };
-  const stile = (k, ico, big, lab, ev) => `<div class="stt st-${k}"><i class="sti">${ico}</i><b>${big}</b><span>${lab}</span>${ev}</div>`;
-  const SI = { v: '<path d="M6 8h12l-1 12H7zM9 8a3 3 0 0 1 6 0"/>', c: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.2c.4-1 1.4-1.4 2.5-1.4s2.2.5 2.2 1.5c0 2.2-4.7 1-4.7 3.3 0 1 1 1.6 2.5 1.6 1.2 0 2.1-.5 2.5-1.4"/>', b: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', m: '<path d="M18 6 6 18M8 8h.01M16 16h.01"/>' };
-  const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${SI[k]}</svg>`;
-  $('ssum').innerHTML = `<div class="card"><div class="sgt">${stile('v', ico('v'), L.length, t(L.length > 1 ? 'ventes' : 'vente'), evo(L.length, PV ? PV.length : 0))}${stile('c', ico('c'), eurR(ca), t('encaissés'), evo(ca, pCa))}${stile('b', ico('b'), eurR(ben), t('de bénéfice'), evo(ben, pBen))}${stile('m', ico('m'), Math.round(mg) + ' %', t('de marge'), evo(mg, pMg, true))}</div>${PV ? `<div class="hint sgc">${t('Flèches : évolution par rapport à la période précédente de même durée.')}</div>` : ''}${flt === 'fin' ? `<div class="tdx"><span>${F.fin.length ? t('Une vente est finalisée quand l\'argent est reçu. Elle compte alors dans ton chiffre d\'affaires à déclarer.') : t('Aucune vente en attente de finalisation.')}</span>${F.fin.length ? `<button type="button" class="btn sec" data-sfin="1">${t('Tout finaliser ({n})', { n: F.fin.length })}</button>` : ''}</div>` : ''}</div>`;
+  /* v73 : plus de 4 indicateurs en haut (ils sont dans le Bilan) ; seul reste le bloc « Tout finaliser » sur le filtre À finaliser */
+  $('ssum').innerHTML = flt !== 'fin' ? '' : `<div class="card"><div class="tdx"><span>${F.fin.length ? t('Une vente est finalisée quand l\'argent est reçu. Elle compte alors dans ton chiffre d\'affaires à déclarer.') : t('Aucune vente en attente de finalisation.')}</span>${F.fin.length ? `<button type="button" class="btn sec" data-sfin="1">${t('Tout finaliser ({n})', { n: F.fin.length })}</button>` : ''}</div></div>`;
   const page = L.slice(0, lim);
-  $('slst').innerHTML = act + (page.length ? page.map(row).join('') + (L.length > lim ? `<button type="button" class="btn sec" id="smore">${t('Afficher plus ({n})', { n: L.length - lim })}</button>` : '')
+  $('slst').innerHTML = act + (page.length ? page.map(smode === 'grid' ? tile : row).join('') + (L.length > lim ? `<button type="button" class="btn sec" id="smore">${t('Afficher plus ({n})', { n: L.length - lim })}</button>` : '')
     : `<div class="card empty">${app.P.some(sold) || q ? t('Aucune vente ici.') : t('Aucune vente pour l\'instant. Les ventes faites depuis une fiche ou en Live apparaissent ici.')}</div>`);
   hydrate();
 }
@@ -116,7 +113,7 @@ $('slst').addEventListener('click', e => {
   if (k === '*') { ADVS.forEach(x => { adv[x] = ''; }); flt = 'all'; cf = ''; } else if (k === 'st') flt = 'all'; else if (k === 'cf') cf = ''; else adv[k] = '';
   LSs('salesFlt', flt); advSave(); lim = 60; renderSales();
 });
-$('sflt').onclick = e => { if (e.target.closest('[data-sfadv]')) return openSalesFilters(); const b = e.target.closest('[data-sf]'); if (b) { flt = b.dataset.sf; if (flt === 'all') { ADVS.concat('tri').forEach(x => { adv[x] = ''; }); cf = ''; advSave(); } LSs('salesFlt', flt); lim = 60; renderSales(); } };
+$('sflt').onclick = e => { if (e.target.closest('[data-sfadv]')) return openSalesFilters(); const m = e.target.closest('[data-slm]'); if (m) { smode = m.dataset.slm; LSs('slmode', smode); renderSales(); return; }const b = e.target.closest('[data-sf]'); if (b) { flt = b.dataset.sf; if (flt === 'all') { ADVS.concat('tri').forEach(x => { adv[x] = ''; }); cf = ''; advSave(); } LSs('salesFlt', flt); lim = 60; renderSales(); } };
 host.addEventListener('click', e => {
   if (e.target.closest('#smore')) { lim += 60; renderSales(); return; }
   if (e.target.closest('[data-sfin]')) {
@@ -124,8 +121,8 @@ host.addEventListener('click', e => {
     renderSales(); app.toast(t('{n} ventes finalisées', { n: L.length }), () => { old.forEach(p => app.save(p)); renderSales(); });
     return;
   }
-  const b = e.target.closest('.li[data-id]');
-  if (b) app.openSheet(b.dataset.id);
+  const b = e.target.closest('#slst [data-sid]');
+  if (b) app.openSheet(b.dataset.sid);
 });
 $('lv_back').onclick = () => go('sales');
 app.openSalesFilter = k => { app.salesFilter(k); go('sales'); };

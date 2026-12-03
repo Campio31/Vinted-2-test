@@ -76,8 +76,9 @@ describe('v46 : Bilan', () => {
   });
 });
 
-describe('v46 : Ma journée terminée', () => {
-  it('se replie en une ligne quand tout est fait, et se rouvre depuis l\'outil', async () => {
+/* v73 : « Ma journée » est remplacée par une carte « À faire » dans Stock, Vente et Bilan */
+describe('v46 → v73 : « À faire » quand tout est fait', () => {
+  it('chaque carte « À faire » tient en une ligne « Rien à faire »', async () => {
     const A = await import('../src/modules/autopilot.js');
     /* toutes les règles coupées et aucune tâche : on vide le stock disponible */
     const sauv = app.P.slice();
@@ -85,20 +86,15 @@ describe('v46 : Ma journée terminée', () => {
     app.setCfg({ apSnooze: {}, rules: {} }, true);
     const { LSs, today } = await import('../src/modules/core.js');
     LSs('lastBackup', today());
-    nav.go('dash'); app.renderDash(); await tick(30);
+    nav.go('dash'); app.renderAll(); await tick(30);
     expect(A.tasksToday().map(x => x.id)).toEqual([]);
-    {
-      const c = $('dsh').querySelector('.ap');
-      expect(c.classList.contains('apdone')).toBe(true);
-      c.querySelector('[data-ap="jopen"]').click(); await tick(20);
-      expect($('dsh').querySelector('.ap').classList.contains('apdone')).toBe(false);
-      $('dsh').querySelector('[data-ap="jclose"]').click(); await tick(20);
-      expect($('dsh').querySelector('.ap').classList.contains('apdone')).toBe(true);
-      await app.openTool('journee'); await tick(30);
-      expect(app.view).toBe('dash');
-      expect($('dsh').querySelector('.ap').classList.contains('apdone')).toBe(false);
+    for (const g of ['list', 'sales', 'dash']) {
+      const c = $('v-' + g).querySelector('.todoh .todo');
+      expect(c.classList.contains('apdone'), g).toBe(true);
+      expect(c.textContent, g).toContain(t('Rien à faire ici pour l\'instant.'));
+      expect(c.querySelector('.apw'), g).toBeNull();
     }
-    app.P = sauv;
+    app.P = sauv; app.renderAll();
   });
 });
 

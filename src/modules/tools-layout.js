@@ -6,7 +6,7 @@ import { TITLES } from './nav.js';
 /* ---------- Rangement des outils (v72) ----------
    Plus d'onglet Outils : chaque outil est en haut de l'onglet où il sert (Stock, Vente, Bilan), et le 5e onglet devient « Extension »
    (les deux extensions Chrome : Vinted et TikTok Live). Tutoriel, indicateurs, rappels et mode simple ou avancé : Réglages, carte « Configuration ».
-   Ne sont plus affichés : Ma journée (c'est un onglet du Bilan), Live connecté (remplacé par l'extension TikTok), Réceptionner un carton et Clôture des ventes.
+   Ne sont plus affichés : Ma journée (remplacée par les cartes « À faire » de Stock, Vente et Bilan), Live connecté (remplacé par l'extension TikTok), Réceptionner un carton et Clôture des ventes.
    Leur code reste en place et rien n'est effacé ; un lien data-tool existant marche toujours (app.openTool). */
 export const GROUPS = {
   list: ['qr', 'vintage', 'fiches'],
@@ -37,7 +37,10 @@ export function renderStrips() {
     if (!s) { h.insertAdjacentHTML('afterbegin', `<div class="tstrip" data-strip="${g}" role="toolbar"></div>`); s = h.firstElementChild; }
     s.setAttribute('aria-label', t('Outils'));
     s.innerHTML = ofGroup(g).map(x => `<button type="button" class="tsb" data-tool="${x.k}" title="${t(x.d)}"><span class="tic">${x.i}${badge(x.k)}</span><span>${t(x.t)}</span></button>`).join('');
+    /* v73 : la carte « À faire » de l'onglet, juste sous ses outils (remplace « Ma journée ») */
+    if (!s.nextElementSibling || !s.nextElementSibling.matches('.todoh')) s.insertAdjacentHTML('afterend', `<div class="todoh" data-todo="${g}"></div>`);
   });
+  if (app.renderTodos) app.renderTodos();
 }
 const all0 = app.renderAll;
 app.renderAll = function () { all0.apply(this, arguments); renderStrips(); };

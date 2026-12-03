@@ -60,10 +60,12 @@ describe('écran « Aujourd\'hui »', () => {
     expect(visibles().filter(el => !el.classList.contains('tdy') && el.tagName !== 'BUTTON')).toHaveLength(0);
   });
 
-  it('mode avancé : « Aujourd\'hui » s\'ajoute en haut, le reste du bilan reste là', () => {
+  /* v73 : en mode avancé, les tâches sont dans les cartes « À faire » sous les outils ; plus de carte du jour en haut du Bilan */
+  it('mode avancé : pas de carte du jour en haut du Bilan, « À faire » sous les outils, le reste du bilan reste là', () => {
     cfg({ mode: 'avance' });
-    app.renderDash();
-    expect(document.getElementById('dsh').firstElementChild.classList.contains('tdy')).toBe(true);
+    app.renderDash(); app.renderAll();
+    expect(document.querySelector('#dsh > .ap, #dsh > .tdy .tdg')).toBeNull();
+    expect(document.querySelector('#v-dash > .tstrip + .todoh')).not.toBeNull();
     expect(visibles().length).toBeGreaterThan(5);
   });
 

@@ -101,7 +101,7 @@ describe('v47 : onglets du Bilan', () => {
   it('chaque onglet a sa couleur (classe de l\'onglet sur le Bilan)', async () => {
     nav.go('dash'); app.renderDash(); await tick(30);
     const bar = $('per').querySelector('.btabs');
-    for (const k of ['j', 'g', 'm', 'a', 's']) {
+    for (const k of ['g', 'm', 'a', 's']) {
       bar.querySelector(`[data-bt="${k}"]`).click();
       expect($('dsh').dataset.bt).toBe(k);
       expect($('per').dataset.bt).toBe(k);
@@ -109,7 +109,7 @@ describe('v47 : onglets du Bilan', () => {
     }
     /* chaque onglet a sa propre couleur */
     const css = document.getElementById('bt5css').textContent;
-    ['j', 'g', 'm', 'a', 's'].forEach(k => expect(css.includes(`#dsh[data-bt="${k}"]>`), k).toBe(true));
+    ['g', 'm', 'a', 's'].forEach(k => expect(css.includes(`#dsh[data-bt="${k}"]>`), k).toBe(true));
     expect(new Set(['#7B5CD6', '#D6336C']).size).toBe(2);
     bar.querySelector('[data-bt="g"]').click();
   });
@@ -127,19 +127,23 @@ describe('v47 : onglets du Bilan', () => {
   });
 });
 
-describe('v47 : Ma journée se réduit à tout moment', () => {
-  it('même avec des tâches, on peut réduire la carte, puis la rouvrir', async () => {
-    nav.go('dash'); app.renderDash(); await tick(30);
+/* v73 : la carte « À faire » de chaque onglet se réduit, indépendamment des autres */
+describe('v47 → v73 : « À faire » se réduit à tout moment', () => {
+  it('même avec des tâches, on peut réduire la carte du Stock, puis la rouvrir', async () => {
+    nav.go('list'); app.renderAll(); await tick(30);
     const A = await import('../src/modules/autopilot.js');
-    expect(A.tasksToday().length).toBeGreaterThan(0);
-    const c = $('dsh').querySelector('.ap');
+    const n = A.tasksToday().filter(x => A.TODO_TAB[x.id] === 'list').length;
+    expect(n).toBeGreaterThan(0);
+    const c = $('v-list').querySelector('.todoh .todo');
     expect(c.classList.contains('apdone')).toBe(false);
-    c.querySelector('[data-ap="jclose"]').click(); await tick(20);
-    const r = $('dsh').querySelector('.ap');
+    c.querySelector('[data-ap="tshut:list"]').click(); await tick(20);
+    const r = $('v-list').querySelector('.todoh .todo');
     expect(r.classList.contains('apdone')).toBe(true);
-    expect(r.querySelector('.apok').textContent.trim()).toBe(String(A.tasksToday().length));
-    r.querySelector('[data-ap="jopen"]').click(); await tick(20);
-    expect($('dsh').querySelector('.ap').classList.contains('apdone')).toBe(false);
+    expect(r.querySelector('.apok').textContent.trim()).toBe(String(n));
+    /* les autres onglets ne sont pas réduits */
+    expect($('v-sales').querySelector('.todoh .todo [data-ap="topen:sales"]')).toBeNull();
+    r.querySelector('[data-ap="topen:list"]').click(); await tick(20);
+    expect($('v-list').querySelector('.todoh .todo').classList.contains('apdone')).toBe(false);
   });
 });
 describe('v48 : flèches des indicateurs', () => {

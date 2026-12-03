@@ -17,7 +17,7 @@ describe('Bilan : bénéfice net en haut, indicateur du mois, 6 graphiques par o
     expect(goal).toBeTruthy(); expect(sum).toBeTruthy();
     /* les anciennes cartes de bénéfice net et de bénéfice du mois sont masquées : ce sont maintenant des indicateurs */
     expect(hero.style.display).toBe('none'); expect(bmo.style.display).toBe('none');
-    /* seules la carte « Ma journée », la barre de personnalisation et le rappel peuvent précéder le score */
+    /* seules la carte « Aujourd'hui », la barre de personnalisation et le rappel peuvent précéder le score */
     let el = sum.previousElementSibling; while (el) { expect(el.matches('.ap, .tdy, .dsa, .bnote, .hero')).toBe(true); el = el.previousElementSibling; }
     expect(sum.nextElementSibling).toBe(goal);
     /* l'objectif du mois et les objectifs détaillés sont dans le même cadran */
@@ -119,12 +119,12 @@ describe('Bilan : onglet Général', () => {
     expect(tuiles[5].dataset.tile).toBe('g-benstock'); expect(tuiles[5].querySelector('span').textContent).toBe(t('bénéfice du mois avec le stock'));
     expect(tuiles[5].querySelector('b').textContent.replace(/\D/g, '')).toBe(new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Math.round(E.monthProfit(app.P.filter(D.bilOk), loc()).ben)).replace(/\D/g, ''));
   });
-  it('les filtres se trouvent sous les onglets et disparaissent dans « Ma journée »', () => {
+  it('les filtres se trouvent sous les onglets (v73 : plus d\'onglet « Ma journée »)', () => {
     app.renderDash();
     const per = document.getElementById('per');
     expect(per.firstElementChild.classList.contains('btabs')).toBe(true);
     expect(per.querySelector('.bflt [data-p]')).toBeTruthy();
-    expect(document.getElementById('bt5css').textContent).toContain('#per[data-bt="j"] .bflt{display:none}');
+    expect(document.getElementById('bt5css').textContent).not.toContain('data-bt="j"');
   });
 });
 

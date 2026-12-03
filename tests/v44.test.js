@@ -97,7 +97,7 @@ describe('v44 : Bilan en onglets', () => {
     nav.go('dash'); app.renderDash(); await tick(30);
     const box = $('dsh'), bar = $('per').querySelector('.btabs');
     expect(bar).not.toBeNull();
-    expect([...bar.querySelectorAll('[data-bt]')].map(b => b.dataset.bt)).toEqual(['j', 'g', 'm', 'a', 's']);
+    expect([...bar.querySelectorAll('[data-bt]')].map(b => b.dataset.bt)).toEqual(['g', 'm', 'a', 's']);
     expect(box.dataset.bt).toBe('g');
     /* les filtres sont toujours là, juste sous les onglets */
     expect($('per').querySelector('.bflt [data-badv]')).not.toBeNull();
@@ -106,9 +106,10 @@ describe('v44 : Bilan en onglets', () => {
     expect(tous.length).toBeGreaterThan(3);
     tous.forEach(el => expect(el.className.match(/bt-[jgmas]/g)).toHaveLength(1));
     const de = k => tous.filter(el => el.classList.contains('bt-' + k));
-    ['j', 'g', 'm', 'a', 's'].forEach(k => expect(de(k).length, k).toBeGreaterThan(0));
-    /* le rappel du rapport mensuel (.bnote, les 12 premiers jours du mois) va aussi dans « Aujourd'hui » */
-    expect(de('j').every(el => el.matches('.tdy, .ap, .bnote, [data-ck="today"]'))).toBe(true);
+    ['g', 'm', 'a', 's'].forEach(k => expect(de(k).length, k).toBeGreaterThan(0));
+    /* v73 : plus d'onglet « Ma journée » ; le rappel du rapport mensuel (.bnote) va dans Général */
+    expect(de('j')).toHaveLength(0);
+    if (box.querySelector('.bnote')) expect(box.querySelector('.bnote').classList.contains('bt-g')).toBe(true);
     expect(box.querySelector('.gcard') ? box.querySelector('.gcard').classList.contains('bt-g') : true).toBe(true);
     expect(box.querySelector('.hero').classList.contains('bt-g')).toBe(true);
     expect(box.querySelector('.btiles.bt-m [data-tile="m-frais"]')).not.toBeNull();

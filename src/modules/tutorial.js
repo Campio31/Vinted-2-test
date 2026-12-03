@@ -37,7 +37,7 @@ export function chapters() {
       { view: 'sales', sel: '#slst .li', t: t('Une vente'), x: t('Touche une vente pour voir le bénéfice, la modifier, enregistrer un retour ou la marquer finalisée une fois l\'argent reçu.') },
     ] },
     { id: 'bilan', n: t('Suivre ton activité'), d: t('Objectifs, indicateurs et graphiques du Bilan'), steps: [
-      { view: 'dash', sel: '#dsh .ap', t: t('Ma journée'), x: t('Les tâches du jour. Glisse vers la droite pour la faire, vers la gauche pour la reporter. Tu peux réduire la carte avec ▴.') },
+      { view: 'list', sel: '#v-list .todoh', t: t('À faire'), x: t('Sous les outils de Stock, Vente et Bilan : les tâches de l\'onglet. Glisse vers la droite pour la faire, vers la gauche pour la reporter.') },
       { view: 'dash', sel: '#dsh .gcard', t: t('Tes objectifs'), x: t('Les jauges montrent où tu en es sur le mois : le violet est la projection à ton rythme, le doré un dépassement.') },
       { view: 'dash', sel: '#dsh .btabs', t: t('Finances, Activité, Stock'), x: t('Trois onglets en couleurs, chacun avec 6 indicateurs et leur flèche de hausse ou de baisse.') },
       { view: 'dash', sel: '#dsh .bchips', t: t('Un graphique à la fois'), x: t('Les pastilles changent de graphique pour que tout tienne sur un écran.') },

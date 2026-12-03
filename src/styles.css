@@ -222,8 +222,8 @@ nav button.addb{overflow:visible}
  .brand{display:flex;align-items:center;gap:10px;font-family:var(--fd);font-weight:800;font-size:20px;padding:6px 14px 18px;color:var(--ink)}
  #v-add{max-width:720px}
  #v-set{max-width:720px}
- #lst{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
- #lst .li,#lst .qrow{margin:0}#lst .btn,#lst .empty,#lst .card,#lst .qrow.open{grid-column:1/-1}
+ :is(#lst,#slst){display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+ :is(#lst,#slst) .li,:is(#lst,#slst) .qrow{margin:0}:is(#lst,#slst) .btn,:is(#lst,#slst) .empty,:is(#lst,#slst) .card,:is(#lst,#slst) .qrow.open{grid-column:1/-1}
  #dsh{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
  #dsh>*{margin:0!important}
  #dsh>.hero,#dsh>.kpis,#dsh>.empty,#dsh>.goal{grid-column:1/-1}
@@ -289,8 +289,8 @@ input[type=text],input[type=number],input[type=date],input[type=search],select,t
 .gmini .gr{margin:0 0 2px}.gmini .rl{background:repeating-linear-gradient(90deg,var(--mute) 0 2px,transparent 2px 7px);height:12px}
 .gmini small{color:var(--mute)}
 /* cartes du stock : grille d'étiquettes */
-#lst.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 10px;align-items:start}
-#lst .qrow.open{grid-column:1/-1}
+:is(#lst,#slst).grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 10px;align-items:start}
+:is(#lst,#slst) .qrow.open{grid-column:1/-1}
 .tl{background:var(--card);border-radius:22px;position:relative}
 .tl .im{display:flex;align-items:center;justify-content:center;width:100%;height:108px;border:0;border-radius:22px 22px 0 0;padding:0;overflow:hidden;cursor:pointer}
 .tl .im img{width:100%;height:100%;object-fit:cover}
@@ -391,8 +391,8 @@ input.big-in{border-radius:18px}
  .nl{display:inline}
  .brand{font-weight:800;font-stretch:72%;font-size:26px}
  .fab{display:contents}.fab svg{stroke:currentColor;stroke-width:1.8;width:24px;height:24px}
- #lst:not(.grid){display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
- #lst.grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+ :is(#lst,#slst):not(.grid){display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+ :is(#lst,#slst).grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
  #toast{bottom:24px}#upd{bottom:24px}#bk{bottom:84px}
  .gcard{margin-bottom:0}#dsh>.gcard{grid-column:1/-1}
 }

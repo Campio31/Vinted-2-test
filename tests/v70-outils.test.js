@@ -26,14 +26,14 @@ describe('v70 : outils rangés', () => {
   });
 });
 
-describe('v70 : Ma journée', () => {
-  it('l\'outil ouvre le Bilan sur l\'onglet Ma journée, pas sur Général', async () => {
-    localStorage.setItem('bilTab', JSON.stringify('g'));
-    nav.go('dash'); await tick(20);
-    app.openTool('journee'); await tick(30);
-    expect(app.view).toBe('dash');
-    expect($('dsh').dataset.bt).toBe('j');
-    expect($('per').querySelector('.btabs .chip.on').dataset.bt).toBe('j');
+/* v73 : « Ma journée » est remplacée par les cartes « À faire » de Stock, Vente et Bilan */
+describe('v73 : plus de « Ma journée »', () => {
+  it('le Bilan n\'a plus d\'onglet Ma journée ; un ancien choix « j » revient sur Général', async () => {
+    app.setBilTab('j');
+    nav.go('dash'); app.renderDash(); await tick(20);
+    expect([...$('per').querySelectorAll('.btabs [data-bt]')].map(b => b.dataset.bt)).not.toContain('j');
+    expect($('dsh').dataset.bt).not.toBe('j');
+    expect(app.toolsView().list.map(x => x.k)).not.toContain('journee');
   });
 });
 

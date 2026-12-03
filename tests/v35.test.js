@@ -42,27 +42,32 @@ describe('Ma journée : le moteur de tâches', () => {
 });
 
 describe('Ma journée : écran', () => {
-  it('la carte est en haut du Bilan et remplace le coach', async () => {
-    nav.go('dash'); app.renderDash(); await tick(20);
-    const first = $('dsh').firstElementChild;
-    expect(first.classList.contains('ap')).toBe(true);
+  /* v73 : « Ma journée » devient une carte « À faire » sous les outils de Stock, Vente et Bilan */
+  it('une carte « À faire » sous les outils de Stock, Vente et Bilan ; plus de coach', async () => {
+    nav.go('dash'); app.renderAll(); await tick(20);
+    for (const g of ['list', 'sales', 'dash']) {
+      const h = $('v-' + g).querySelector(':scope > .tstrip + .todoh');
+      expect(h, g).not.toBeNull();
+      expect(h.querySelector('.card.todo').textContent, g).toContain(t('À faire'));
+    }
     expect($('dsh').querySelector('.coachc')).toBeNull();
-    expect(first.querySelectorAll('.apt').length).toBeGreaterThan(0);
-    expect(first.textContent).toContain(t('Ma journée'));
+    expect($('dsh').querySelector('.ap')).toBeNull();
+    expect($('v-list').querySelectorAll('.todoh .apt').length).toBeGreaterThan(0);
   });
 
   it('un lot s\'ouvre, se décoche, s\'applique, s\'inscrit au journal et s\'annule', async () => {
     clean();
     const a = mk('ap-a', { statut: 'Disponible', pub: undefined }), b = mk('ap-b', { statut: 'Disponible', pub: undefined });
-    nav.go('dash'); app.renderDash(); await tick(20);
-    $('dsh').querySelector('[data-ap="open:pub"]').click(); await tick(20);
-    const cb = [...$('dsh').querySelectorAll('[data-aps]')];
+    nav.go('list'); app.renderAll(); await tick(20);
+    const box = $('v-list');
+    box.querySelector('[data-ap="open:pub"]').click(); await tick(20);
+    const cb = [...box.querySelectorAll('[data-aps]')];
     expect(cb.length).toBeGreaterThan(1);
     expect(cb.length).toBeLessThanOrEqual(5);
     const exclu = cb.find(c => c.dataset.aps === 'ap-b');
     if (exclu) { exclu.checked = false; exclu.dispatchEvent(new Event('change', { bubbles: true })); await tick(20); }
     const avant = app.P.filter(p => !p.pub && p.statut === 'Disponible').length;
-    $('dsh').querySelector('[data-ap="do:pub"]').click(); await tick(40);
+    box.querySelector('[data-ap="do:pub"]').click(); await tick(40);
     expect(app.P.find(p => p.id === 'ap-a').pub).toBe(today());
     if (exclu) expect(app.P.find(p => p.id === 'ap-b').pub).toBeUndefined();
     expect(app.P.filter(p => !p.pub && p.statut === 'Disponible').length).toBeLessThan(avant);
@@ -89,12 +94,14 @@ describe('Ma journée : écran', () => {
   it('trois niveaux : Manuel ne propose aucun lot, Automatique encadré n\'est pas encore disponible', async () => {
     clean(); mk('ap-m', { statut: 'Disponible', pub: undefined });
     app.setCfg({ apMode: 'manual' });
-    nav.go('dash'); app.renderDash(); await tick(20);
-    expect($('dsh').querySelector('[data-ap^="open:"]')).toBeNull();
-    expect($('dsh').querySelector('[data-ap="mode:auto"]').disabled).toBe(true);
-    $('dsh').querySelector('[data-ap="mode:assist"]').click(); await tick(20);
+    nav.go('dash'); app.renderAll(); await tick(20);
+    expect($('v-list').querySelector('.todoh [data-ap^="open:"]')).toBeNull();
+    /* les réglages de Syno ne sont que dans la carte du Bilan */
+    expect($('v-list').querySelector('.todoh [data-ap^="mode:"]')).toBeNull();
+    expect($('v-dash').querySelector('.todoh [data-ap="mode:auto"]').disabled).toBe(true);
+    $('v-dash').querySelector('.todoh [data-ap="mode:assist"]').click(); await tick(20);
     expect(app.cfg.apMode).toBe('assist');
-    expect($('dsh').querySelector('[data-ap^="open:"]')).toBeTruthy();
+    expect($('v-list').querySelector('.todoh [data-ap^="open:"]')).toBeTruthy();
     clean();
   });
 });

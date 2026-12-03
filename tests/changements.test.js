@@ -22,10 +22,10 @@ describe('onglet Vente', () => {
     nav.go('sales');
     expect($('ttl').textContent).toBe(t('Vente'));
     const sold = app.P.filter(p => p.statut === 'Vendu');
-    const rows = [...document.querySelectorAll('#slst .li')];
+    const rows = [...document.querySelectorAll('#slst [data-sid]')];
     expect(rows.length).toBe(Math.min(60, sold.length));
-    expect(rows.every(r => app.P.find(p => p.id === r.dataset.id).statut === 'Vendu')).toBe(true);
-    const dates = rows.map(r => app.P.find(p => p.id === r.dataset.id).dv);
+    expect(rows.every(r => app.P.find(p => p.id === r.dataset.sid).statut === 'Vendu')).toBe(true);
+    const dates = rows.map(r => app.P.find(p => p.id === r.dataset.sid).dv);
     expect([...dates].sort().reverse()).toEqual(dates);
     expect($('sflt').textContent).toContain(t('Toutes') + ' · ' + sold.length);
   });
@@ -33,9 +33,9 @@ describe('onglet Vente', () => {
   it('cherche par @pseudo, sans indicateur colis dans Vente', () => {
     nav.go('sales');
     $('sq').value = 'lea_m'; $('sq').dispatchEvent(new Event('input'));
-    const rows = [...document.querySelectorAll('#slst .li')];
+    const rows = [...document.querySelectorAll('#slst [data-sid]')];
     expect(rows.length).toBeGreaterThan(0);
-    expect(rows.every(r => app.P.find(p => p.id === r.dataset.id).acheteur === 'lea_m')).toBe(true);
+    expect(rows.every(r => app.P.find(p => p.id === r.dataset.sid).acheteur === 'lea_m')).toBe(true);
     $('sq').value = ''; $('sq').dispatchEvent(new Event('input'));
     document.querySelector('[data-sfadv]').click();
     expect(document.querySelector('[data-fg="st"][data-fv="prep"]')).toBeNull();
@@ -46,7 +46,7 @@ describe('onglet Vente', () => {
 
   it('un clic sur une vente ouvre sa fiche', () => {
     nav.go('sales');
-    document.querySelector('#slst .li').click();
+    document.querySelector('#slst [data-sid]').click();
     expect($('sheet').hidden).toBe(false);
     $('sheet').hidden = true;
   });

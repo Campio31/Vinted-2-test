@@ -47,19 +47,17 @@ describe('Stock : fenêtre de filtres', () => {
 
 describe('Vente : fenêtre de filtres et indicateurs', () => {
   it('filtre par plateforme et période', async () => {
-    nav.go('sales'); app.salesFilter('all'); await tick(30);
-    expect($('ssum').querySelector('.sgt')).toBeTruthy();
-    const tout = $('slst').querySelectorAll('.li').length;
+    nav.go('sales'); app.salesFilter('all'); await tick(30);    const tout = $('slst').querySelectorAll('[data-sid]').length;
     $('sflt').querySelector('[data-sfadv]').click(); await tick(10);
     const pf = [...$('shc').querySelectorAll('[data-fg="pf"]')];
     expect(pf.length).toBeGreaterThan(1);
     pf[0].click(); await tick(20);
-    const n = $('slst').querySelectorAll('.li').length;
+    const n = $('slst').querySelectorAll('[data-sid]').length;
     expect(n).toBeGreaterThan(0);
     expect(n).toBeLessThan(tout);
     expect($('slst').querySelector('.fact [data-fclr="pf"]')).toBeTruthy();
     $('shc').querySelector('#fl_rs').click(); await tick(20);
-    expect($('slst').querySelectorAll('.li').length).toBe(tout);
+    expect($('slst').querySelectorAll('[data-sid]').length).toBe(tout);
   });
 });
 
