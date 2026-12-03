@@ -1,5 +1,5 @@
 import { app } from '../state.js';
-import { $, LSg, LSs, addDays, age, avail, days, dj, esc, eur, eurR, ok, pad, profit, sold, today } from './core.js';
+import { $, LSg, LSs, addDays, age, avail, days, dj, esc, eur, eurR, ok, pad, profit, sold, title, today } from './core.js';
 import { bilCtx, bilOk, bilRange, group, hbars, stats } from './dashboard.js';
 import { MOIS } from './gamification.js';
 import { sheetHead, showSheet } from './tools-index.js';
@@ -222,7 +222,102 @@ function provCard() {
   const rows = R.map(r => `<div class="ptr" data-dg="${esc('prov|' + r.k)}" data-tip="${esc(tv(r.k) + ' · ' + t('{a} vendues sur {b}', { a: r.s, b: r.n }) + ' · ' + t('Bénéfice net') + ' ' + eurR(r.ben))}"><span><b>${esc(tv(r.k))}</b><small>${tn(r.n, 'pièce', 'pièces')}</small></span><span>${eurR(r.cost)}</span><span>${r.marge == null ? '—' : Math.round(r.marge) + ' %'}</span><span>${r.delai == null ? '—' : dj(r.delai)}</span><span><em><u style="width:${Math.round(r.rate * 100)}%"></u></em>${Math.round(r.rate * 100)} %</span></div>`).join('');
   return card('Provenance', t('Rentabilité de chaque lieu d\'achat, toutes tes pièces'), (best ? keyHTML(tv(best.k), t('meilleure marge : {m} %', { m: Math.round(best.marge) })) : '') + `<div class="ptab">${head}${rows}</div>` + say(best ? t('Les pièces achetées à {k} gardent le plus de marge : achètes-en davantage là-bas.', { k: tv(best.k) }) : t('Vends au moins 2 pièces d\'un même lieu pour comparer.')));
 }
-app.bilanChartsHTML = () => [euroCard, marginCard, cumulCard, weekdayCard, weeklyCard, ageCard, valueCard, flowCard, provCard].map(f => { try { return f(); } catch (e) { return ''; } }).join('');
+/* ---------- v83 : un 4e graphique pour Finance, deux pour Activité, et cinq autres dans « En cours » ---------- */
+const tSoc = () => +app.cfg.tauxSoc || 0;
+const futM = m => m > today().slice(0, 7);
+const delayOfP = p => { const f = ok(p.pub) ? p.pub : ok(p.entree) ? p.entree : ''; return f && ok(p.dv) ? Math.max(0, days(f, p.dv)) : null; };
+/* Finance : ce qu'il te reste vraiment chaque mois (ventes − frais − stock acheté − cotisations estimées) */
+function resteCard() {
+  const L = app.P.filter(bilOk), tx = tSoc(), y = today().slice(0, 4);
+  const R = yearMonths().map(m => { const S = stats(soldIn(L, m)), st = sum(addedIn(L, m), x => x.achat), co = S.ca * tx / 100; return { m, ca: S.ca, fr: S.fr, st, co, r: S.ca - S.fr - st - co }; });
+  const ca = sum(R, x => x.ca), rest = sum(R, x => x.r);
+  if (!R.some(x => x.ca || x.st)) return card('Ce qu\'il te reste vraiment', t('Par mois, de janvier à décembre {y}.', { y }), none());
+  const cols = R.map(x => ({ a: x.ca, b: Math.max(0, x.r), l: mShort(x.m), dr: futM(x.m) ? '' : mDr(x.m), tag: futM(x.m) || !(x.ca || x.st) ? '' : eurR(x.r), tip: `${mLong(x.m)} · ${t('Encaissé')} ${eurR(x.ca)} · ${t('Frais de vente')} −${eurR(x.fr)} · ${t('Stock acheté')} −${eurR(x.st)}${tx ? ` · ${t('Cotisations estimées')} −${eurR(x.co)}` : ''} · ${t('Il te reste')} ${eurR(x.r)}` }));
+  return card('Ce qu\'il te reste vraiment', tx ? t('Chaque mois de {y} : ventes moins frais, moins le stock acheté, moins les cotisations estimées.', { y }) : t('Chaque mois de {y} : ventes moins frais, moins le stock acheté. Renseigne ton statut fiscal pour déduire aussi les cotisations.', { y }),
+    keyHTML(eurR(rest), t('il te reste sur l\'année')) + barsHTML(cols, `<div class="lgd"><span>${t('Encaissé')}</span><span class="p">${t('Ce qu\'il te reste')}</span></div>`)
+    + say(ca ? t('Sur {y}, il te reste {p} % de ce que tu encaisses, une fois tout payé.', { y, p: Math.round(rest / ca * 100) }) : t('Tu as acheté du stock mais rien vendu cette année pour l\'instant.')));
+}
+/* Activité : mises en ligne face aux ventes, par mois */
+function pubVsSoldCard() {
+  const L = app.P.filter(bilOk), y = today().slice(0, 4), ms = yearMonths();
+  const R = ms.map(m => ({ m, v: soldIn(L, m).length, p: L.filter(x => ok(x.pub) && x.pub.startsWith(m)).length }));
+  if (!R.some(x => x.v || x.p)) return card('Mises en ligne face aux ventes', t('Par mois, de janvier à décembre {y}.', { y }), none());
+  const cur = R.find(x => x.m === today().slice(0, 7)) || R[0], last = R.filter(x => !futM(x.m) && (x.v || x.p)).slice(-3), pv = sum(last, x => x.p), vv = sum(last, x => x.v);
+  return card('Mises en ligne face aux ventes', t('Pièces mises en ligne et pièces vendues chaque mois de {y}.', { y }),
+    keyHTML(`${cur.p} / ${cur.v}`, t('mises en ligne / ventes ce mois-ci'))
+    + barsHTML(R.map(x => ({ a: x.p, b: x.v, l: mShort(x.m), dr: futM(x.m) ? '' : mDr(x.m), tag: x.p || x.v ? x.p + ' / ' + x.v : '', tip: `${mLong(x.m)} · ${tn(x.p, 'mise en ligne', 'mises en ligne')} · ${tn(x.v, 'vente', 'ventes')}` })), `<div class="lgd"><span>${t('Mises en ligne')}</span><span class="p">${t('Ventes')}</span></div>`)
+    + say(pv >= vv ? t('Sur les 3 derniers mois, tu publies au moins autant que tu vends : ton stock en ligne tient.') : t('Sur les 3 derniers mois, tu vends plus que tu ne publies : ton stock en ligne diminue, pense à remettre des pièces.')));
+}
+/* Activité : délai avant la vente, par catégorie (période du Bilan) */
+function delayCatCard() {
+  const g = {}; (bilCtx.inP || []).forEach(p => { const d = delayOfP(p); if (d == null) return; const k = p.cat || 'Non renseigné'; (g[k] = g[k] || []).push(d); });
+  const rows = Object.entries(g).map(([k, l]) => ({ k, v: Math.round(sum(l, x => x) / l.length), n: l.length, g: 'cat|' + k })).sort((a, b) => a.v - b.v).slice(0, 8);
+  if (!rows.length) return card('Délai avant la vente par catégorie', bilCtx.lbl || '', none());
+  const fast = rows[0], slow = rows[rows.length - 1];
+  return card('Délai avant la vente par catégorie', t('Temps moyen entre la mise en ligne et la vente, sur la période ({l}). Touche une catégorie pour voir ses ventes.', { l: bilCtx.lbl || '' }),
+    keyHTML(esc(tv(fast.k)), t('part le plus vite : {d}', { d: dj(fast.v) })) + hbars(rows.map(r => ({ k: r.k, v: r.v, g: r.g, sub: tn(r.n, 'vente', 'ventes') })), v => dj(v))
+    + say(rows.length > 1 ? t('« {c} » met le plus de temps à partir ({d}) : baisse un peu le prix ou soigne les photos.', { c: tv(slow.k), d: dj(slow.v) }) : t('Une seule catégorie vendue sur la période.')));
+}
+/* En cours : frais par mois (estimation emballage, port, commission d'après les réglages) */
+function feesCard() {
+  const L = app.P.filter(bilOk), y = today().slice(0, 4), emb = +app.cfg.emb || 0, port = +app.cfg.port || 0;
+  const R = yearMonths().map(m => { const S = soldIn(L, m), fr = sum(S, x => x.frais), pe = Math.min(fr, S.length * (emb + port)); return { m, fr, com: Math.max(0, fr - pe), pe }; });
+  const tot = sum(R, x => x.fr), com = sum(R, x => x.com);
+  if (!tot) return card('Frais par mois', t('Par mois, de janvier à décembre {y}.', { y }), none());
+  return card('Frais par mois', t('Frais retenus sur tes ventes chaque mois de {y}. La part commission est estimée d\'après tes réglages (emballage et port).', { y }),
+    keyHTML(eurR(tot), t('de frais sur l\'année')) + barsHTML(R.map(x => ({ a: x.fr, b: x.com, l: mShort(x.m), dr: futM(x.m) ? '' : mDr(x.m), tag: x.fr ? eurR(x.fr) : '', tip: `${mLong(x.m)} · ${t('Tous les frais')} ${eurR(x.fr)} · ${t('Commissions')} ${eurR(x.com)} · ${t('Emballage et port')} ${eurR(x.pe)}` })), `<div class="lgd"><span>${t('Tous les frais')}</span><span class="p">${t('Commissions')}</span></div>`)
+    + say(t('Environ {p} % de tes frais sont des commissions de plateforme, le reste part dans l\'emballage et le port.', { p: Math.round(com / tot * 100) })));
+}
+/* En cours : panier moyen et bénéfice par vente, par mois */
+function basketCard() {
+  const L = app.P.filter(bilOk), y = today().slice(0, 4), R = yearMonths().map(m => { const S = stats(soldIn(L, m)); return { m, n: S.n, pa: S.n ? S.ca / S.n : 0, bv: S.n ? S.ben / S.n : 0 }; });
+  const D = R.filter(x => x.n);
+  if (!D.length) return card('Panier moyen et bénéfice par vente', t('Par mois, de janvier à décembre {y}.', { y }), none());
+  const a = D[0], b = D[D.length - 1];
+  return card('Panier moyen et bénéfice par vente', t('Prix de vente moyen et bénéfice moyen d\'une pièce, chaque mois de {y}.', { y }),
+    keyHTML(eurR(b.pa), t('panier moyen en {m}', { m: mLong(b.m) })) + barsHTML(R.map(x => ({ a: x.pa, b: Math.max(0, x.bv), l: mShort(x.m), dr: futM(x.m) ? '' : mDr(x.m), tag: x.n ? eurR(x.pa) : '', tip: `${mLong(x.m)} · ${t('Panier moyen')} ${eurR(x.pa)} · ${t('Bénéfice par vente')} ${eurR(x.bv)}` })), `<div class="lgd"><span>${t('Panier moyen')}</span><span class="p">${t('Bénéfice par vente')}</span></div>`)
+    + say(D.length > 1 ? (b.pa >= a.pa ? t('Tu vends plus cher qu\'en {m} : {a} contre {b}.', { m: mLong(a.m), a: eurR(b.pa), b: eurR(a.pa) }) : t('Tu vends moins cher qu\'en {m} : {a} contre {b}.', { m: mLong(a.m), a: eurR(b.pa), b: eurR(a.pa) })) : t('Il faut au moins deux mois de ventes pour comparer.')));
+}
+/* En cours : prix d'achat face au prix de vente, une pièce par point (période du Bilan) */
+function scatterCard() {
+  const L = (bilCtx.inP || []).filter(p => (p.achat || 0) > 0 && (p.pv || 0) > 0);
+  if (L.length < 2) return card('Prix d\'achat face au prix de vente', bilCtx.lbl || '', none());
+  const W = 320, H = 200, LX = 34, B = 22, T = 8, R = 8, mx = Math.max(...L.map(p => p.achat)) * 1.1, my = Math.max(...L.map(p => p.pv)) * 1.1;
+  const X = v => LX + v / mx * (W - LX - R), Y = v => H - B - v / my * (H - B - T);
+  const ln = (k, c) => { const x2 = Math.min(mx, my / k); return `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(x2).toFixed(1)}" y2="${Y(x2 * k).toFixed(1)}" style="stroke:${c};stroke-dasharray:4 3;stroke-width:1"/>`; };
+  const pts = L.map(p => { const r = p.pv / p.achat, c = r >= 3 ? '#2E7D57' : r >= 2 ? '#4DAE80' : r >= 1.3 ? '#E0A23A' : '#D64545'; return `<circle cx="${X(p.achat).toFixed(1)}" cy="${Y(p.pv).toFixed(1)}" r="5" style="fill:${c};opacity:.85" data-tip="${esc(title(p) + ' · ' + t('acheté {a}, vendu {v}', { a: eurR(p.achat), v: eurR(p.pv) }) + ' · ×' + r.toFixed(1).replace('.', app.DS || ','))}"/>`; }).join('');
+  const ax = `<line x1="${LX}" y1="${H - B}" x2="${W - R}" y2="${H - B}" style="stroke:var(--line)"/><line x1="${LX}" y1="${T}" x2="${LX}" y2="${H - B}" style="stroke:var(--line)"/><text x="${W - R}" y="${H - 6}" text-anchor="end" style="fill:var(--mute);font-size:9px">${esc(t('prix d\'achat'))} · ${eurR(mx)}</text><text x="${LX - 4}" y="${T + 8}" text-anchor="end" style="fill:var(--mute);font-size:9px">${eurR(my)}</text><text x="${LX + 2}" y="${T + 8}" style="fill:var(--mute);font-size:9px">${esc(t('prix de vente'))}</text>`;
+  const low = L.filter(p => p.pv / p.achat < 1.3).length, x2 = L.filter(p => p.pv / p.achat >= 2).length;
+  return card('Prix d\'achat face au prix de vente', t('Une pièce par point, sur la période ({l}). Trait clair : vendu au même prix ; trait foncé : vendu deux fois plus cher.', { l: bilCtx.lbl || '' }),
+    keyHTML(Math.round(x2 / L.length * 100) + ' %', t('des pièces vendues au moins deux fois leur prix d\'achat'))
+    + `<svg viewBox="0 0 ${W} ${H}" class="scat" role="img" aria-label="${esc(t('Prix d\'achat face au prix de vente'))}">${ax}${ln(1, 'var(--mute)')}${ln(2, 'var(--ink)')}${pts}</svg>`
+    + say(low ? t('{n} pièce(s) vendue(s) à moins de 1,3 fois leur prix d\'achat : ce sont les achats à éviter.', { n: low }) : t('Toutes tes ventes rapportent au moins 1,3 fois leur prix d\'achat.')));
+}
+/* En cours : taux d'écoulement par mois */
+function sellThroughCard() {
+  const L = app.P.filter(bilOk), y = today().slice(0, 4);
+  const R = yearMonths().map(m => { if (futM(m)) return { m, r: null }; const d0 = m + '-01', st = L.filter(p => ok(p.entree) && p.entree < d0 && !(sold(p) && ok(p.dv) && p.dv < d0)).length, ad = addedIn(L, m).length, v = soldIn(L, m).length, base = st + ad; return { m, r: base ? v / base * 100 : null, v, base }; });
+  if (!R.some(x => x.r)) return card('Taux d\'écoulement par mois', t('Par mois, de janvier à décembre {y}.', { y }), none());
+  const D = R.filter(x => x.r != null), best = D.slice().sort((a, b) => b.r - a.r)[0], cur = D.filter(x => x.v).slice(-1)[0] || D[D.length - 1];
+  return card('Taux d\'écoulement par mois', t('Part du stock disponible dans le mois (stock du début + pièces ajoutées) qui a été vendue, en {y}.', { y }),
+    keyHTML(Math.round(cur.r) + ' %', t('écoulé en {m}', { m: mLong(cur.m) }))
+    + lineSVG([{ v: R.map(x => x.r), c: 'var(--mint)', name: t('Écoulement'), det: R.map(x => (futM(x.m) ? '' : mDr(x.m))) }], R.map(x => mShort(x.m)), v => Math.round(v) + ' %', t('Taux d\'écoulement par mois'), R.map(x => mLong(x.m)))
+    + say(t('Ton meilleur mois : {m}, avec {p} % du stock vendu.', { m: mLong(best.m), p: Math.round(best.r) })));
+}
+/* En cours : prix visé face au prix vendu (ce que tu lâches en négociation) */
+function nego2Card() {
+  const L = (bilCtx.inP || []).filter(p => (p.pvise || 0) > 0 && (p.pv || 0) > 0);
+  if (!L.length) return card('Prix visé face au prix vendu', bilCtx.lbl || '', `<div class="hint">${t('Renseigne un prix visé sur tes pièces pour voir ce que tu lâches en négociation.')}</div>`);
+  const gap = p => (p.pvise - p.pv) / p.pvise * 100, avg = sum(L, gap) / L.length, g = {};
+  L.forEach(p => { const k = p.canal || 'Vinted'; (g[k] = g[k] || []).push(gap(p)); });
+  const rows = Object.entries(g).map(([k, l]) => ({ k, v: Math.round(sum(l, x => x) / l.length), sub: tn(l.length, 'vente', 'ventes') })).sort((a, b) => b.v - a.v);
+  return card('Prix visé face au prix vendu', t('Écart moyen entre le prix que tu visais et le prix de vente, sur la période ({l}).', { l: bilCtx.lbl || '' }),
+    keyHTML((avg > 0 ? '−' : '+') + Math.abs(Math.round(avg)) + ' %', t('en moyenne face au prix visé'))
+    + hbars(rows, v => (v > 0 ? '−' : '+') + Math.abs(v) + ' %')
+    + say(avg > 15 ? t('Tu lâches beaucoup en négociation : vise un peu plus haut ou refuse les offres trop basses.') : t('Tu tiens bien tes prix en négociation.')));
+}
+
+app.bilanChartsHTML = () => [euroCard, marginCard, cumulCard, weekdayCard, weeklyCard, ageCard, valueCard, flowCard, provCard, resteCard, pubVsSoldCard, delayCatCard, feesCard, basketCard, scatterCard, sellThroughCard, nego2Card].map(f => { try { return f(); } catch (e) { return ''; } }).join('');
 app.bilanMonthHTML = monthCardHTML;
 
 /* v81 : carte de l'année à côté du calendrier. Suit les filtres du Bilan, pas la période.
