@@ -71,6 +71,12 @@ test('favori', () => {
   expect(e.type).toBe('favourited'); expect(e.title).toBe('Chemise Brooks Brothers blanche Traditional Fit | Taille 17-34 | 100% coton'); expect(e.user).toBe('fan_du_style'); expect(e.price).toBe(20);
 });
 
+test('favori, autre formulation : « a été mis en favori »', () => {
+  const e = parseVintedEmail(mail('Ton article Short NFL Tennessee Titans bleu marine taille L | Sport / Training / Football US a été mis en favori',
+    '12,00 € membre_test a ajouté ton article “Short NFL Tennessee Titans bleu marine taille L | Sport / Training / Football US” dans ses favoris !'));
+  expect(e.type).toBe('favourited'); expect(e.title).toBe('Short NFL Tennessee Titans bleu marine taille L | Sport / Training / Football US'); expect(e.user).toBe('membre_test'); expect(e.price).toBe(12);
+});
+
 test('nouveau message', () => {
   const e = parseVintedEmail(mail('Nouveau message à propos de Pull Tommy Hilfiger Colorblock – Taille S', "vendeur_test, acheteuse42 vient de t'envoyer un message à propos de l'article Pull Tommy Hilfiger Colorblock – Taille S. Voir le message"));
   expect(e.type).toBe('new_message'); expect(e.from).toBe('acheteuse42'); expect(e.title).toBe('Pull Tommy Hilfiger Colorblock – Taille S');

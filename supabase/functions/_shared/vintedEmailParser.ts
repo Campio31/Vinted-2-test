@@ -144,9 +144,10 @@ const PARSERS: { type: string; match: (c: Ctx) => boolean; parse: (c: Ctx) => Re
   },
   {
     type: "favourited",
-    match: ({ subject }) => /marqu[ée] comme favori/i.test(subject),
+    // Deux formulations de Vinted : « … a été marqué comme favori » et « … a été mis en favori » (vue le 2 décembre 2026).
+    match: ({ subject }) => /(marqu[ée] comme favori|mise? en favori)/i.test(subject),
     parse: ({ subject, body }) => ({
-      title: subject.match(/^Ton article\s+(.+?)\s+a [ée]t[ée] marqu[ée]/i)?.[1] ?? null,
+      title: subject.match(/^Ton article\s+(.+?)\s+a [ée]t[ée] (?:marqu[ée]|mise? en favori)/i)?.[1] ?? null,
       titleTruncated: false,
       user: body.match(/(\S+) a ajout[ée] ton article/i)?.[1] ?? null,
       price: parseAmount(body.match(new RegExp(`(${AMOUNT})`))?.[1]),
