@@ -10,7 +10,9 @@ import { go } from './nav.js';
    Les outils restent enregistrés (TOOLS) : seule la liste affichée dans Outils change, les liens existants (data-tool) marchent toujours. */
 export const IN_SETTINGS = ['tuto', 'fiches', 'setup', 'rappels'];
 export const LIVE_PARTS = ['liveco', 'tiktok'];
-const HIDDEN = [...IN_SETTINGS, ...LIVE_PARTS];
+/* Réceptionner un carton et Clôture des ventes : retirés de la liste (v71, jugés inutiles). Leur code reste en place, rien n'est effacé. */
+export const REMOVED = ['recep', 'cloture'];
+const HIDDEN = [...IN_SETTINGS, ...LIVE_PARTS, ...REMOVED];
 
 const lv = TOOLS.find(x => x.k === 'live');
 if (lv) Object.assign(lv, { t: 'Live', d: 'Vendre en direct, prix d\'achat dans la Console TikTok, ventes et ballots, bilan de chaque live' });

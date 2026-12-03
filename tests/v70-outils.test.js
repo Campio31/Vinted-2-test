@@ -12,7 +12,7 @@ afterEach(() => { $('sheet').hidden = true; });
 describe('v70 : outils rangés', () => {
   it('Tutoriel, fiches, indicateurs et rappels sont dans les Réglages, plus dans Outils', async () => {
     const L = app.toolsView().list.map(x => x.k);
-    for (const k of ['tuto', 'fiches', 'setup', 'rappels', 'liveco', 'tiktok']) expect(L).not.toContain(k);
+    for (const k of ['tuto', 'fiches', 'setup', 'rappels', 'liveco', 'tiktok', 'recep', 'cloture']) expect(L).not.toContain(k);
     nav.go('set'); await tick(20);
     expect([...$('otc').querySelectorAll('[data-tool]')].map(b => b.dataset.tool)).toEqual(['tuto', 'fiches', 'setup', 'rappels']);
     $('otc').querySelector('[data-tool="setup"]').click(); await tick(10);

@@ -3,8 +3,8 @@ import { demarrer } from './helpers.js';
 import { app } from '../src/state.js';
 
 const visibles = () => [...document.getElementById('dsh').children].filter(el => el.style.display !== 'none');
-/* v70 : 6 outils ne sont plus dans la liste (4 dans les Réglages, Live connecté et TikTok Live regroupés dans Live) */
-const CACHES = 6;
+/* v70 : 6 outils ne sont plus dans la liste (4 dans les Réglages, Live connecté et TikTok Live regroupés dans Live) ; v71 : Réception et Clôture retirées */
+const CACHES = 8;
 const cfg = p => { app.cfg = Object.assign({}, app.cfg, p); };
 
 describe('mode simple et avancé', () => {
