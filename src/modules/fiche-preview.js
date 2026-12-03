@@ -35,7 +35,7 @@ export function fichePrev(S) {
    <div class="fpbody"><div class="fpl"><div class="fpi" style="background:${bg};color:${fg}">${S.photo ? phImg(S.photo) : catSvg(S)}</div>
    <h3 class="fpt">${esc(title(S))}${S.taille ? ' · ' + esc(S.taille) : ''}</h3>
    <div class="fpm"><i style="width:${pct}%"></i></div><div class="hint">${t('{a} sur {b} infos principales remplies', { a: done, b: need.length })}</div></div>
-   <dl class="kv">${rows.map(r => `<dt>${t(r.l)}</dt><dd${r.v ? '' : ' class="fpe"'}>${r.v || '—'}</dd>`).join('')}</dl></div>`;
+   <dl class="fpg">${rows.map(r => `<div class="fpk${r.v ? '' : ' fpe'}"><dt>${t(r.l)}</dt><dd>${r.v || '—'}</dd></div>`).join('')}</dl></div>`;
   hydrate();
 }
 app.fichePrev = fichePrev;

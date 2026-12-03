@@ -622,4 +622,16 @@ body.whfs-on{overflow:hidden}
 /* Retoucher la photo */
 .pst{display:grid;place-items:center;background:var(--soft);border-radius:12px;padding:8px;margin-bottom:8px}
 .pst canvas{max-width:100%;height:auto;border-radius:6px}
-#ps_t{width:100%}
+#ps_t{width:100%}/* v70 : Aperçu de la fiche (Ajouter, ordinateur) : photo et titre côte à côte, puis les infos en petites cases qui ne coupent plus les mots */
+#fprev .fpbody{display:block}
+#fprev .fpl{display:grid;grid-template-columns:120px minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:16px;row-gap:6px;align-items:start}
+#fprev .fpbody .fpi,#fprev .fpl .fpi{grid-row:1/4;width:120px;height:120px;margin:0;border-radius:14px}
+#fprev .fpl .fpi svg{width:52px;height:52px}
+#fprev .fpl .fpt{margin:0;font-size:19px;line-height:1.25;overflow-wrap:break-word}
+#fprev .fpl .fpm{align-self:center}#fprev .fpl .hint{margin:0}
+#fprev .fpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:14px 0 0;padding:0}
+#fprev .fpk{background:var(--soft);border-radius:12px;padding:8px 10px;min-width:0}
+#fprev .fpk dt{margin:0;font-size:12px;color:var(--mute)}
+#fprev .fpk dd{margin:2px 0 0;font-size:14px;font-weight:700;line-height:1.3;overflow-wrap:break-word;hyphens:none}
+#fprev .fpk.fpe{opacity:1}#fprev .fpk.fpe dd{color:var(--mute);font-weight:400;opacity:.6}
+#fprev .fpk .fpc{margin-right:8px}

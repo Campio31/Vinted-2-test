@@ -3,15 +3,17 @@ import { demarrer } from './helpers.js';
 import { app } from '../src/state.js';
 
 const visibles = () => [...document.getElementById('dsh').children].filter(el => el.style.display !== 'none');
+/* v70 : 6 outils ne sont plus dans la liste (4 dans les Réglages, Live connecté et TikTok Live regroupés dans Live) */
+const CACHES = 6;
 const cfg = p => { app.cfg = Object.assign({}, app.cfg, p); };
 
 describe('mode simple et avancé', () => {
   beforeAll(async () => { await demarrer(120); });
 
-  it('mode avancé (défaut) : tous les outils, comme avant', async () => {
+  it('mode avancé (défaut) : tous les outils de la liste', async () => {
     const { TOOLS } = await import('../src/modules/tools-index.js');
     expect(app.cfg.mode).not.toBe('simple');
-    expect(app.toolsView().list).toHaveLength(TOOLS.length);
+    expect(app.toolsView().list).toHaveLength(TOOLS.length - CACHES);
   });
 
   it('les 6 outils majeurs sont fixes, dans les deux modes', async () => {
@@ -21,7 +23,7 @@ describe('mode simple et avancé', () => {
     expect(app.essentials()).toEqual(ATTENDU);
     cfg({ mode: 'simple', onb: { statut: 'micro', canal: 'both', obj: 'vivre' } });
     expect(app.essentials()).toEqual(ATTENDU);
-    expect(app.toolsView().list).toHaveLength(TOOLS.length);
+    expect(app.toolsView().list).toHaveLength(TOOLS.length - CACHES);
   });
 
   it('l\'onglet Outils : 6 grandes tuiles, puis tous les autres en liste compacte, dans les deux modes', async () => {
@@ -29,11 +31,11 @@ describe('mode simple et avancé', () => {
     openTools();
     expect(app.view).toBe('tools');
     expect(document.querySelectorAll('#tv .tool')).toHaveLength(6);
-    expect(document.querySelectorAll('#tv .tool2')).toHaveLength(TOOLS.length - 6);
+    expect(document.querySelectorAll('#tv .tool2')).toHaveLength(TOOLS.length - CACHES - 6);
     document.querySelector('#tv [data-mode="avance"]').click();
     expect(app.cfg.mode).toBe('avance');
     expect(document.querySelectorAll('#tv .tool')).toHaveLength(6);
-    expect(document.querySelectorAll('#tv .tool, #tv .tool2')).toHaveLength(TOOLS.length);
+    expect(document.querySelectorAll('#tv .tool, #tv .tool2')).toHaveLength(TOOLS.length - CACHES);
   });
 });
 describe('écran « Aujourd\'hui »', () => {

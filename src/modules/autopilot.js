@@ -175,7 +175,7 @@ let openId = '', excl = new Set(), showLog = false, showSet = false, jOpen = fal
 /* Ma journée est aussi un outil : il ouvre la carte même quand elle est repliée (tout est fait) */
 /* la carte se réduit d'un appui, même s'il reste des tâches : elle reste réduite jusqu'à la fin de la journée */
 const isShut = () => LSg('jShut', '') === today();
-app.openJournee = () => { jOpen = true; LSs('jShut', ''); go('dash'); };
+app.openJournee = () => { jOpen = true; LSs('jShut', ''); if (app.setBilTab) app.setBilTab('j'); go('dash'); if (app.setBilTab) app.setBilTab('j'); };
 const KIND_LABEL = { fin: 'Ventes finalisées', colis: 'Colis prêts', pub: 'Pièces publiées', prix: 'Prix mis à jour', baisse: 'Baisses de prix' };
 function taskHTML(x) {
   const mode = apMode(), batch = x.kind && mode === 'assist', isOpen = openId === x.id && batch;

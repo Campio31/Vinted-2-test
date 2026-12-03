@@ -273,6 +273,8 @@ function setTab(k) {
   const box = $('dsh'), per = $('per'); tab = k; LSs('bilTab', tab); box.dataset.bt = tab; if (per) per.dataset.bt = tab;
   document.querySelectorAll('#per .btabs .chip').forEach(c => { const on = c.dataset.bt === tab; c.classList.toggle('on', on); c.setAttribute('aria-selected', String(on)); if (on && typeof c.scrollIntoView === 'function') c.scrollIntoView({ inline: 'center', block: 'nearest' }); });
 }
+/* l'outil « Ma journée » ouvre le Bilan directement sur son onglet */
+app.setBilTab = k => { if (TAB_IDS.includes(k)) setTab(k); };
 $('per').addEventListener('click', e => { const b = e.target.closest('.btabs [data-bt]'); if (b) setTab(b.dataset.bt); });
 /* un toucher sur une vignette l'ouvre en plein écran ; la croix la referme. Les boutons à l'intérieur gardent leur rôle.
    Écouteur en phase de capture : il passe avant le repli des sections du Bilan. */

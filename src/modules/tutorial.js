@@ -5,7 +5,7 @@ import { TOOLS, TI, sheetHead, showSheet } from './tools-index.js';
 
 /* ---------- Tutoriel : des chapitres à lire et une visite guidée sur les vrais écrans ---------- */
 /* Le tutoriel se reprend à tout moment : la position (chapitre et étape) est gardée, les chapitres vus sont cochés.
-   Il s'ouvre depuis Outils, Tutoriel, et une fois à la fin de l'accueil. */
+   Il s'ouvre depuis Réglages, Tutoriel, et une fois à la fin de l'accueil. */
 const wide = () => window.matchMedia && window.matchMedia('(min-width:900px)').matches;
 const tick = ms => new Promise(r => setTimeout(r, ms));
 const crmOn = on => () => { if (app.setStockMode) app.setStockMode(on ? 'crm' : 'stock'); };
@@ -47,10 +47,11 @@ export function chapters() {
     { id: 'outils', n: t('Les outils'), d: t('Tout ce que Syno sait faire en plus du stock'), steps: [
       { view: 'tools', sel: '#tv .tools', t: t('Les 6 outils majeurs'), x: t('Colis, défis et trophées, QR et étiquettes, datation vintage, acheteurs et rapport PDF.') },
       ...ess.map(o => ({ view: 'tools', sel: `#tv .tool[data-tool="${o.k}"]`, t: t(o.t), x: t(o.d) })),
-      { view: 'tools', sel: '#tv .tools2', t: t('Tous les autres outils'), x: t('Ligne fiscale, fiches à compléter, Wrapped, rappels, trésorerie, seuil de rentabilité… Touche un outil pour l\'ouvrir.') },
+      { view: 'tools', sel: '#tv .tools2', t: t('Tous les autres outils'), x: t('Ligne fiscale, Live, Wrapped, trésorerie, seuil de rentabilité… Touche un outil pour l\'ouvrir.') },
     ] },
     { id: 'reglages', n: t('Réglages et sauvegarde'), d: t('Compte, synchronisation et sauvegarde'), steps: [
       { view: 'set', sel: '#sy', t: t('Synchronisation'), x: t('Connecte-toi pour retrouver ton stock sur tous tes appareils. Sans compte, tout reste sur cet appareil.') },
+      { view: 'set', sel: '#otc', t: t('Configuration'), x: t('Tutoriel, fiches à compléter, indicateurs du Bilan et rappels.') },
       { view: 'set', sel: '#bkc', t: t('Sauvegarde'), x: t('Fais une sauvegarde de temps en temps : elle te permet de tout restaurer.') },
       { view: 'set', sel: '#trc', t: t('Corbeille'), x: t('Une pièce supprimée par erreur reste 30 jours dans la corbeille.') },
     ] },
@@ -133,8 +134,8 @@ function prev() {
 function end(complete) {
   const first = tour && tour.first;
   tour = null; $('tour').hidden = true;
-  if (complete) { LSs('tourPos', null); LSs('tutoSeen', 1); app.toast(t('Visite terminée. Retrouve-la dans Outils, Tutoriel.')); }
-  else app.toast(t('Tu peux la reprendre à tout moment dans Outils, Tutoriel.'));
+  if (complete) { LSs('tourPos', null); LSs('tutoSeen', 1); app.toast(t('Visite terminée. Retrouve-la dans Réglages, Tutoriel.')); }
+  else app.toast(t('Tu peux la reprendre à tout moment dans Réglages, Tutoriel.'));
   if (app.setStockMode) app.setStockMode('stock');
   if (first && !app.cfg.setupDone && app.openSetup) setTimeout(() => app.openSetup(), 300);
 }
@@ -144,7 +145,7 @@ function quit() { end(false); }
 function hub(first) {
   const C = chapters(), p = pos(), dn = done(), cur = p ? C.findIndex(x => x.id === p.c) : -1;
   const reprise = cur >= 0 ? `<button type="button" class="tool tuto-go" data-tg="resume"><span class="tic">${TI('<path d="M8 5v14l11-7z"/>')}</span><span class="tx"><b>${t('Reprendre où tu t\'es arrêté')}</b><small>${esc(t('Reprendre : {c} · étape {a} sur {b}', { c: C[cur].n, a: (p.i || 0) + 1, b: stepsOf(C[cur]).length }))}</small></span></button>` : '';
-  showSheet(sheetHead(first ? t('Bienvenue sur Syno') : t('Tutoriel')) + `<p class="sub">${first ? t('Une visite rapide te montre chaque écran. Tu peux l\'arrêter et la reprendre quand tu veux, depuis Outils.') : t('Découvre chaque écran et chaque outil. Tu peux t\'arrêter et reprendre quand tu veux.')}</p>
+  showSheet(sheetHead(first ? t('Bienvenue sur Syno') : t('Tutoriel')) + `<p class="sub">${first ? t('Une visite rapide te montre chaque écran. Tu peux l\'arrêter et la reprendre quand tu veux, depuis Réglages.') : t('Découvre chaque écran et chaque outil. Tu peux t\'arrêter et reprendre quand tu veux.')}</p>
    <div class="tools">${first ? `<button type="button" class="tool tuto-go" data-tg="start"><span class="tic">${TI('<path d="M8 5v14l11-7z"/>')}</span><span class="tx"><b>${t('Commencer la visite')}</b><small>${t('Pas à pas, sur les vrais écrans')}</small></span></button>` : reprise}</div>
    <h3 class="tl2h">${t('Chapitres')}</h3>
    <div class="tools">${C.map((c, i) => `<button type="button" class="tool" data-tc="${c.id}"><span class="tic tuto-n${dn[c.id] ? ' ok' : ''}">${dn[c.id] ? '✓' : i + 1}</span><span class="tx"><b>${esc(c.n)}</b><small>${esc(c.d)} · ${tn(stepsOf(c).length, 'étape', 'étapes')}</small></span></button>`).join('')}</div>

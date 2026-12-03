@@ -97,5 +97,6 @@ import './modules/vinted-view.js';
 import './modules/fiches-hub.js';
 import './modules/setup-wizard.js';
 import './modules/tutorial.js';
+import './modules/tools-layout.js';
 import './modules/boot.js';
 import './modules/updates.js';

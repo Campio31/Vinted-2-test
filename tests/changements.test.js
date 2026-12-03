@@ -67,9 +67,11 @@ describe('onglet Stock', () => {
 });
 
 describe('Live dans les outils', () => {
-  it('l\'outil Live ouvre l\'ancien écran, avec un retour vers Vente', async () => {
+  it('l\'outil Live (v70 : un seul outil) ouvre « Vendre en direct », avec un retour vers Vente', async () => {
     expect(tools.TOOLS.map(x => x.k)).toContain('live');
     await app.openTool('live');
+    expect([...$('shc').querySelectorAll('[data-lh]')].map(b => b.dataset.lh)).toEqual(['sell', 'tiktok', 'liveco', 'lives']);
+    $('shc').querySelector('[data-lh="sell"]').click();
     expect(app.view).toBe('quick');
     expect($('v-quick').classList.contains('on')).toBe(true);
     $('lv_back').click();

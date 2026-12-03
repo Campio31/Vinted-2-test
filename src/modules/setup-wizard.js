@@ -11,7 +11,7 @@ app.openSetup = openSetup;
 
 /* ---------- premier lancement : les questionnaires qui servent aux indicateurs ---------- */
 /* Une fenêtre liste ce qu'il faut renseigner (objectifs, frais fixes, fournitures, trésorerie) : chaque ligne ouvre
-   son questionnaire et se coche quand c'est fait. Elle s'ouvre toute seule une fois, à la fin de l'accueil, puis reste dans Outils. */
+   son questionnaire et se coche quand c'est fait. Elle s'ouvre toute seule une fois, à la fin de l'accueil, puis reste dans Réglages. */
 const hasCash = () => app.cfg.cash !== null && app.cfg.cash !== undefined && app.cfg.cash !== '';
 export const SETUP = [
   ['goal', 'Objectifs', 'Ton objectif du mois, en bénéfice ou en chiffre d\'affaires', () => (+app.cfg.goal > 0 || +app.cfg.goalCA > 0), () => { go('set'); setTimeout(() => app.openSetCard && app.openSetCard('cfgc'), 60); }],
@@ -22,7 +22,7 @@ export const SETUP = [
 export function openSetup() {
   if (!app.cfg.setupDone) app.setCfg({ setupDone: true }, true);
   const n = SETUP.filter(s => s[3]()).length;
-  showSheet(sheetHead(t('Configure tes indicateurs')) + `<p class="sub">${t('Quelques questions pour que le Bilan soit juste. Chaque ligne ouvre son questionnaire, tu peux les faire plus tard depuis Outils.')}</p>
+  showSheet(sheetHead(t('Configure tes indicateurs')) + `<p class="sub">${t('Quelques questions pour que le Bilan soit juste. Chaque ligne ouvre son questionnaire, tu peux les faire plus tard depuis Réglages.')}</p>
    <div class="tools">${SETUP.map(([k, l, d, done]) => `<button type="button" class="tool${done() ? ' su-ok' : ''}" data-su="${k}"><span class="tic su-c">${done() ? '✓' : '·'}</span><span class="tx"><b>${t(l)}</b><small>${t(d)}</small></span></button>`).join('')}</div>
    <div class="hint">${esc(t('{a} sur {b} faits', { a: n, b: SETUP.length }))}</div>
    <div class="acts"><button type="button" class="btn" id="su_ok">${t('Terminer')}</button></div>`);
