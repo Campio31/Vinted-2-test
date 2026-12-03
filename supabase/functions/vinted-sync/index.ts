@@ -6,17 +6,21 @@ import { fromDb, mergeSales, offerRows, offerTotals, sha256Hex, STATS_KEEP_DAYS,
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const ORIGIN = Deno.env.get("VINTED_EXTENSION_ORIGIN") || "";
+// Identifiant fixe de l'extension (clé publique « key » de son manifest, depuis la 0.8.2) : le même à chaque installation, quel que soit le dossier.
+// Ce n'est pas un secret ; l'accès reste protégé par le jeton Max.
+const PINNED = "chrome-extension://djghoefkaogdfejphlfnbgjfblhhmnge";
+const allowed = (o: string) => !!o && (o === ORIGIN || o === PINNED);
 const MAX_BYTES = 8 * 1024 * 1024;
 
 const cors = (req: Request): Record<string, string> => {
   const o = req.headers.get("origin") || "";
-  return o && o === ORIGIN ? { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" } : { Vary: "Origin" };
+  return allowed(o) ? { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" } : { Vary: "Origin" };
 };
 const json = (req: Request, o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json", ...cors(req) } });
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
-  if (origin && origin !== ORIGIN) return json(req, { error: "origine refusée" }, 403);     // seule l'extension Max est acceptée
+  if (origin && !allowed(origin)) return json(req, { error: "origine refusée : réinstalle l'extension Max Vinted (0.8.2 ou plus récente)" }, 403);     // seule l'extension Max est acceptée
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
   if (req.method !== "POST") return json(req, { error: "méthode non autorisée" }, 405);
 

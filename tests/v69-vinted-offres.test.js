@@ -43,6 +43,15 @@ describe('offres : envoi de l\'extension', () => {
   });
 });
 
+// Le dépôt contient une ancienne copie de l'extension (sans clé) : on prend celle qui a une clé, sinon le test est sauté.
+const MANIFEST = ['../extensions/extension-vinted/manifest.json', 'extension-vinted/manifest.json'].find((p) => existsSync(p) && /"key"\s*:/.test(readFileSync(p, 'utf8')));
+it.skipIf(!MANIFEST)('identifiant fixe de l\'extension : le même côté extension (clé du manifest) et côté serveur', async () => {
+  const { createHash } = await import('node:crypto');
+  const key = JSON.parse(readFileSync(MANIFEST, 'utf8')).key;
+  const id = [...createHash('sha256').update(Buffer.from(key, 'base64')).digest('hex').slice(0, 32)].map((h) => String.fromCharCode(97 + parseInt(h, 16))).join('');
+  expect(readFileSync('supabase/functions/vinted-sync/index.ts', 'utf8')).toContain('"chrome-extension://' + id + '"');
+});
+
 const PARSE = ['extension-vinted/offers-parse.js', '../extensions/extension-vinted/offers-parse.js'].find(existsSync);
 describe.skipIf(!PARSE)('offres : lecture d\'une conversation par l\'extension', () => {
   const M = (() => { const self = {}; if (PARSE) new Function('self', readFileSync(PARSE, 'utf8'))(self); return self.MaxOffers; })();
