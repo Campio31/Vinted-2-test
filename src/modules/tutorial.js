@@ -41,7 +41,6 @@ export function chapters() {
       { view: 'dash', sel: '#dsh .gcard', t: t('Tes objectifs'), x: t('Les jauges montrent où tu en es sur le mois : le violet est la projection à ton rythme, le doré un dépassement.') },
       { view: 'dash', sel: '#dsh .btabs', t: t('Finances, Activité, Stock'), x: t('Trois onglets en couleurs, chacun avec 6 indicateurs et leur flèche de hausse ou de baisse.') },
       { view: 'dash', sel: '#dsh .bchips', t: t('Un graphique à la fois'), x: t('Les pastilles changent de graphique pour que tout tienne sur un écran.') },
-      { view: 'dash', sel: '#rptb', t: t('Rapport PDF'), x: t('Ce bouton en haut génère le rapport du mois, prêt à enregistrer en PDF.') },
     ] },
     { id: 'outils', n: t('Les outils'), d: t('Tout ce que Syno sait faire en plus du stock'), steps: [
       { view: 'list', pre: crmOn(false), sel: '#v-list .tstrip', t: t('Les outils du stock'), x: t('En haut du Stock : scanner QR et étiquettes, datation vintage, compléter et nettoyer les fiches.') },

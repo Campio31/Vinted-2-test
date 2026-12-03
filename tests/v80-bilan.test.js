@@ -14,7 +14,7 @@ beforeAll(async () => {
 
 describe('v80 : graphiques de Finance, Activité et Stock', () => {
   it('chaque carte refaite a son chiffre clé en haut et sa phrase à retenir', () => {
-    ['D\'où vient chaque euro', 'Par plateforme', 'Ce qui se vend', 'Ventes par jour de semaine', 'Ancienneté du stock', 'Valeur du stock par catégorie', 'Entrées et sorties par mois', 'À relancer'].forEach(k => {
+    ['D\'où vient chaque euro', 'Par plateforme', 'Ce qui se vend', 'Ventes par jour de semaine', 'Ancienneté du stock', 'Valeur du stock par catégorie', 'Entrées et sorties par mois'].forEach(k => {
       const c = card(k); expect(c, k).toBeTruthy();
       expect(c.querySelector('.ckey'), k).not.toBeNull(); expect(c.querySelector('.csay'), k).not.toBeNull();
     });
@@ -38,7 +38,9 @@ describe('v80 : graphiques de Finance, Activité et Stock', () => {
     expect(card('Valeur du stock par catégorie').querySelectorAll('.tm > div[data-ds^="cat|"]').length).toBeGreaterThan(0);
     const f = card('Entrées et sorties par mois'); expect(f.querySelector('.stw svg.stl polyline')).not.toBeNull(); expect(f.querySelector('.lgd span.s')).not.toBeNull();
     expect(card('Ancienneté du stock').querySelectorAll('.hb[data-ds^="age|"] .tr i[style*="background"]')).toHaveLength(4);
-    expect(card('À relancer').closest('.bgrid.bt-s')).toBeTruthy();
+    /* v82 : « À relancer » est retiré ; « Qualité de tes achats » ouvre l'onglet Stock */
+    expect(card('À relancer')).toBeNull();
+    expect(document.querySelector('#dsh .bgrid.bt-s > .card.bgr').dataset.bk).toBe('cohorte');
   });
   it('les anciennes cartes ont disparu', () => {
     ['Par catégorie', 'Meilleures marques', 'Stock actuel', 'Chiffre d\'affaires par plateforme'].forEach(k => expect(card(k), k).toBeNull());

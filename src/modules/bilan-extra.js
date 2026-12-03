@@ -225,33 +225,38 @@ function provCard() {
 app.bilanChartsHTML = () => [euroCard, marginCard, cumulCard, weekdayCard, weeklyCard, ageCard, valueCard, flowCard, provCard].map(f => { try { return f(); } catch (e) { return ''; } }).join('');
 app.bilanMonthHTML = monthCardHTML;
 
-/* v81 : carte de l'année à côté du calendrier : une case par jour (semaines en colonnes, lundi en haut),
-   plus foncée les jours où le chiffre d'affaires est plus haut. Suit les filtres du Bilan, pas la période. */
+/* v81 : carte de l'année à côté du calendrier. Suit les filtres du Bilan, pas la période.
+   v82 : plus lisible : une ligne par mois, une colonne par jour (1 à 31), le total du mois au bout de la ligne ;
+   même hauteur que le calendrier sur ordinateur. Plus la case est foncée, plus le chiffre d'affaires du jour est haut. */
 const YMC = ['#CFEBDD', '#8FD0AF', '#4DAE80', '#2E7D57'];
 function yearMapCard() {
   const y = today().slice(0, 4), td = today(), byD = {};
   app.P.forEach(p => { if (sold(p) && bilOk(p) && ok(p.dv) && p.dv.startsWith(y)) { const o = byD[p.dv] = byD[p.dv] || { n: 0, ca: 0 }; o.n++; o.ca += p.pv || 0; } });
   const vals = Object.values(byD).map(o => o.ca).sort((a, b) => a - b), q = f => vals[Math.min(vals.length - 1, Math.floor(vals.length * f))] || 0;
   const cuts = [q(.25), q(.5), q(.75)], lvl = v => v <= cuts[0] ? 0 : v <= cuts[1] ? 1 : v <= cuts[2] ? 2 : 3;
-  const C = 12, LX = 24, TY = 14, d0 = y + '-01-01', off = wdOf(d0), nd = (+y % 4 === 0 && (+y % 100 !== 0 || +y % 400 === 0)) ? 366 : 365;
-  const nW = Math.ceil((off + nd) / 7), W = LX + nW * C, H = TY + 7 * C;
-  let cells = '', mo = '', streak = 0, best = 0, wk = {};
-  for (let i = 0; i < nd; i++) {
-    const d = addDays(d0, i), w = Math.floor((off + i) / 7), r = (off + i) % 7, o = byD[d], x = LX + w * C, yy = TY + r * C;
-    if (d.slice(8) === '01') mo += `<text x="${x}" y="9" class="ymm">${esc(mShort(d.slice(0, 7)))}</text>`;
-    if (d <= td) { streak = o ? streak + 1 : 0; best = Math.max(best, streak); }
-    if (o) wk[w] = (wk[w] || 0) + o.ca;
-    const tip = fdd(d) + (o ? ' · ' + tn(o.n, 'vente', 'ventes') + ' · ' + eur(o.ca) : d > td ? '' : ' · ' + t('aucune vente'));
-    cells += `<rect x="${x}" y="${yy}" width="10" height="10" rx="2" class="${d > td ? 'fut' : ''}${d === td ? ' tod' : ''}"${o ? ` style="fill:${YMC[lvl(o.ca)]}" data-dr="${d}|${d}|${esc(fdd(d))}"` : ''} data-tip="${esc(tip)}"/>`;
+  const C = 16, S = 13, CY = 18, SY = 15, LX = 34, TY = 16, RW = 52, W = LX + 31 * C + RW, H = TY + 12 * CY;
+  let cells = '', rows = '', streak = 0, best = 0, bm = null;
+  const head = [1, 5, 10, 15, 20, 25, 31].map(d => `<text x="${LX + (d - 1) * C + S / 2}" y="10" text-anchor="middle" class="ymm">${d}</text>`).join('');
+  for (let mi = 0; mi < 12; mi++) {
+    const m = y + '-' + pad(mi + 1, 2), nd = dim(m), yy = TY + mi * CY; let tot = 0;
+    rows += `<text x="${LX - 6}" y="${yy + 11}" text-anchor="end" class="ymm ymn">${esc(mShort(m))}</text>`;
+    for (let d = 1; d <= nd; d++) {
+      const k = m + '-' + pad(d, 2), o = byD[k], x = LX + (d - 1) * C, we = wdOf(k) >= 5;
+      if (k <= td) { streak = o ? streak + 1 : 0; best = Math.max(best, streak); }
+      if (o) tot += o.ca;
+      const tip = fdd(k) + (o ? ' · ' + tn(o.n, 'vente', 'ventes') + ' · ' + eur(o.ca) : k > td ? '' : ' · ' + t('aucune vente'));
+      cells += `<rect x="${x}" y="${yy}" width="${S}" height="${SY}" rx="3" class="${k > td ? 'fut' : we ? 'we' : ''}${k === td ? ' tod' : ''}"${o ? ` style="fill:${YMC[lvl(o.ca)]}" data-dr="${k}|${k}|${esc(fdd(k))}"` : ''} data-tip="${esc(tip)}"/>`;
+    }
+    if (tot && (!bm || tot > bm[1])) bm = [m, tot];
+    rows += `<text x="${W - 2}" y="${yy + 11}" text-anchor="end" class="ymm ymt"${tot ? ` data-dr="${esc(mDr(m))}"` : ''}>${m > td.slice(0, 7) ? '' : tot ? esc(eurR(tot)) : '—'}</text>`;
   }
-  const wl = [0, 2, 4].map(r => `<text x="${LX - 4}" y="${TY + r * C + 9}" text-anchor="end" class="ymm">${esc(wdName(r).slice(0, 3))}</text>`).join('');
-  const nDays = Object.keys(byD).length, bw = Object.entries(wk).sort((a, b) => b[1] - a[1])[0];
-  const bwTxt = bw ? t('Ta meilleure semaine : celle du {d}, avec {v}.', { d: fdd(addDays(d0, +bw[0] * 7 - off)), v: eurR(bw[1]) }) : '';
-  return `<div class="card ymap"><h3>${t('Carte de l\'année')}</h3><p class="sub">${t('Chaque case est un jour de {y}. Plus elle est foncée, plus tu as vendu ce jour-là.', { y })}</p>
+  const nDays = Object.keys(byD).length;
+  const txt = [bm ? t('Ton meilleur mois : {m}, avec {v}.', { m: mLong(bm[0]), v: eurR(bm[1]) }) : '', best > 1 ? t('Plus longue série : {n} jours d\'affilée avec une vente.', { n: best }) : t('Pas encore deux jours d\'affilée avec une vente.')].filter(Boolean).join(' ');
+  return `<div class="card ymap"><h3>${t('Carte de l\'année')}</h3><p class="sub">${t('Une ligne par mois, une case par jour de {y}. Plus elle est foncée, plus tu as vendu ce jour-là.', { y })}</p>
   ${keyHTML(nDays, t('jours avec au moins une vente'))}
-  <div class="ymw"><svg viewBox="0 0 ${W} ${H}" class="ymg" role="img" aria-label="${esc(t('Carte de l\'année'))}">${mo}${wl}${cells}</svg></div>
-  <div class="yml"><span>${t('Moins')}</span><i></i>${YMC.map(c => `<i style="background:${c}"></i>`).join('')}<span>${t('Plus')}</span></div>
-  ${nDays ? say([bwTxt, (best > 1 ? t('Plus longue série : {n} jours d\'affilée avec une vente.', { n: best }) : t('Pas encore deux jours d\'affilée avec une vente.'))].filter(Boolean).join(' ')) : say(t('Pas encore de vente cette année.'))}</div>`;
+  <div class="ymw"><svg viewBox="0 0 ${W} ${H}" class="ymg" role="img" aria-label="${esc(t('Carte de l\'année'))}">${head}${rows}${cells}</svg></div>
+  <div class="yml"><span>${t('Moins')}</span><i></i>${YMC.map(c => `<i style="background:${c}"></i>`).join('')}<span>${t('Plus')}</span><span class="ymwe"><i class="we"></i>${t('week-end')}</span></div>
+  ${nDays ? say(txt) : say(t('Pas encore de vente cette année.'))}</div>`;
 }
 app.yearMapHTML = () => { try { return yearMapCard(); } catch (e) { return ''; } };
 

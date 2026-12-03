@@ -63,7 +63,7 @@ describe('Bilan : bénéfice net en haut, indicateur du mois, 6 graphiques par o
   it('chaque onglet propose au moins 6 graphiques avec le jeu d\'essai', () => {
     app.renderDash();
     /* v76 : six cartes de Finance sont passées dans « En cours » */
-    Object.entries({ m: 3, a: 3, s: 5, c: 8 }).forEach(([tab, min]) => { const n = document.querySelectorAll(`#dsh .bgrid.bt-${tab} > .card.bgr`).length; expect(n, tab).toBeGreaterThanOrEqual(min); });
+    Object.entries({ m: 3, a: 2, s: 5, v: 4, t: 4, c: 8 })   /* v82 : « Tes derniers lives » passe dans TikTok, « À relancer » est retiré */.forEach(([tab, min]) => { const n = document.querySelectorAll(`#dsh .bgrid.bt-${tab} > .card.bgr`).length; expect(n, tab).toBeGreaterThanOrEqual(min); });
   });
   it('les graphiques suivent les filtres du Bilan', () => {
     app.renderDash();

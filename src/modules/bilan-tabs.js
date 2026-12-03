@@ -17,7 +17,10 @@ import './bilan-interact.js';
    (plus de vignettes réduites). Le bouton ⤢ d'une carte (ou son titre) l'ouvre en plein écran. Sur téléphone : tout sur une colonne, chiffres sur deux. */
 /* v76 : 5e onglet « En cours » : les graphiques pas encore rangés (Dépenses, Six derniers mois, Seuil de rentabilité, Saisonnalité,
    Comparer deux périodes, Fournitures). Sur ordinateur, les cartes sont directement en grand (2 colonnes, pas de plein écran). */
-const TABS = [['g', 'Vue d\'ensemble'], ['m', 'Finance'], ['a', 'Activité'], ['s', 'Stock'], ['c', 'En cours']];
+/* v82 : onglets « Vinted » et « TikTok » : les chiffres clés et les graphiques d'une seule plateforme */
+const TABS = [['g', 'Vue d\'ensemble'], ['m', 'Finance'], ['a', 'Activité'], ['s', 'Stock'], ['v', 'Vinted'], ['t', 'TikTok'], ['c', 'En cours']];
+const PFK = { v: 'Vinted', t: 'TikTok Live' };
+const pfOf = x => x.canal || 'Vinted';
 const TAB_IDS = TABS.map(x => x[0]);
 (() => {
   const css = TAB_IDS.map(x => `#dsh[data-bt="${x}"]>${TAB_IDS.filter(o => o !== x).map(o => `.bt-${o}`).join(`,#dsh[data-bt="${x}"]>`)}{display:none!important}`).join('')
@@ -61,7 +64,7 @@ const TAB_IDS = TABS.map(x => x[0]);
     + '.ptr,.svr{display:grid;gap:8px;align-items:center;font-size:13.5px;padding:7px 6px;border-radius:10px;font-variant-numeric:tabular-nums}.ptr{grid-template-columns:minmax(0,1.4fr) 62px 48px 56px minmax(70px,1fr)}.svr{grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) 44px 46px 56px}'
     + '.ptr.ph,.svr.sh{font-size:11.5px;color:var(--mute);font-weight:600;padding-bottom:2px}.ptr:not(.ph),.svr:not(.sh){cursor:pointer;border-top:1px solid var(--line)}.ptr>span:first-child,.svr>span:first-child{display:flex;flex-direction:column;min-width:0}.svr>span:first-child{flex-direction:row;align-items:center;gap:8px}'
     + '.ptr b,.svr b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ptr small{font-size:11.5px;color:var(--mute)}.svr i{flex:none;width:20px;height:20px;border-radius:50%;background:var(--soft);font-style:normal;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}'
-    + '.ptr em{display:block;height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-bottom:3px}.ptr u{display:block;height:100%;background:var(--mint);text-decoration:none}.ptr:not(.ph):hover,.ptr.tipon,.svr:not(.sh):hover,.svr.tipon{background:color-mix(in srgb,var(--acc) 16%,transparent)}.csv{margin:0 0 12px}.ymw{margin:4px 0 8px}.ymg{display:block;width:100%;height:auto}.ymg rect{fill:var(--soft);cursor:pointer}.ymg rect.fut{fill:none;stroke:var(--soft);stroke-width:1}.ymg rect.tod{stroke:var(--ink,#111);stroke-width:1.5}.ymg rect:hover{stroke:var(--ink,#111);stroke-width:1}.ymm{fill:var(--mute);font-size:8px}.yml{display:flex;align-items:center;gap:3px;justify-content:flex-end;font-size:11px;color:var(--mute);margin:0 0 6px}.yml i{width:10px;height:10px;border-radius:2px;background:var(--soft)}.yml span{margin:0 4px}.svr.md-gold i{background:#F5D76E;color:#6B4E00}.svr.md-silver i{background:#D3D8DE;color:#3F464E}.svr.md-bronze i{background:#E7B58A;color:#6A3510}'
+    + '.ptr em{display:block;height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-bottom:3px}.ptr u{display:block;height:100%;background:var(--mint);text-decoration:none}.ptr:not(.ph):hover,.ptr.tipon,.svr:not(.sh):hover,.svr.tipon{background:color-mix(in srgb,var(--acc) 16%,transparent)}.csv{margin:0 0 12px}.ymw{margin:4px 0 8px}.ymg{display:block;width:100%;height:auto}.ymg rect{fill:var(--soft);cursor:pointer}.ymg rect.fut{fill:none;stroke:var(--soft);stroke-width:1}.ymg rect.tod{stroke:var(--ink,#111);stroke-width:1.5}.ymg rect:hover{stroke:var(--ink,#111);stroke-width:1}.ymm{fill:var(--mute);font-size:10px}.ymn{font-weight:600}.ymt{fill:var(--ink,#111);font-weight:700;cursor:pointer}.ymg rect.we{fill:#E2E5E9}.ymwe{display:inline-flex;align-items:center;gap:4px;margin-left:10px!important}.ymwe i{background:#E2E5E9!important}:root[data-theme="dark"] .ymg rect.we,:root[data-theme="dark"] .ymwe i{fill:#2A2F36;background:#2A2F36!important}#dsh>.bgrid.bt-g{align-items:stretch}.bgrid>.card.ymap:not(.open){display:flex;flex-direction:column}.ymap>.bgv{flex:1;display:flex;flex-direction:column}.ymap .ymw{flex:1;display:flex;align-items:center}@media(max-width:699px){.ymm{font-size:14px}.ymn{font-size:13px}}.pfs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.pfs .l{display:block;font-size:12px;color:var(--mute);margin:0 0 6px}@media(max-width:560px){.pfs{grid-template-columns:minmax(0,1fr)}}.yml{display:flex;align-items:center;gap:3px;justify-content:flex-end;font-size:11px;color:var(--mute);margin:0 0 6px}.yml i{width:10px;height:10px;border-radius:2px;background:var(--soft)}.yml span{margin:0 4px}.svr.md-gold i{background:#F5D76E;color:#6B4E00}.svr.md-silver i{background:#D3D8DE;color:#3F464E}.svr.md-bronze i{background:#E7B58A;color:#6A3510}'
     /* ballots : récupéré face au prix, repère à 100 % ; motifs des retours */
     + '.bl8{position:relative}.blr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 52px;gap:10px;align-items:center;padding:7px 4px;border-radius:10px;cursor:pointer}.blr .n{display:flex;flex-direction:column;min-width:0}.blr .n b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.blr .n small{font-size:11.5px;color:var(--mute)}'
     + '.blt{position:relative;height:12px;background:var(--soft);border-radius:6px}.blt i{display:block;height:100%;border-radius:6px}.blt i.bl-g{background:#2E9E6B}.blt i.bl-o{background:#E0A23A}.blt i.bl-r{background:#D64545}.blt u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);text-decoration:none}.blr>.bp{text-align:right;font-size:13px}.blr:hover,.blr.tipon{background:color-mix(in srgb,var(--acc) 16%,transparent)}'
@@ -102,7 +105,8 @@ const TAB_IDS = TABS.map(x => x[0]);
   if (typeof document !== 'undefined' && !document.getElementById('bt5css')) { const s = document.createElement('style'); s.id = 'bt5css'; s.textContent = css; document.head.appendChild(s); }
 })();
 const BY_TOOL = { treso: 'm', rapport: 'm', fisc: 'm', calcom: 'a', defis: 'a' };
-const BY_CK = { seuil: 'c', cohorte: 's', fourn: 'c', live: 'a', planning: 'a' };
+/* v82 : « Tes derniers lives » quitte Activité pour l'onglet TikTok */
+const BY_CK = { seuil: 'c', cohorte: 's', fourn: 'c', live: 't', planning: 'a' };
 /* v78 : le calendrier des ventes (« Ventes ») passe dans la Vue d'ensemble ; marge par mois, ventes semaine par semaine, évolution du score
    et objectifs mois par mois passent dans « En cours » ; « Par plateforme » réunit chiffre d'affaires et bénéfice, dans Finance. */
 /* v80 : « Stock actuel » devient « À relancer » ; « Ce qui se vend » remplace « Par catégorie » et « Meilleures marques » */
@@ -114,6 +118,7 @@ const FIXED = el => el.matches('.ap, .dsa, .gcard, .card.goal, .hero, .bhero, .b
 export const tabOf = el => {
   if (el.matches('.tdy, .bnote, [data-ck="today"]')) return 'g';
   if (el.matches('.bsum, .hero, .gcard, .card.goal, .bmo, .bobj, .dsa')) return 'g';
+  if (el.dataset.pf) return el.dataset.pf;
   if (el.dataset.tool) return BY_TOOL[el.dataset.tool] || 'm';
   if (el.classList.contains('kpis')) return 'm';
   if (el.dataset.ck && BY_CK[el.dataset.ck]) return BY_CK[el.dataset.ck];
@@ -180,6 +185,15 @@ function arrow(cur, prev, goodUp, pts) {
 /** Les 6 indicateurs de chaque onglet : [valeur, libellé, outil au toucher, flèche]. */
 export function tilesOf(k) {
   const S = bilCtx.S || { n: 0, ca: 0, ben: 0, marge: 0, panier: 0, delai: 0 }, A = app.P.filter(p => avail(p) && bilOk(p)), td = today(), td0 = addDays(td, -30);
+  if (PFK[k]) {
+    /* v82 : une seule plateforme, sur la période du Bilan ; flèches face à la période d'avant */
+    const pf = PFK[k], W = windows(), on = x => pfOf(x) === pf, L = (bilCtx.inP || []).filter(on), P = stats(L);
+    const c = mtr(soldIn(W.from, W.to).filter(on)), p = mtr(soldIn(W.pf, W.pt).filter(on));
+    const head = [[eurR(P.ben), t('bénéfice net'), '', arrow(c.ben, p.ben, true)], [eurR(P.ca), t('chiffre d\'affaires'), '', arrow(c.ca, p.ca, true)], [P.n, t(P.n > 1 ? 'ventes' : 'vente'), '', arrow(c.n, p.n, true)], [P.n ? Math.round(P.marge * 100) + ' %' : '—', t('de marge'), '', P.n && p.n ? arrow(c.marge, p.marge, true, true) : arrow()]];
+    if (k === 'v') return head.concat([[P.n ? eurR(P.panier) : '—', t('panier moyen'), '', P.n && p.n ? arrow(c.panier, p.panier, true) : arrow()], [P.n ? dj(P.delai) : '—', t('délai avant la vente'), '', P.n && p.n ? arrow(c.delai, p.delai, false) : arrow()]]);
+    const lives = new Set(L.map(x => x.dv).filter(ok)).size, l1 = new Set(soldIn(W.from, W.to).filter(on).map(x => x.dv)).size, l0 = new Set(soldIn(W.pf, W.pt).filter(on).map(x => x.dv)).size;
+    return head.concat([[lives, t(lives > 1 ? 'lives avec des ventes' : 'live avec des ventes'), '', arrowN(l1, l0, true)], [lives ? cnt(P.n / lives) : '—', t('ventes par live'), '', l1 && l0 ? arrow(c.n / l1, p.n / l0, true) : arrow()]]);
+  }
   if (k === 'g' || k === 'm' || k === 'a') {
     const W = windows(), c = mtr(soldIn(W.from, W.to)), p = mtr(soldIn(W.pf, W.pt));
     if (k === 'g') {
@@ -237,6 +251,8 @@ const TILE_IDS = {
   m: ['m-frais', 'm-bpv', 'm-frp', 'm-cotis', 'm-croiss', 'm-retours'],
   a: ['a-online', 'a-ecoul', 'a-delai', 'a-pf', 'a-rapide', 'a-jour'],
   s: ['s-immo', 's-age', 's-mois', 's-net', 's-catdom', 's-60'],
+  v: ['v-ben', 'v-ca', 'v-n', 'v-marge', 'v-panier', 'v-delai'],
+  t: ['t-ben', 't-ca', 't-n', 't-marge', 't-lives', 't-vpl'],
 };
 /* v75 : la valeur, son libellé (« 14 € de frais de vente »), puis l'évolution face à la période d'avant */
 /* v77 : sur la Vue d'ensemble, chaque indicateur peut avoir un objectif (fixé dans sa fiche) : barre de progression sous le chiffre */
@@ -286,6 +302,42 @@ function mainChartHTML() {
   return `<div class="card bmain"><h3>${t('Chiffre d\'affaires et bénéfice')}</h3><p class="sub">${t('De janvier à décembre {y}, par mois de vente. Touche un mois pour filtrer tout le Bilan dessus.', { y: today().slice(0, 4) })}</p>${barsHTML(cols, `<div class="lgd"><span>${t('Chiffre d\'affaires')}</span><span class="p">${t('Bénéfice net')}</span></div>`)}</div>`;
 }
 
+/* ---- v82 : graphiques des onglets Vinted et TikTok (une seule plateforme) ---- */
+function pfCardsHTML(k) {
+  const pf = PFK[k], on = x => pfOf(x) === pf, Lall = app.P.filter(bilOk), L = (bilCtx.inP || []).filter(on), y = today().slice(0, 4);
+  const cd = (ck, h, sub, body) => `<div class="card" data-pf="${k}" data-ck="pf-${k}-${ck}"><h3>${h}</h3><p class="sub">${sub}</p>${body}</div>`;
+  const none = `<div class="hint">${t('Pas encore de vente sur cette plateforme sur la période.')}</div>`;
+  const key = (v, l) => `<div class="ckey"><b>${v}</b><span>${l}</span></div>`;
+  /* 1. mois par mois, janvier à décembre */
+  const ms = yearMonths(), mc = ms.map(m => { const S = stats(soldInM(Lall, m).filter(on)); return { a: S.ca, b: Math.max(0, S.ben), l: mShort(m), tag: S.n ? eurR(S.ben) : '', tip: `${mLong(m)} · ${t('Chiffre d\'affaires')} ${eurR(S.ca)} · ${t('Bénéfice net')} ${eurR(S.ben)} · ${tn(S.n, 'vente', 'ventes')}` }; });
+  const best = ms.map((m, i) => [m, mc[i].a]).sort((a, b) => b[1] - a[1])[0];
+  let h = cd('mois', t('Chiffre d\'affaires et bénéfice'), t(k === 'v' ? 'Ventes sur Vinted, de janvier à décembre {y}.' : 'Ventes en live sur TikTok, de janvier à décembre {y}.', { y }),
+    mc.some(c => c.a) ? key(mLong(best[0]), t('meilleur mois : {v} de chiffre d\'affaires', { v: eurR(best[1]) })) + barsHTML(mc, `<div class="lgd"><span>${t('Chiffre d\'affaires')}</span><span class="p">${t('Bénéfice net')}</span></div>`) : none);
+  /* 2. ce qui part le mieux : catégories et marques, sur la période */
+  const top = f => { const g = {}; L.forEach(x => { const c = f(x) || t('Non renseigné'); g[c] = g[c] || { k: c, v: 0, ca: 0 }; g[c].v++; g[c].ca += x.pv || 0; }); return Object.values(g).sort((a, b) => b.ca - a.ca).slice(0, 5).map(o => ({ k: o.k, v: o.v, sub: eurR(o.ca) })); };
+  const tc = top(x => x.cat), tm = top(x => x.marque);
+  h += cd('sell', t('Ce qui part le mieux'), t('Catégories et marques qui rapportent le plus sur la période ({l}).', { l: bilCtx.lbl || '' }),
+    L.length ? key(tc[0] ? esc(tv(tc[0].k)) : '—', t('catégorie n°1')) + `<div class="pfs"><div><b class="l">${t('Catégories')}</b>${hbars(tc, v => tn(v, 'vente', 'ventes'))}</div><div><b class="l">${t('Marques')}</b>${hbars(tm, v => tn(v, 'vente', 'ventes'))}</div></div>` : none);
+  /* 3. jours de la semaine */
+  const wc = [0, 0, 0, 0, 0, 0, 0], wv = [0, 0, 0, 0, 0, 0, 0]; L.forEach(x => { if (ok(x.dv)) { const i = (new Date(x.dv + 'T12:00:00').getDay() + 6) % 7; wc[i]++; wv[i] += x.pv || 0; } });
+  const wb = wc.indexOf(Math.max(...wc));
+  h += cd('wd', t('Ventes par jour de semaine'), t('Nombre de ventes selon le jour, sur la période ({l}).', { l: bilCtx.lbl || '' }),
+    L.length ? key(wdName(wb), t(wc[wb] > 1 ? '{n} ventes ce jour-là' : '{n} vente ce jour-là', { n: wc[wb] })) + barsHTML(wc.map((n, i) => ({ a: n, l: wdName(i).slice(0, 3), tag: n ? String(n) : '', tip: `${wdName(i)} · ${tn(n, 'vente', 'ventes')} · ${eurR(wv[i])}` }))) : none);
+  /* 4. Vinted : délai avant la vente ; TikTok : heures des ventes en live */
+  if (k === 'v') {
+    const B = [[0, 7, 'En 7 jours ou moins'], [8, 30, 'De 8 à 30 jours'], [31, 60, 'De 31 à 60 jours'], [61, 1e9, 'Plus de 60 jours']], dl = L.map(delayOf).filter(v => v != null);
+    const rows = B.map(([a, b, l]) => ({ k: t(l), v: dl.filter(v => v >= a && v <= b).length }));
+    h += cd('delai', t('Délai avant la vente'), t('Temps entre la mise en ligne et la vente, sur la période ({l}).', { l: bilCtx.lbl || '' }),
+      dl.length ? key(Math.round(rows[0].v / dl.length * 100) + ' %', t('vendues en moins de 7 jours')) + hbars(rows, v => tn(v, 'vente', 'ventes')) : none);
+  } else {
+    const hr = Array(24).fill(0); L.forEach(x => { if (x.vt) hr[new Date(x.vt).getHours()]++; });
+    const used = hr.map((n, i) => [n, i]).filter(a => a[0]), lo = used.length ? Math.min(...used.map(a => a[1])) : 0, hi = used.length ? Math.max(...used.map(a => a[1])) : 0, hb = hr.indexOf(Math.max(...hr));
+    h += cd('heures', t('Heures de tes ventes en live'), t('À quelle heure tes pièces partent, sur la période ({l}).', { l: bilCtx.lbl || '' }),
+      used.length ? key(hb + ' h', t('l\'heure où tu vends le plus')) + barsHTML(hr.slice(lo, hi + 1).map((n, i) => ({ a: n, l: (lo + i) + 'h', tag: n ? String(n) : '', tip: `${lo + i} h · ${tn(n, 'vente', 'ventes')}` }))) : `<div class="hint">${t('Les heures s\'affichent pour les ventes faites depuis l\'écran Live.')}</div>`);
+  }
+  return h;
+}
+
 /* ---- détail d'un indicateur : sa valeur, son évolution sur 6 mois, comment il est calculé, et l'outil lié s'il y en a un ---- */
 const endOf = m => { const e = m + '-' + String(dim(m)).padStart(2, '0'); return e > today() ? today() : e; };
 const money = v => eurR(v), pcent = v => Math.round(v) + ' %', cnt = v => String(Math.round(v * 10) / 10).replace('.', app.DS || ',');
@@ -320,6 +372,25 @@ const DETAIL = {
     rt: 'Par catégorie', rows: () => { const g = {}; app.P.filter(x => avail(x) && bilOk(x)).forEach(x => { const k = x.cat || 'Non renseigné'; g[k] = (g[k] || 0) + 1; }); return Object.entries(g).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v).slice(0, 8); } },
   's-60': { f: (L, m) => stockAt(endOf(m)).filter(p => ok(p.pub) && p.pub <= endOf(m) && days(p.pub, endOf(m)) >= 60).length, fmt: cnt, ex: 'Pièces en ligne depuis 60 jours ou plus : à baisser ou retirer.' },
 };
+/* v82 : fiches des indicateurs des onglets Vinted et TikTok, calculées sur les ventes de la plateforme seulement */
+const PF_EX = {
+  v: ['Bénéfice des ventes faites sur Vinted : prix de vente moins prix d\'achat et frais.', 'Total encaissé sur les ventes faites sur Vinted.', 'Nombre de pièces vendues sur Vinted.', 'Part du chiffre d\'affaires fait sur Vinted qui reste en bénéfice.'],
+  t: ['Bénéfice des ventes faites en live sur TikTok : prix de vente moins prix d\'achat et frais.', 'Total encaissé sur les ventes faites en live sur TikTok.', 'Nombre de pièces vendues en live sur TikTok.', 'Part du chiffre d\'affaires fait en live sur TikTok qui reste en bénéfice.'] };
+Object.entries(PFK).forEach(([k, pf]) => {
+  const st = (L, m) => stats(soldInM(L, m).filter(x => pfOf(x) === pf)), ex = PF_EX[k];
+  Object.assign(DETAIL, {
+    [k + '-ben']: { f: (L, m) => st(L, m).ben, fmt: money, ex: ex[0] },
+    [k + '-ca']: { f: (L, m) => st(L, m).ca, fmt: money, ex: ex[1] },
+    [k + '-n']: { f: (L, m) => st(L, m).n, fmt: cnt, ex: ex[2] },
+    [k + '-marge']: { f: (L, m) => { const S = st(L, m); return S.n ? S.marge * 100 : null; }, fmt: pcent, ex: ex[3] },
+  });
+});
+Object.assign(DETAIL, {
+  'v-panier': { f: (L, m) => { const S = stats(soldInM(L, m).filter(x => pfOf(x) === 'Vinted')); return S.n ? S.panier : null; }, fmt: money, ex: 'Prix de vente moyen d\'une pièce vendue sur Vinted.' },
+  'v-delai': { f: (L, m) => { const S = stats(soldInM(L, m).filter(x => pfOf(x) === 'Vinted')); return S.n ? S.delai : null; }, fmt: dj, ex: 'Temps moyen entre la mise en ligne (ou l\'entrée) et la vente, sur Vinted.' },
+  't-lives': { f: (L, m) => new Set(soldInM(L, m).filter(x => pfOf(x) === 'TikTok Live').map(x => x.dv)).size, fmt: cnt, ex: 'Nombre de jours où tu as vendu en live sur TikTok : chaque jour avec des ventes TikTok Live compte pour un live.', tool: 'lives' },
+  't-vpl': { f: (L, m) => { const S = soldInM(L, m).filter(x => pfOf(x) === 'TikTok Live'), n = new Set(S.map(x => x.dv)).size; return n ? S.length / n : null; }, fmt: cnt, ex: 'Nombre moyen de pièces vendues par live.', tool: 'lives' },
+});
 /** Ouvre la fiche détaillée d'une tuile. */
 export function openTile(id, tabK, i) {
   const d = DETAIL[id]; if (!d) return; const T = tilesOf(tabK)[+i]; if (!T) return;
@@ -382,6 +453,8 @@ app.renderDash = function () {
   if (bsum && first && first.previousElementSibling !== bsum) first.before(bsum);
   if (bnote && (bsum || first)) (bsum || first).before(bnote);
   box.querySelectorAll('.btiles, .btabs, .bchips').forEach(b => b.remove());
+  /* v82 : graphiques des onglets Vinted et TikTok */
+  if (app.P.length) box.insertAdjacentHTML('beforeend', pfCardsHTML('v') + pfCardsHTML('t'));
   const items = kids(box);
   /* rien à classer, ou bilan réduit du mode simple : pas d'onglets */
   if (!items.length || items.every(el => el.style.display === 'none')) { delete box.dataset.bt; return; }
@@ -390,7 +463,7 @@ app.renderDash = function () {
   /* les anciennes cartes d'indicateurs sont remplacées par les 6 tuiles de l'onglet */
   items.filter(el => el.matches('button.minic, .kpis')).forEach(el => el.remove());
   const rest = kids(box), cards = rest.filter(el => el.classList.contains('card') && el.style.display !== 'none');
-  const head = ['g', 'm', 'a', 's'].map(tilesHTML).join('');
+  const head = ['g', 'm', 'a', 's', 'v', 't'].map(tilesHTML).join('');
   if (rest[0]) rest[0].insertAdjacentHTML('beforebegin', head); else box.insertAdjacentHTML('beforeend', head);
   /* les graphiques de chaque onglet : vignettes rangées sur 3 colonnes, sous les indicateurs */
   TAB_IDS.forEach(k => {
@@ -398,6 +471,8 @@ app.renderDash = function () {
     const grid = document.createElement('div'); grid.className = 'bgrid bt-' + k; L[0].before(grid);
     L.forEach(el => { vignette(el); grid.appendChild(el); });
   });
+  /* v82 : « Qualité de tes achats » ouvre l'onglet Stock (à la place de « À relancer ») */
+  { const gs = box.querySelector(':scope > .bgrid.bt-s'), q = gs && gs.querySelector(':scope > [data-ck="cohorte"]'); if (q) gs.prepend(q); }
   /* « En cours » : une phrase d'explication au-dessus des graphiques en attente de rangement */
   const gc = box.querySelector(':scope > .bgrid.bt-c');
   box.insertAdjacentHTML('beforeend', `<p class="sub bt-c bcin">${t(gc ? 'Les graphiques pas encore rangés dans un onglet.' : 'Aucun graphique en attente de rangement.')}</p>`);

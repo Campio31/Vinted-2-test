@@ -35,9 +35,8 @@ describe('Bilan : les filtres valent pour tous les indicateurs et graphiques', (
     const c = cats()[0], F = app.P.filter(p => p.cat === c);
     D.bilSet({ cat: c }); app.period = 0; app.renderDash();
     const t1 = txt(), nStock = F.filter(p => p.statut === 'Disponible').length;
-    /* v80 : « Stock actuel » devient « À relancer » : n pièces en stock (filtrées) dans le chiffre clé */
-    const key = document.querySelector('#dsh h3[data-sec="À relancer"]').closest('.card').querySelector('.ckey span').textContent;
-    expect(key).toContain(String(nStock));
+    /* v82 : plus de carte « À relancer » : le stock filtré se lit sur l'indicateur « pièces en stock » */
+    expect(document.querySelector('#dsh [data-tile="g-stock"] b').textContent).toBe(String(nStock));
     /* calendrier : ventes du mois affiché = ventes de la catégorie ce mois-là */
     const m = app.calM || new Date().toISOString().slice(0, 7);
     const attendu = F.filter(p => p.statut === 'Vendu' && (p.dv || '').startsWith(m)).length;

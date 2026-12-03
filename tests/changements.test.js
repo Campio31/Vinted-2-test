@@ -129,11 +129,10 @@ describe('Bilan : calendrier, trésorerie et bilan mensuel', () => {
     app.cfg = Object.assign({}, app.cfg, { cash: null, cashDate: '' });
   });
 
-  it('le rapport PDF est un bouton en haut du Bilan, à côté des Réglages', async () => {
+  it('v82 : plus de bouton rapport à côté des Réglages (doublon de « Rapports PDF ») ; l\'outil reste ouvrable', async () => {
     nav.go('dash'); app.renderDash();
     expect(document.querySelector('#dsh [data-tool="rapport"]')).toBeNull();
-    expect(document.getElementById('rptb').hidden).toBe(false);
-    expect(document.getElementById('rptb').nextElementSibling.id).toBe('tl');
+    expect(document.getElementById('rptb')).toBeNull();
     await app.openTool('rapport');
     expect($('shc').textContent).toContain(t('Bilan mensuel'));
     $('sheet').hidden = true;

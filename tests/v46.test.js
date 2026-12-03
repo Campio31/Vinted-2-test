@@ -67,11 +67,9 @@ describe('v46 : Bilan', () => {
     nav.go('dash'); app.renderDash(); await tick(30);
     expect($('dsh').querySelector('[data-ck="courbe"]')).toBeNull();
     expect($('dsh').querySelector('[data-tool="rapport"]')).toBeNull();
-    expect($('rptb').hidden).toBe(false);
-    nav.go('list'); await tick(10);
-    expect($('rptb').hidden).toBe(true);
-    nav.go('dash');
-    $('rptb').click(); await tick(30);
+    /* v82 : le bouton du rapport dans l'en-tête est retiré (doublon de « Rapports PDF ») */
+    expect($('rptb')).toBeNull();
+    await app.openTool('rapport'); await tick(30);
     expect($('sheet').hidden).toBe(false);
   });
 });
