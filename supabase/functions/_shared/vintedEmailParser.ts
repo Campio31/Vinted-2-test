@@ -163,6 +163,15 @@ const PARSERS: { type: string; match: (c: Ctx) => boolean; parse: (c: Ctx) => Re
     }),
   },
 
+  // ---------- Porte-monnaie ----------
+  {
+    // « Le transfert bancaire est en cours » (vu le 2 décembre 2026) : l'argent du porte-monnaie Vinted part vers ton compte bancaire.
+    // Journalisé seulement (aucun effet sur les annonces ni les fiches). Jamais de coordonnées bancaires : seulement le montant.
+    type: "payout",
+    match: ({ subject }) => /transfert bancaire est en cours|virement (?:bancaire )?(?:est )?en cours/i.test(subject),
+    parse: ({ body }) => ({ amount: parseAmount(body.match(new RegExp(`(${AMOUNT})`))?.[1]) }),
+  },
+
   // ---------- Achats (tu es acheteur) ----------
   {
     type: "purchase_ready_for_pickup",

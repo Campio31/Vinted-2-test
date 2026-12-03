@@ -263,7 +263,7 @@ export function guardDecision(row, local) {
 
 /** Étape de vente lisible. */
 export const SALE_STEP = { sold: 'Vendue', label_created: 'Bordereau créé', shipped: 'Colis déposé', awaiting_buyer_pickup: 'En attente du retrait par l\'acheteur', completed: 'Transaction finalisée' };
-export const EVENT_LABEL = { item_sold: 'Vente', shipping_label: 'Bordereau', parcel_dropped: 'Colis déposé', order_update: 'Commande mise à jour', sale_completed: 'Transaction finalisée', offer_received: 'Offre', favourited: 'Favori', new_message: 'Message', purchase_ready_for_pickup: 'Achat à retirer', avertissement: 'Avertissement' };
+export const EVENT_LABEL = { item_sold: 'Vente', shipping_label: 'Bordereau', parcel_dropped: 'Colis déposé', order_update: 'Commande mise à jour', sale_completed: 'Transaction finalisée', offer_received: 'Offre', favourited: 'Favori', new_message: 'Message', purchase_ready_for_pickup: 'Achat à retirer', payout: 'Virement vers ta banque', avertissement: 'Avertissement' };
 /** Adresse de réception. Base « @domaine.fr » (Cloudflare, adresse catch-all) → <inbox_id>@domaine.fr ; base « boite@domaine » (Postmark) → boite+<inbox_id>@domaine.
     Base vide = réception pas encore configurée. */
 export const inboxAddress = (base, inboxId) => { if (!base || !inboxId || base.indexOf('@') < 0) return ''; const [l, d] = base.split('@'); return (l ? l + '+' : '') + inboxId + '@' + d; };

@@ -71,6 +71,12 @@ test('favori', () => {
   expect(e.type).toBe('favourited'); expect(e.title).toBe('Chemise Brooks Brothers blanche Traditional Fit | Taille 17-34 | 100% coton'); expect(e.user).toBe('fan_du_style'); expect(e.price).toBe(20);
 });
 
+test('virement du porte-monnaie vers la banque : journalisé avec le montant, sans effet sur les annonces', () => {
+  const e = parseVintedEmail(mail('Le transfert bancaire est en cours', 'Bonjour, ton transfert de 48,50 € vers ton compte bancaire est en cours. Il peut prendre jusqu\'à 5 jours ouvrés.'));
+  expect(e.type).toBe('payout'); expect(e.amount).toBe(48.5);
+  expect(parseVintedEmail(mail('Le transfert bancaire est en cours', 'Ton transfert est en cours.')).amount).toBeNull();
+});
+
 test('favori, autre formulation : « a été mis en favori »', () => {
   const e = parseVintedEmail(mail('Ton article Short NFL Tennessee Titans bleu marine taille L | Sport / Training / Football US a été mis en favori',
     '12,00 € membre_test a ajouté ton article “Short NFL Tennessee Titans bleu marine taille L | Sport / Training / Football US” dans ses favoris !'));
