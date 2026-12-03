@@ -11,15 +11,18 @@ afterEach(() => { D.bilSet({ pf: '', cat: '', marque: '', prov: '', genre: '' })
 const secCard = k => document.querySelector(`#dsh h3[data-sec="${k}"]`)?.closest('.card');
 
 describe('Bilan : bénéfice net en haut, indicateur du mois, 6 graphiques par onglet', () => {
-  it('le bénéfice sur 90 jours n\'est plus en haut ; le score est au-dessus d\'un seul cadran d\'objectifs', () => {
+  it('v75 : chiffres clés en haut, puis le grand graphique avec, à sa droite, l\'objectif puis le score', () => {
     app.setCfg({ goal: 800, goalMode: 'net', goalCA: 0 }, true); app.renderDash();
     const box = document.getElementById('dsh'), hero = box.querySelector('.hero'), goal = box.querySelector('.gcard'), bmo = box.querySelector('.bmo'), sum = box.querySelector('.bsum');
     expect(goal).toBeTruthy(); expect(sum).toBeTruthy();
     /* les anciennes cartes de bénéfice net et de bénéfice du mois sont masquées : ce sont maintenant des indicateurs */
     expect(hero.style.display).toBe('none'); expect(bmo.style.display).toBe('none');
-    /* seules la carte « Aujourd'hui », la barre de personnalisation et le rappel peuvent précéder le score */
-    let el = sum.previousElementSibling; while (el) { expect(el.matches('.ap, .tdy, .dsa, .bnote, .hero')).toBe(true); el = el.previousElementSibling; }
-    expect(sum.nextElementSibling).toBe(goal);
+    /* les 6 chiffres clés, puis le grand graphique sur 12 mois ; l'objectif et le score sont à sa droite */
+    const hb = box.querySelector(':scope > .bhero.bt-g');
+    expect(hb.previousElementSibling.matches('.btiles.bt-g')).toBe(true);
+    expect(hb.querySelector(':scope > .bmain .mo').children).toHaveLength(12);
+    expect(goal.parentElement.matches('.bhero > .bside')).toBe(true);
+    expect(goal.nextElementSibling).toBe(sum);
     /* l'objectif du mois et les objectifs détaillés sont dans le même cadran */
     expect(goal.querySelector(':scope > .bobj')).toBeTruthy();
     app.setCfg({ goal: 0, goalMode: 'net', goalCA: 0 }, true);
@@ -29,7 +32,7 @@ describe('Bilan : bénéfice net en haut, indicateur du mois, 6 graphiques par o
     expect(sum.querySelector('svg')).toBeTruthy(); expect(sum.querySelector('svg text').textContent).toMatch(/^(\d+|—)$/);
     expect(sum.querySelector('[data-mrep]')).toBeTruthy();
     expect(sum.querySelectorAll('p')).toHaveLength(1);   /* une seule phrase, discrète */
-    expect(sum.style.background).toContain('gradient');
+    expect(sum.style.background).not.toContain('gradient');   /* v75 : plus de rose, couleurs du thème */
   });
   it('indicateur : ventes du mois − frais − prix d\'achat de tout le stock ajouté ce mois-ci', () => {
     const m = loc(), avant = E.monthProfit(app.P, m);

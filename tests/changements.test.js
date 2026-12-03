@@ -93,11 +93,13 @@ describe('Bilan : calendrier, trésorerie et bilan mensuel', () => {
     const card = h.closest('.card');
     const holder = [...card.children].find(el => el.contains(h));
     expect(holder.classList.contains('hd')).toBe(true);
-    /* les graphiques sont des vignettes : un toucher les ouvre en plein écran, la croix les referme */
+    /* v75 : les cartes sont à leur vraie taille ; ⤢ les ouvre en plein écran, la croix les referme */
     expect(card.classList.contains('bgr')).toBe(true);
     expect(card.parentElement.matches('.bgrid.bt-a')).toBe(true);
     expect(card.classList.contains('open')).toBe(false);
     card.click();
+    expect(card.classList.contains('open')).toBe(false);
+    card.querySelector('.bge').click();
     expect(card.classList.contains('open')).toBe(true);
     card.querySelector('.bgx').click();
     expect(card.classList.contains('open')).toBe(false);

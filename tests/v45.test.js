@@ -28,7 +28,7 @@ describe('v45 : Bilan', () => {
     nav.go('dash'); app.renderDash(); await tick(30);
     const box = $('dsh'), hero = box.querySelector('.hero'), sum = box.querySelector('.bsum');
     expect(hero).not.toBeNull(); expect(hero.style.display).toBe('none');
-    expect(sum.nextElementSibling.classList.contains('gcard')).toBe(true);
+    expect(box.querySelector('.bhero .bside .gcard').nextElementSibling).toBe(sum);   /* v75 : l'objectif puis le score, à droite du grand graphique */
     expect(hero.className).not.toMatch(/bt-[mas]/);
     app.setCfg({ goal: 0, goalMode: 'net', goalCA: 0 }, true);
   });
@@ -67,7 +67,7 @@ describe('v45 : compte en sélection', () => {
   });
 });
 describe('v47 : onglets du Bilan', () => {
-  it('les graphiques sont de petites vignettes sur 3 colonnes : un toucher les ouvre en plein écran', async () => {
+  it('v75 : les cartes sont à leur vraie taille ; le bouton ⤢ ou le titre les ouvre en plein écran', async () => {
     nav.go('dash'); app.renderDash(); await tick(30);
     const box = $('dsh');
     for (const k of ['m', 'a', 's']) {
@@ -81,6 +81,8 @@ describe('v47 : onglets du Bilan', () => {
     }
     const c = box.querySelectorAll('.bgrid.bt-m > .card.bgr')[1], key = c.dataset.bk;
     c.click();
+    expect(c.classList.contains('open')).toBe(false);
+    c.querySelector(':scope > .bge').click();
     expect(c.classList.contains('open')).toBe(true);
     /* plein écran : la feuille de style fixe la carte ouverte sur tout l'écran, avec sa croix */
     const css = document.getElementById('bt5css').textContent;
@@ -93,7 +95,7 @@ describe('v47 : onglets du Bilan', () => {
     $('dsh').querySelector('.bgrid.bt-m > .card.bgr.open .bgx').click();
     expect($('dsh').querySelectorAll('.bgrid.bt-m > .card.bgr.open')).toHaveLength(0);
     /* la touche Échap aussi */
-    $('dsh').querySelector('.bgrid.bt-m > .card.bgr').click();
+    $('dsh').querySelector('.bgrid.bt-m > .card.bgr > h3, .bgrid.bt-m > .card.bgr > .hd').click();
     expect($('dsh').querySelectorAll('.bgrid.bt-m > .card.bgr.open')).toHaveLength(1);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect($('dsh').querySelectorAll('.bgrid.bt-m > .card.bgr.open')).toHaveLength(0);

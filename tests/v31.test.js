@@ -70,8 +70,9 @@ describe('Bilan : toutes les cartes se replient', () => {
       const h = card.querySelector('h3[data-sec]');
       expect(h, k).toBeTruthy();
       expect(card.classList.contains('bgr'), k).toBe(true);
-      card.click();
+      card.querySelector('.bge').click();
       expect(card.classList.contains('open'), k).toBe(true);
+      card.querySelector('.bgx').click();
     }
   });
 });

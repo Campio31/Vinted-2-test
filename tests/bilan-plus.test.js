@@ -81,10 +81,10 @@ describe('Bilan : objectifs par indicateur', () => {
 });
 
 describe('Bilan : résumé en une phrase et rappel du rapport', () => {
-  it('le résumé est en haut, avant le bénéfice net, et dit où en est le mois', () => {
+  it('le résumé suit l\'objectif, à droite du grand graphique, et dit où en est le mois', () => {
     app.setCfg({ goal: 800, goalMode: 'net', goalCA: 0 }, true); app.renderDash(); const box = document.getElementById('dsh'), goal = box.querySelector('.gcard'), sum = box.querySelector('.bsum');
     expect(sum).toBeTruthy();
-    expect(sum.compareDocumentPosition(goal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(goal.compareDocumentPosition(sum) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); expect(sum.closest('.bhero .bside')).toBeTruthy();
     app.setCfg({ goal: 0, goalMode: 'net', goalCA: 0 }, true);
     expect(sum.querySelector('[data-mrep]')).toBeTruthy(); expect(X.summarySentence().length).toBeGreaterThan(15);
     expect(X.summarySentence()).not.toMatch(/undefined|NaN|\{[a-z]\}/);
@@ -123,7 +123,7 @@ describe('Analyse de chaque ballot', () => {
   it('un ballot inconnu ne renvoie rien ; la fiche s\'ouvre depuis le Bilan', () => {
     expect(X.ballotDetail('nope')).toBeNull(); faire(); app.renderDash();
     const row = document.querySelector('#dsh [data-ballot="Ballot test"]'); expect(row).toBeTruthy();
-    const carte = row.closest('.bgr'); expect(carte.classList.contains('open')).toBe(false); carte.click();   /* d'abord on agrandit la vignette */
+    const carte = row.closest('.bgr'); expect(carte.classList.contains('open')).toBe(false); carte.querySelector('.bge').click();   /* la carte est à sa vraie taille ; ⤢ l'agrandit */
     expect(carte.classList.contains('open')).toBe(true); row.click();
     const s = document.getElementById('shc'); expect(s.textContent).toContain('Ballot test'); expect(s.querySelectorAll('.card').length).toBeGreaterThanOrEqual(3);
   });
@@ -185,12 +185,13 @@ function faireBallot() {
 }
 
 describe('Général : couleur de l\'onglet et objectifs mieux présentés', () => {
-  it('Général n\'a plus de fond noir : cadran clair rose poudré, texte prune', () => {
+  it('v75 : Vue d\'ensemble sobre, sans rose, aux couleurs du thème', () => {
     app.renderDash();
     const css = document.getElementById('bt5css').textContent;
-    expect(css).toContain('#dsh[data-bt="g"] .gcard{background:linear-gradient(135deg,#FFF7F9,#FBEAF0);color:#3B1F2B');
+    expect(css).not.toMatch(/FBEAF0|FCE7F0|F1D5DF/);
     expect(css).not.toContain('--hero:#C9235F');
-    expect(css).toContain('.gcard>.bobj');
+    expect(css).toContain('.bside');
+    expect(document.querySelector('#dsh .bsum').getAttribute('style')).not.toMatch(/FBEAF0|FFF7F9/);
   });
   it('chaque objectif détaillé a son anneau, sa valeur et son état', () => {
     app.setCfg({ objx: { ventes: 10, marge: 50, delai: 30 } }, true); app.renderDash();

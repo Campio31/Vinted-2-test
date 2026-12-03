@@ -2901,3 +2901,8 @@ K('À faire · Vente','To do · Sales','Da fare · Vendite','Por hacer · Ventas
 K('À faire · Bilan','To do · Overview','Da fare · Bilancio','Por hacer · Balance','Zu erledigen · Bilanz');
 K('Tutoriel, indicateurs du Bilan et rappels.','Tutorial, Overview indicators and reminders.','Tutorial, indicatori del Bilancio e promemoria.','Tutorial, indicadores del Balance y recordatorios.','Tutorial, Kennzahlen der Bilanz und Erinnerungen.');
 K('Le premier bouton des outils de Stock, Vente et Bilan : les tâches de l\'onglet, avec leur nombre. Glisse une tâche vers la droite pour la faire, vers la gauche pour la reporter.','The first tool button in Stock, Sales and Overview: the tasks for that tab, with their count. Swipe a task right to do it, left to postpone it.','Il primo pulsante degli strumenti di Stock, Vendite e Bilancio: le attività della scheda, con il loro numero. Scorri un\'attività a destra per farla, a sinistra per rimandarla.','El primer botón de herramientas de Stock, Ventas y Balance: las tareas de la pestaña, con su número. Desliza una tarea a la derecha para hacerla, a la izquierda para aplazarla.','Die erste Werkzeugtaste in Bestand, Verkauf und Bilanz: die Aufgaben des Tabs mit ihrer Anzahl. Wische eine Aufgabe nach rechts zum Erledigen, nach links zum Verschieben.');
+
+K('Agrandir','Expand','Ingrandisci','Ampliar','Vergrößern');
+K('Chiffre d\'affaires et bénéfice','Revenue and profit','Fatturato e utile','Facturación y beneficio','Umsatz und Gewinn');
+K('Les 12 derniers mois, par mois de vente','The last 12 months, by month of sale','Gli ultimi 12 mesi, per mese di vendita','Los últimos 12 meses, por mes de venta','Die letzten 12 Monate, nach Verkaufsmonat');
+K('Vue d\'ensemble','Summary','Panoramica','Resumen','Übersicht');

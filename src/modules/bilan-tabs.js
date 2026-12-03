@@ -11,38 +11,49 @@ import './bilan-plus.js';
    Général garde le bénéfice net (avec le bénéfice du mois, stock acheté compris), les objectifs et le résumé, sur le fond rose de l'onglet.
    Finance, Activité et Stock montrent 6 indicateurs clés avec une flèche de hausse ou de baisse, puis leurs graphiques en petites vignettes rangées comme les indicateurs :
    un toucher agrandit un graphique, un toucher sur son titre le referme. Le dernier onglet et les graphiques ouverts sont retenus. */
-const TABS = [['g', 'Général'], ['m', 'Finance'], ['a', 'Activité'], ['s', 'Stock']];
+/* v75 (proposition A, « tableau de bord pro ») : onglets soulignés et sobres, période en un seul bouton segmenté, 6 chiffres clés comparés
+   à la période d'avant, sur la Vue d'ensemble un grand graphique sur 12 mois à côté de l'objectif, et des cartes à leur vraie taille
+   (plus de vignettes réduites). Le bouton ⤢ d'une carte (ou son titre) l'ouvre en plein écran. Sur téléphone : tout sur une colonne, chiffres sur deux. */
+const TABS = [['g', 'Vue d\'ensemble'], ['m', 'Finance'], ['a', 'Activité'], ['s', 'Stock']];
 const TAB_IDS = TABS.map(x => x[0]);
-/* couleurs : [fond de l'onglet, texte, fond de l'onglet choisi] */
-const COLORS = { g: ['#FCE7F0', '#99224F', '#D6336C'] };
 (() => {
   const css = TAB_IDS.map(x => `#dsh[data-bt="${x}"]>${TAB_IDS.filter(o => o !== x).map(o => `.bt-${o}`).join(`,#dsh[data-bt="${x}"]>`)}{display:none!important}`).join('')
-    + Object.entries(COLORS).map(([k, c]) => `.btabs .chip[data-bt="${k}"]{color:${c[1]};background:${c[0]}}.btabs .chip.on[data-bt="${k}"]{background:${c[2]};color:#fff}#dsh[data-bt="${k}"]{--bt:${c[2]}}.bchips.bt-${k} .chip.on{background:${c[2]};border-color:${c[2]};color:#fff}`).join('')
-    + '.btiles.bt-g .bkt{background:#FBEAF0;color:#5C2339}'
-    /* Général : fond clair rose poudré et texte prune (plus de fond noir). L'objectif du mois et les objectifs détaillés forment un seul cadran. */
-    + '#dsh[data-bt="g"] .gcard{background:linear-gradient(135deg,#FFF7F9,#FBEAF0);color:#3B1F2B;border:1px solid #F1D5DF}#dsh[data-bt="g"] .gcard .gh2 button{color:#A8345A}'
-    + '#dsh[data-bt="g"] .gcard .gau .gtr{stroke:#EBD3DC}#dsh[data-bt="g"] .gcard .gau .gnd{stroke:#3B1F2B}#dsh[data-bt="g"] .gcard .gau .gnd0{fill:#3B1F2B}#dsh[data-bt="g"] .gcard .gau .gfg.gc-g{stroke:#2E9E6B}#dsh[data-bt="g"] .gcard .gau .gfg.gc-o{stroke:#E07B12}#dsh[data-bt="g"] .gcard .gau .gfg.gc-r{stroke:#D64545}#dsh[data-bt="g"] .gcard .gau .gpjarc{stroke:#B48AA0}'
-    + '#dsh[data-bt="g"] .gcard .gau .gpc.gc-g{color:#1F7A55}#dsh[data-bt="g"] .gcard .gau .gpc.gc-o{color:#B85F0A}#dsh[data-bt="g"] .gcard .gau .gst.up{background:#DDF3EA;color:#146B4C}#dsh[data-bt="g"] .gcard .gau .gst.dn{background:#FBE3D2;color:#9A4A12}#dsh[data-bt="g"] .gcard .gau .gov{color:#9A6A12}#dsh[data-bt="g"] .gcard .gau .gov2{stroke:#D9A441}'
-    + '#dsh[data-bt="g"] .gcard .gc-pj{color:#7A4A8C}#dsh[data-bt="g"] .gcard .gpj .pjd{background:#9B7BB0}#dsh[data-bt="g"] .gcard .hint,#dsh[data-bt="g"] .gcard small{color:#8C6B77}'
-    + '.gcard>.bobj{background:none!important;border:0!important;border-radius:0!important;padding:14px 0 0!important;margin:16px 0 0!important;border-top:1px solid #F1D5DF!important}'
-    /* Finance, Activité, Stock : graphiques en vignettes sur 3 colonnes, comme les indicateurs ; un toucher les agrandit */
-    + '#dsh>.bgrid,#dsh>.btiles{grid-column:1/-1;max-width:640px}.bgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px;align-items:start}'
-    + '.bgrid>.card.bgr{margin:0;min-width:0;border-top:3px solid var(--bt);cursor:pointer;position:relative}'
-    + '.bgrid>.card.bgr:not(.open){padding:8px;height:132px;overflow:hidden;border-radius:14px}.bgrid>.card.bgr:not(.open) h3{font-size:12px;line-height:1.2;margin:0 0 6px;max-height:29px;overflow:hidden}'
-    + '.bgrid>.card.bgr:not(.open) .hd::after,.bgrid>.card.bgr:not(.open) h3::after,.bgrid>.card.bgr:not(.open) h3::before{display:none!important}.bgr:not(.open) .sub,.bgr:not(.open) .calh .ib{display:none!important}'
-    + '.bgrid>.card.bgr:not(.open)>.bgv{width:333.33%;transform:scale(.3);transform-origin:0 0;pointer-events:none}'
-    /* un graphique ouvert prend tout l'écran ; la croix, la touche Échap ou un nouveau toucher sur la vignette le referment */
+    /* onglets soulignés */
+    + '.bt5{display:flex;gap:2px;overflow-x:auto;width:100%;margin:0 0 12px;scrollbar-width:none;border-bottom:1px solid var(--line)}.bt5::-webkit-scrollbar{display:none}'
+    + '.bt5 .chip{flex:0 0 auto;white-space:nowrap;min-height:44px;padding:0 12px;font-size:14px;font-weight:600;background:none!important;border:0!important;border-radius:0!important;border-bottom:2px solid transparent!important;margin:0 0 -1px;color:var(--mute)!important;box-shadow:none!important}'
+    + '.bt5 .chip.on{color:var(--ink)!important;border-bottom-color:var(--ink)!important}'
+    /* période : un bouton segmenté, puis Filtres */
+    + '.bflt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin:0 0 4px}'
+    + '.bseg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}.bseg .chip{margin:0!important;border:0!important;background:none!important;min-height:36px;padding:0 14px;border-radius:9px!important;color:var(--mute)!important;font-weight:600;box-shadow:none}'
+    + '.bseg .chip.on{background:var(--card)!important;color:var(--ink)!important;box-shadow:0 1px 3px rgba(0,0,0,.12)}'
+    /* chiffres clés : libellé, valeur, évolution */
+    + '#dsh>.btiles{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 14px}'
+    + '#dsh .btiles .bkt{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line);border-radius:14px;padding:12px 14px;gap:4px}'
+    + '#dsh .btiles .bkt span{font-size:12.5px;font-weight:500;color:var(--mute)}#dsh .btiles .bkt b{font-size:22px;font-weight:800}'
+    + '#dsh .btiles .bka{display:inline-flex;align-self:flex-start;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--soft);color:var(--mute);opacity:1;min-height:0}'
+    + '#dsh .btiles .bka.ok{background:#E3F4EA;color:#17663C}#dsh .btiles .bka.ko{background:#FCE8E6;color:#A8231B}#dsh .btiles .bka:not(.up):not(.dn):not(.eq){visibility:hidden}'
+    + ':root[data-theme="dark"] #dsh .btiles .bka.ok{background:#173B2A;color:#7FD8A8}:root[data-theme="dark"] #dsh .btiles .bka.ko{background:#3D1B1A;color:#F49A93}'
+    /* Vue d'ensemble : grand graphique sur 12 mois et objectif côte à côte */
+    + '#dsh>.bhero{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0 0 14px}.bhero>.card{margin:0}.bmain .mo{height:200px}.bside{display:flex;flex-direction:column;gap:12px;min-width:0}.bside>.card{margin:0!important}'
+    + '#dsh .btiles .bkt span{margin:0 0 4px}#dsh [data-allsec]{display:none}'
+    + '@media(max-width:600px){.bmain .mo b{display:none}.bmain .mo{gap:3px}.bmain .mo>div{font-size:9.5px}#dsh .btiles .bkt{padding:10px 12px;gap:2px}#dsh .btiles .bkt b{font-size:19px}#dsh .btiles .bkt span{font-size:12px;margin:0 0 3px}}'
+    /* cartes à leur vraie taille, une colonne sur téléphone */
+    + '#dsh>.bgrid{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0 0 14px;align-items:start}'
+    + '.bgrid>.card.bgr{margin:0;min-width:0;position:relative;border-radius:16px}.bgrid>.card.bgr:not(.open){padding:16px}'
+    + '.bgr .hd::after,.bgr h3::after,.bgr h3::before{display:none!important}.bgr>h3,.bgr>.hd,.bgr>.calh{padding-right:40px;cursor:pointer}'
+    + '.bge{position:absolute;top:10px;right:10px;width:36px;height:36px;border:0;border-radius:10px;background:none;color:var(--mute);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}.bge svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.bge:hover{background:var(--soft);color:var(--ink)}.bgr.open>.bge{display:none}'
+    /* une carte ouverte prend tout l'écran ; la croix ou la touche Échap la referment */
     + '.bgrid>.card.bgr.open{position:fixed;inset:0;z-index:75;margin:0!important;border:0;border-radius:0;overflow:auto;padding:max(18px,env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));background:var(--card,#fff);cursor:default;box-shadow:none;max-height:none;height:auto;grid-column:auto}'
     + '.bgx{display:none;align-items:center;justify-content:center;width:42px;height:42px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);font-size:24px;line-height:1;cursor:pointer}.bgr.open>.bgx{display:flex;position:fixed;top:calc(10px + env(safe-area-inset-top));right:14px;z-index:2}'
-    + '.bgr.open .hd::after,.bgr.open h3::after,.bgr.open h3::before{display:none!important}.bgr.open>h3,.bgr.open>.hd{padding-right:52px}.bgr.open .mo{height:min(52vh,380px)}.bgr.open svg{max-width:760px}.bgr.open>.bgv{max-width:900px}'
-    + '.bt5{display:flex;gap:4px;overflow-x:auto;width:100%;margin:0 0 6px;scrollbar-width:none}.bt5::-webkit-scrollbar{display:none}.bt5 .chip{flex:1 0 auto;white-space:nowrap;min-height:44px;padding:0 9px;font-size:13px}'
-    + '.bflt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}'
-    /* v74 : sur ordinateur, le Bilan prend toute la largeur : les 6 indicateurs sur une ligne, des graphiques plus grands et lisibles (réduits d'un tiers au lieu de 70 %) */
-    + '@media(min-width:900px){#app:has(#v-dash.on){max-width:1480px}#dsh>.bgrid,#dsh>.btiles{max-width:none}#dsh>.btiles{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 16px}'
-    + '#dsh>.btiles .bkt{padding:14px 14px}#dsh>.bgrid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;margin:0 0 18px}'
-    + '.bgrid>.card.bgr:not(.open){padding:14px;height:300px;border-radius:16px}.bgrid>.card.bgr:not(.open) h3{font-size:15px;max-height:38px;margin:0 0 8px}'
-    + '.bgrid>.card.bgr:not(.open)>.bgv{width:153.85%;transform:scale(.65)}.bgrid>.card.bgr:hover:not(.open){box-shadow:0 4px 16px rgba(0,0,0,.08)}'
-    + '.bgrid>.card.bgr.open{left:248px;padding:24px 32px}.bt5 .chip{min-height:42px;font-size:14px}}';
+    + '.bgr.open>h3,.bgr.open>.hd{padding-right:52px}.bgr.open .mo{height:min(52vh,380px)}.bgr.open svg{max-width:760px}.bgr.open>.bgv{max-width:900px}'
+    + '@media(min-width:700px){#dsh>.bgrid{grid-template-columns:repeat(2,minmax(0,1fr))}#dsh>.btiles{grid-template-columns:repeat(3,minmax(0,1fr))}}'
+    /* ordinateur : toute la largeur, onglets et période sur une ligne, 6 chiffres sur une ligne, 3 colonnes de cartes */
+    + '@media(min-width:900px){#app:has(#v-dash.on){max-width:1480px}#per:has(.btabs){display:flex;align-items:flex-end;gap:16px;border-bottom:1px solid var(--line);margin-bottom:18px}'
+    + '#per .btabs{flex:1;border:0;margin:0}#per .bflt{width:auto;flex:none;margin:0 0 6px;flex-wrap:nowrap}'
+    + '#dsh>.btiles{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:0 0 16px}#dsh .btiles .bkt{padding:16px}#dsh .btiles .bkt b{font-size:26px}'
+    + '#dsh>.bhero{grid-template-columns:minmax(0,2fr) minmax(320px,1fr);gap:14px;margin:0 0 16px}#dsh>.bhero.solo{grid-template-columns:minmax(0,1fr)}.bmain .mo{height:260px}'
+    + '#dsh>.bgrid{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;margin:0 0 18px}.bgrid>.card.bgr:not(.open){padding:18px 20px}'
+    + '.bgrid>.card.bgr.open{left:248px;padding:24px 32px}}';
   if (typeof document !== 'undefined' && !document.getElementById('bt5css')) { const s = document.createElement('style'); s.id = 'bt5css'; s.textContent = css; document.head.appendChild(s); }
 })();
 const BY_TOOL = { treso: 'm', rapport: 'm', fisc: 'm', calcom: 'a', defis: 'a' };
@@ -50,7 +61,7 @@ const BY_CK = { seuil: 'm', cohorte: 's', fourn: 's', live: 'a', planning: 'a' }
 const BY_SEC = { 'Ventes': 'a', 'Dépenses': 'm', 'Stock actuel': 's', 'Six derniers mois': 'm', 'Par plateforme': 'm', 'Par compte': 'm', 'Par catégorie': 'a', 'Meilleures marques': 'a', 'Provenance': 's', 'Retours': 'a', 'Analyse par ballot': 's',
   'D\'où vient chaque euro': 'm', 'Marge par mois': 'm', 'Bénéfice cumulé du mois': 'm', 'Ventes par jour de semaine': 'a', 'Ventes semaine par semaine': 'a', 'Ancienneté du stock': 's', 'Valeur du stock par catégorie': 's', 'Entrées et sorties par mois': 's', 'Comparer deux périodes': 'm', 'Saisonnalité': 'm',
   'Évolution du score': 'g', 'Chiffre d\'affaires par plateforme': 'g', 'Objectifs mois par mois': 'g' };
-const FIXED = el => el.matches('.ap, .dsa, .gcard, .hero, .bmo, .bobj, .bsum, .bnote, .empty, .btabs, .btiles, .bchips, [data-ck="today"], button.btn');
+const FIXED = el => el.matches('.ap, .dsa, .gcard, .hero, .bhero, .bmain, .bmo, .bobj, .bsum, .bnote, .empty, .btabs, .btiles, .bchips, [data-ck="today"], button.btn');
 
 export const tabOf = el => {
   if (el.matches('.tdy, .bnote, [data-ck="today"]')) return 'g';
@@ -72,14 +83,17 @@ function vignette(el) {
   const h = el.querySelector('h3'), head = h ? (h.parentElement === el ? h : (h.closest('.calh') || h)) : null, wrap = document.createElement('div'); wrap.className = 'bgv';
   [...el.childNodes].forEach(n => { if (n !== head) wrap.appendChild(n); }); el.appendChild(wrap);
   const x = document.createElement('button'); x.type = 'button'; x.className = 'bgx'; x.textContent = '×'; x.setAttribute('aria-label', t('Fermer')); el.insertBefore(x, el.firstChild);
-  const open = OPEN.has(el.dataset.bk); el.classList.toggle('open', open); el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-expanded', String(open));
+  /* v75 : la carte est à sa vraie taille ; le bouton ⤢ l'agrandit en plein écran */
+  const g = document.createElement('button'); g.type = 'button'; g.className = 'bge'; g.title = t('Agrandir'); g.setAttribute('aria-label', t('Agrandir'));
+  g.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>'; el.insertBefore(g, x.nextSibling);
+  const open = OPEN.has(el.dataset.bk); el.classList.toggle('open', open); g.setAttribute('aria-expanded', String(open));
 }
-/** Ouvre une vignette en plein écran, ou la referme. */
+/** Ouvre une carte en plein écran, ou la referme. */
 function basculer(el, on) {
-  el.classList.toggle('open', on); el.setAttribute('aria-expanded', String(on));
+  el.classList.toggle('open', on); const g = el.querySelector(':scope > .bge'); if (g) g.setAttribute('aria-expanded', String(on));
   if (on) OPEN.add(el.dataset.bk); else OPEN.delete(el.dataset.bk);
 }
-const toutFermer = () => { OPEN.clear(); document.querySelectorAll('.bgrid > .card.bgr.open').forEach(c => { c.classList.remove('open'); c.setAttribute('aria-expanded', 'false'); }); };
+const toutFermer = () => { OPEN.clear(); document.querySelectorAll('.bgrid > .card.bgr.open').forEach(c => basculer(c, false)); };
 
 /* ---- flèches : la période du Bilan face à la période d'avant, de même durée (30 jours si « Tout ») ---- */
 function windows() {
@@ -175,7 +189,14 @@ const TILE_IDS = {
   a: ['a-online', 'a-ecoul', 'a-delai', 'a-pf', 'a-rapide', 'a-jour'],
   s: ['s-immo', 's-age', 's-mois', 's-net', 's-catdom', 's-60'],
 };
-const tilesHTML = k => `<div class="btiles bt-${k}">${tilesOf(k).map(([v, l, tool, ar], i) => `<button type="button" class="bkt" data-tile="${TILE_IDS[k][i]}" data-tab="${k}" data-i="${i}">${ar}<b>${v}</b><span>${l}</span></button>`).join('')}</div>`;
+/* v75 : la valeur, son libellé (« 14 € de frais de vente »), puis l'évolution face à la période d'avant */
+const tilesHTML = k => `<div class="btiles bt-${k}">${tilesOf(k).map(([v, l, tool, ar], i) => `<button type="button" class="bkt" data-tile="${TILE_IDS[k][i]}" data-tab="${k}" data-i="${i}" title="${esc(t('face à la période d\'avant'))}"><b>${v}</b><span>${l}</span>${ar}</button>`).join('')}</div>`;
+
+/** Vue d'ensemble : le grand graphique, chiffre d'affaires et bénéfice net des 12 derniers mois (filtres du Bilan appliqués). */
+function mainChartHTML() {
+  const L = app.P.filter(bilOk), cols = monthsBack(12).map(m => { const S = stats(soldInM(L, m)); return { a: S.ca, b: Math.max(0, S.ben), l: mShort(m), tag: S.n ? eurR(S.ben) : '' }; });
+  return `<div class="card bmain"><h3>${t('Chiffre d\'affaires et bénéfice')}</h3><p class="sub">${t('Les 12 derniers mois, par mois de vente')}</p>${barsHTML(cols, `<div class="lgd"><span>${t('Chiffre d\'affaires')}</span><span class="p">${t('Bénéfice net')}</span></div>`)}</div>`;
+}
 
 /* ---- détail d'un indicateur : sa valeur, son évolution sur 6 mois, comment il est calculé, et l'outil lié s'il y en a un ---- */
 const endOf = m => { const e = m + '-' + String(dim(m)).padStart(2, '0'); return e > today() ? today() : e; };
@@ -268,9 +289,23 @@ app.renderDash = function () {
     const grid = document.createElement('div'); grid.className = 'bgrid bt-' + k; L[0].before(grid);
     L.forEach(el => { vignette(el); grid.appendChild(el); });
   });
-  /* les onglets prennent la place des filtres, qui passent dans une ligne juste dessous */
+  /* v75 : Vue d'ensemble = chiffres clés tout en haut (sous le rappel du rapport), puis le grand graphique et l'objectif côte à côte */
+  const tg = box.querySelector(':scope > .btiles.bt-g');
+  if (tg) {
+    const note = box.querySelector(':scope > .bnote'); if (note) note.after(tg); else box.prepend(tg);
+    tg.insertAdjacentHTML('afterend', `<div class="bhero bt-g">${mainChartHTML()}</div>`);
+    /* à droite du graphique : l'objectif (cadran et objectifs détaillés), puis le score du mois */
+    const hb = tg.nextElementSibling, side = document.createElement('div'); side.className = 'bside';
+    [goal || bobj, bsum].filter(Boolean).forEach(el => { TAB_IDS.forEach(k => el.classList.remove('bt-' + k)); side.appendChild(el); });
+    if (side.children.length) hb.appendChild(side); else hb.classList.add('solo');
+  }
+  /* les onglets prennent la place des filtres ; la période devient un seul bouton segmenté, suivi de Filtres */
   const shown = shownTabs(), per = $('per'); if (!shown.some(x => x[0] === tab)) tab = 'g';
-  if (per) { per.innerHTML = barHTML(shown) + '<div class="bflt">' + per.innerHTML + '</div>'; per.dataset.bt = tab; const on = per.querySelector('.btabs .chip.on'); if (on && typeof on.scrollIntoView === 'function') on.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  if (per) {
+    per.innerHTML = barHTML(shown) + '<div class="bflt">' + per.innerHTML + '</div>';
+    const ps = [...per.querySelectorAll('.bflt > [data-p]')];
+    if (ps.length) { const sg = document.createElement('span'); sg.className = 'bseg'; sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', t('Période')); ps[0].before(sg); ps.forEach(b => sg.appendChild(b)); }
+    per.dataset.bt = tab; const on = per.querySelector('.btabs .chip.on'); if (on && typeof on.scrollIntoView === 'function') on.scrollIntoView({ inline: 'center', block: 'nearest' }); }
   box.dataset.bt = tab;
 };
 
@@ -286,13 +321,11 @@ $('per').addEventListener('click', e => { const b = e.target.closest('.btabs [da
    Écouteur en phase de capture : il passe avant le repli des sections du Bilan. */
 $('dsh').addEventListener('click', e => {
   const el = e.target.closest('.bgrid > .card.bgr'); if (!el) return;
-  if (!el.classList.contains('open')) { basculer(el, true); e.stopPropagation(); return; }
-  if (e.target.closest('.bgx')) { basculer(el, false); e.stopPropagation(); }
+  if (e.target.closest('.bgx')) { basculer(el, false); e.stopPropagation(); return; }
+  /* v75 : le bouton ⤢ ou le titre de la carte l'ouvrent ; le reste de la carte (listes, boutons, menus) garde son rôle */
+  const h = e.target.closest('h3, .hd, .calh'), onHead = h && el.contains(h) && !h.closest('.bgv') && !e.target.closest('button:not(.bge), select, input, a');
+  if (e.target.closest('.bge') || onHead) { if (!el.classList.contains('open')) basculer(el, true); e.stopPropagation(); }
 }, true);
 /* Échap ferme le graphique ; changer d'écran aussi */
 document.addEventListener('keydown', e => { if (e.key === 'Escape') toutFermer(); });
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-v]')) toutFermer(); });
-$('dsh').addEventListener('keydown', e => {
-  if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches || !e.target.matches('.bgrid > .card.bgr')) return;
-  e.preventDefault(); basculer(e.target, !e.target.classList.contains('open'));
-});
