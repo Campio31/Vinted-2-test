@@ -2993,3 +2993,12 @@ K('Les pièces achetées à {k} gardent le plus de marge : achètes-en davantage
 K('Vends au moins 2 pièces d\'un même lieu pour comparer.','Sell at least 2 items from the same place to compare.','Vendi almeno 2 capi dello stesso luogo per confrontare.','Vende al menos 2 prendas del mismo lugar para comparar.','Verkaufe mindestens 2 Artikel vom selben Ort, um zu vergleichen.');
 K('Aucune pièce n\'a 60 jours et plus : ton stock tourne bien.','No item is 60 days old or more: your stock is moving well.','Nessun capo ha 60 giorni o più: il tuo magazzino gira bene.','Ninguna prenda tiene 60 días o más: tu stock se mueve bien.','Kein Artikel ist 60 Tage oder älter: dein Bestand dreht sich gut.');
 K('pièce qui stagne','item stalling','capo fermo','prenda estancada','Artikel stockt');
+K('Carte de l\'année','Year map','Mappa dell\'anno','Mapa del año','Jahreskarte');
+K('Chaque case est un jour de {y}. Plus elle est foncée, plus tu as vendu ce jour-là.','Each square is a day of {y}. The darker it is, the more you sold that day.','Ogni casella è un giorno del {y}. Più è scura, più hai venduto quel giorno.','Cada casilla es un día de {y}. Cuanto más oscura, más vendiste ese día.','Jedes Kästchen ist ein Tag in {y}. Je dunkler, desto mehr hast du an dem Tag verkauft.');
+K('jours avec au moins une vente','days with at least one sale','giorni con almeno una vendita','días con al menos una venta','Tage mit mindestens einem Verkauf');
+K('Moins','Less','Meno','Menos','Weniger');
+K('Plus','More','Più','Más','Mehr');
+K('Ta meilleure semaine : celle du {d}, avec {v}.','Your best week: the one starting {d}, with {v}.','La tua settimana migliore: quella del {d}, con {v}.','Tu mejor semana: la del {d}, con {v}.','Deine beste Woche: die ab dem {d}, mit {v}.');
+K('Plus longue série : {n} jours d\'affilée avec une vente.','Longest streak: {n} days in a row with a sale.','Serie più lunga: {n} giorni di fila con una vendita.','Racha más larga: {n} días seguidos con una venta.','Längste Serie: {n} Tage am Stück mit einem Verkauf.');
+K('Pas encore de vente cette année.','No sales yet this year.','Ancora nessuna vendita quest\'anno.','Aún no hay ventas este año.','Noch keine Verkäufe in diesem Jahr.');
+K('Pas encore deux jours d\'affilée avec une vente.','Never two days in a row with a sale yet.','Ancora mai due giorni di fila con una vendita.','Aún no hay dos días seguidos con una venta.','Noch nie zwei Tage am Stück mit einem Verkauf.');

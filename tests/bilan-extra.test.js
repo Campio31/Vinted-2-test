@@ -193,7 +193,7 @@ describe('Bilan : les indicateurs choisis', () => {
   });
   it('v78 : Vue d\'ensemble = calendrier ; plateformes réunies dans Finance ; score et objectifs mois par mois dans En cours', () => {
     app.renderDash(); const cards = [...document.querySelectorAll('#dsh .bgrid.bt-g > .card.bgr')].map(c => c.dataset.bk);
-    expect(cards).toEqual(['Ventes']);
+    expect(cards).toEqual(['Ventes', 'Carte de l\'année']);   /* v81 : carte de l'année à côté du calendrier */
     const pf = document.querySelector('#dsh .bgrid.bt-m [data-bk="Par plateforme"]'); expect(pf.querySelector('svg circle.arc')).toBeTruthy();
     expect(pf.querySelectorAll('.pgr[data-dg^="canal|"]').length).toBeGreaterThan(0); expect(pf.querySelector('.pgr .pgv u.p')).toBeTruthy();
     expect(document.querySelector('#dsh [data-bk="Chiffre d\'affaires par plateforme"]')).toBeNull();
