@@ -56,7 +56,7 @@ const saleRow = p => { const pr = profit(p); return `<button type="button" class
 const stockRow = p => `<button type="button" class="li" data-id="${esc(p.id)}"><div class="m"><b>${esc(title(p))}</b><small>${esc([tv(p.cat), p.taille, t('{n} j en stock', { n: age(p) })].filter(Boolean).join(' · '))}</small></div><div class="p">${eur(p.achat || 0)}<small>${t('prix d\'achat')}</small></div></button>`;
 const box = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
 const inPer = p => { const r = bilRange(); return (!r.from || (p.dv || '') >= r.from) && (!r.to || (p.dv || '') <= r.to); };
-const field = (p, f) => (f === 'canal' ? p.canal || 'Vinted' : f === 'wd' ? String((new Date(p.dv + 'T12:00:00').getDay() + 6) % 7) : String(p[f] || ''));
+const field = (p, f) => (f === 'canal' ? p.canal || 'Vinted' : f === 'cpt' ? ((app.compteOf && app.compteOf(p)) || {}).id || '' : f === 'wd' ? String((new Date(p.dv + 'T12:00:00').getDay() + 6) % 7) : String(p[f] || ''));
 
 /** Ouvre la fiche de détail d'un élément de graphique (voir les attributs plus haut). Renvoie false s'il n'y a rien à ouvrir. */
 export function openDetail(el) {
@@ -67,7 +67,7 @@ export function openDetail(el) {
     if (a.slice(8) === '01' && a.slice(0, 7) === b.slice(0, 7)) month = a.slice(0, 7);
   } else if (el.dataset.dg) {
     const [f, v] = el.dataset.dg.split('|');
-    L = app.P.filter(p => sold(p) && bilOk(p) && ok(p.dv) && inPer(p) && field(p, f) === v); head = f === 'wd' ? WD(+v) : tv(v); sub = bilRange().lbl;
+    L = app.P.filter(p => sold(p) && bilOk(p) && ok(p.dv) && inPer(p) && field(p, f) === v); head = f === 'wd' ? WD(+v) : f === 'cpt' ? ((app.comptes ? app.comptes() : []).find(c => c.id === v) || {}).n || v : tv(v); sub = bilRange().lbl;
   } else if (el.dataset.ds) {
     const [f, v] = el.dataset.ds.split('|'); stock = true;
     const A = app.P.filter(p => avail(p) && bilOk(p));
@@ -122,7 +122,7 @@ if (typeof document !== 'undefined') {
     /* légende : masquer ou réafficher une série des graphiques en barres */
     const s = e.target && e.target.closest ? e.target.closest('.lgd span') : null; if (!s || !s.closest(ROOT)) return;
     const card = s.closest('.card'); if (!card || !card.querySelector('.mo .pair')) return;
-    const k = s.classList.contains('p') ? 'p' : 'c', off = card.classList.toggle('hide-' + k); s.classList.toggle('off', off);
+    const k = s.classList.contains('p') ? 'p' : s.classList.contains('s') ? 's' : 'c', off = card.classList.toggle('hide-' + k); s.classList.toggle('off', off);
   });
   addEventListener('scroll', () => { if (cur) hideTip(); }, true);
 }

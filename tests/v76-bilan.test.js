@@ -41,7 +41,7 @@ describe('v76 : graphiques interactifs', () => {
     col.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect($('sheet').hidden).toBe(false); expect($('shc').querySelector('.dkp')).not.toBeNull(); expect($('shc').querySelector('#dt_flt')).not.toBeNull();
     $('sheet').hidden = true;
-    const pf = document.querySelector('#dsh .pfr[data-dg^="canal|"]'); expect(pf).not.toBeNull();
+    const pf = document.querySelector('#dsh .pgr[data-dg^="canal|"]'); expect(pf).not.toBeNull();
     pf.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect($('sheet').hidden).toBe(false); expect($('shc').querySelectorAll('.li[data-id]').length).toBeGreaterThan(0);
     $('sheet').hidden = true;

@@ -33,10 +33,12 @@ describe('v43 : outils, corbeille, Bilan', () => {
   it('les trois premiers des catégories et des marques sont en or, argent, bronze', async () => {
     app.period = 0; app.renderDash(); await tick(30);
     const card = t => [...$('dsh').querySelectorAll('.card')].find(c => (c.querySelector('h3') || {}).textContent === t);
-    for (const titre of ['Par catégorie', 'Meilleures marques']) {
-      const c = card(I18N.lang === 'fr' ? titre : t(titre));
-      expect(c, titre).toBeTruthy();
-      const rows = [...c.querySelectorAll('.hb')];
+    /* v80 : « Ce qui se vend » remplace « Par catégorie » et « Meilleures marques » : classement par catégorie, marque ou taille */
+    for (const by of ['cat', 'marque']) {
+      localStorage.setItem('csvBy', JSON.stringify(by)); app.renderDash();
+      const c = card(I18N.lang === 'fr' ? 'Ce qui se vend' : t('Ce qui se vend'));
+      expect(c, by).toBeTruthy(); expect(c.querySelector(`[data-csv="${by}"]`).classList.contains('on')).toBe(true);
+      const rows = [...c.querySelectorAll('.svr:not(.sh)')];
       expect(rows[0].classList.contains('md-gold')).toBe(true);
       if (rows[1]) expect(rows[1].classList.contains('md-silver')).toBe(true);
       if (rows[2]) expect(rows[2].classList.contains('md-bronze')).toBe(true);

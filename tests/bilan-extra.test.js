@@ -63,14 +63,14 @@ describe('Bilan : bénéfice net en haut, indicateur du mois, 6 graphiques par o
   it('chaque onglet propose au moins 6 graphiques avec le jeu d\'essai', () => {
     app.renderDash();
     /* v76 : six cartes de Finance sont passées dans « En cours » */
-    Object.entries({ m: 3, a: 4, s: 4, c: 8 }).forEach(([tab, min]) => { const n = document.querySelectorAll(`#dsh .bgrid.bt-${tab} > .card.bgr`).length; expect(n, tab).toBeGreaterThanOrEqual(min); });
+    Object.entries({ m: 3, a: 3, s: 5, c: 8 }).forEach(([tab, min]) => { const n = document.querySelectorAll(`#dsh .bgrid.bt-${tab} > .card.bgr`).length; expect(n, tab).toBeGreaterThanOrEqual(min); });
   });
   it('les graphiques suivent les filtres du Bilan', () => {
     app.renderDash();
-    const tous = secCard('Valeur du stock par catégorie').querySelectorAll('.hb').length;
+    const tous = secCard('Valeur du stock par catégorie').querySelectorAll('.tm > div').length;   /* v80 : pavés */
     const cat = [...new Set(app.P.filter(p => p.statut === 'Disponible').map(p => p.cat).filter(Boolean))][0];
     D.bilSet({ cat }); app.renderDash();
-    const un = secCard('Valeur du stock par catégorie').querySelectorAll('.hb').length;
+    const un = secCard('Valeur du stock par catégorie').querySelectorAll('.tm > div').length;
     expect(tous).toBeGreaterThan(1); expect(un).toBe(1);
   });
 });
@@ -195,7 +195,7 @@ describe('Bilan : les indicateurs choisis', () => {
     app.renderDash(); const cards = [...document.querySelectorAll('#dsh .bgrid.bt-g > .card.bgr')].map(c => c.dataset.bk);
     expect(cards).toEqual(['Ventes']);
     const pf = document.querySelector('#dsh .bgrid.bt-m [data-bk="Par plateforme"]'); expect(pf.querySelector('svg circle.arc')).toBeTruthy();
-    expect(pf.querySelectorAll('.pfr[data-dg^="canal|"]').length).toBeGreaterThan(0); expect(pf.querySelector('.pfr .pfv u.p')).toBeTruthy();
+    expect(pf.querySelectorAll('.pgr[data-dg^="canal|"]').length).toBeGreaterThan(0); expect(pf.querySelector('.pgr .pgv u.p')).toBeTruthy();
     expect(document.querySelector('#dsh [data-bk="Chiffre d\'affaires par plateforme"]')).toBeNull();
     ['Évolution du score', 'Objectifs mois par mois'].forEach(k => expect(document.querySelector(`#dsh .bgrid.bt-c [data-bk="${k}"]`), k).toBeTruthy());
     app.setCfg({ objx: { ventes: 1, marge: 10, delai: 90 } }, true); app.renderDash();

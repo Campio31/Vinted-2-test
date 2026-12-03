@@ -35,8 +35,9 @@ describe('Bilan : les filtres valent pour tous les indicateurs et graphiques', (
     const c = cats()[0], F = app.P.filter(p => p.cat === c);
     D.bilSet({ cat: c }); app.period = 0; app.renderDash();
     const t1 = txt(), nStock = F.filter(p => p.statut === 'Disponible').length;
-    const sub = document.querySelector('#dsh h3[data-sec="Stock actuel"]').closest('.card').querySelector('.sub').textContent;
-    expect(parseInt(sub, 10)).toBe(nStock);
+    /* v80 : « Stock actuel » devient « À relancer » : n pièces en stock (filtrées) dans le chiffre clé */
+    const key = document.querySelector('#dsh h3[data-sec="À relancer"]').closest('.card').querySelector('.ckey span').textContent;
+    expect(key).toContain(String(nStock));
     /* calendrier : ventes du mois affiché = ventes de la catégorie ce mois-là */
     const m = app.calM || new Date().toISOString().slice(0, 7);
     const attendu = F.filter(p => p.statut === 'Vendu' && (p.dv || '').startsWith(m)).length;
@@ -60,8 +61,10 @@ describe('Bilan : les filtres valent pour tous les indicateurs et graphiques', (
     D.bilSet({ cat: p.cat }); expect(app.retoursHTML()).not.toBe('');
   });
   it('« Par compte » respecte la période et les critères', () => {
-    const s = require_src();
-    expect(s).toContain('(!to||(x.dv||\'\')<=to)&&advOk(x)&&(app.compteOf(x)||{}).id===c.id');
+    /* v80 : la carte « Par compte » part des ventes de la période déjà filtrées (bilCtx.inP) */
+    const s = fs.readFileSync(path.resolve(process.cwd(), 'src/modules/bilan-plus.js'), 'utf8');
+    expect(s).toMatch(/function groupCard[^]*bilCtx\.inP/); expect(s).toContain("groupCard('Par compte'");
+    expect(require_src()).toContain('(!to||(x.dv||\'\')<=to)&&advOk(x)');
   });
 });
 
