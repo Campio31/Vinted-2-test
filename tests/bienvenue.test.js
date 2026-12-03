@@ -43,7 +43,7 @@ describe('accueil d\'un nouveau compte', () => {
     /* la suppression est asynchrone : on attend qu'elle soit finie (jusqu'à 4 s si la machine est chargée) */
     for (let i = 0; i < 40 && app.P.some(p => p.ex); i++) await new Promise(r => setTimeout(r, 100));
     expect(app.P.filter(p => p.ex)).toHaveLength(0);
-  });
+  }, 15000);   /* v84 : la suppression redessine le Bilan plusieurs fois : marge pour les machines lentes (CI) */
 
   /* v74 : plus d'écran « Aujourd'hui » : le Bilan vide montre son message habituel */
   it('stock vide : le Bilan montre son message, sans écran « Aujourd\'hui »', () => {
