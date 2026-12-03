@@ -319,17 +319,34 @@ function pfCardsHTML(k) {
   const tc = top(x => x.cat), tm = top(x => x.marque);
   h += cd('sell', t('Ce qui part le mieux'), t('Catégories et marques qui rapportent le plus sur la période ({l}).', { l: bilCtx.lbl || '' }),
     L.length ? key(tc[0] ? esc(tv(tc[0].k)) : '—', t('catégorie n°1')) + `<div class="pfs"><div><b class="l">${t('Catégories')}</b>${hbars(tc, v => tn(v, 'vente', 'ventes'))}</div><div><b class="l">${t('Marques')}</b>${hbars(tm, v => tn(v, 'vente', 'ventes'))}</div></div>` : none);
-  /* 3. jours de la semaine */
-  const wc = [0, 0, 0, 0, 0, 0, 0], wv = [0, 0, 0, 0, 0, 0, 0]; L.forEach(x => { if (ok(x.dv)) { const i = (new Date(x.dv + 'T12:00:00').getDay() + 6) % 7; wc[i]++; wv[i] += x.pv || 0; } });
-  const wb = wc.indexOf(Math.max(...wc));
-  h += cd('wd', t('Ventes par jour de semaine'), t('Nombre de ventes selon le jour, sur la période ({l}).', { l: bilCtx.lbl || '' }),
-    L.length ? key(wdName(wb), t(wc[wb] > 1 ? '{n} ventes ce jour-là' : '{n} vente ce jour-là', { n: wc[wb] })) + barsHTML(wc.map((n, i) => ({ a: n, l: wdName(i).slice(0, 3), tag: n ? String(n) : '', tip: `${wdName(i)} · ${tn(n, 'vente', 'ventes')} · ${eurR(wv[i])}` }))) : none);
-  /* 4. Vinted : délai avant la vente ; TikTok : heures des ventes en live */
+  /* 3. TikTok : jours de la semaine (v85 : Vinted les remplace par les tranches de prix et la négociation) */
+  if (k !== 'v') {
+    const wc = [0, 0, 0, 0, 0, 0, 0], wv = [0, 0, 0, 0, 0, 0, 0]; L.forEach(x => { if (ok(x.dv)) { const i = (new Date(x.dv + 'T12:00:00').getDay() + 6) % 7; wc[i]++; wv[i] += x.pv || 0; } });
+    const wb = wc.indexOf(Math.max(...wc));
+    h += cd('wd', t('Ventes par jour de semaine'), t('Nombre de ventes selon le jour, sur la période ({l}).', { l: bilCtx.lbl || '' }),
+      L.length ? key(wdName(wb), t(wc[wb] > 1 ? '{n} ventes ce jour-là' : '{n} vente ce jour-là', { n: wc[wb] })) + barsHTML(wc.map((n, i) => ({ a: n, l: wdName(i).slice(0, 3), tag: n ? String(n) : '', tip: `${wdName(i)} · ${tn(n, 'vente', 'ventes')} · ${eurR(wv[i])}` }))) : none);
+  }
+  /* 4. Vinted : tranches de prix et négociation ; TikTok : heures des ventes en live */
   if (k === 'v') {
-    const B = [[0, 7, 'En 7 jours ou moins'], [8, 30, 'De 8 à 30 jours'], [31, 60, 'De 31 à 60 jours'], [61, 1e9, 'Plus de 60 jours']], dl = L.map(delayOf).filter(v => v != null);
-    const rows = B.map(([a, b, l]) => ({ k: t(l), v: dl.filter(v => v >= a && v <= b).length }));
-    h += cd('delai', t('Délai avant la vente'), t('Temps entre la mise en ligne et la vente, sur la période ({l}).', { l: bilCtx.lbl || '' }),
-      dl.length ? key(Math.round(rows[0].v / dl.length * 100) + ' %', t('vendues en moins de 7 jours')) + hbars(rows, v => tn(v, 'vente', 'ventes')) : none);
+    /* v85 (V1) : ventes, chiffre d'affaires, bénéfice et marge par tranche de prix de vente */
+    const TR = [[0, 10, 'Moins de 10 €'], [10, 20, '10 à 20 €'], [20, 40, '20 à 40 €'], [40, 1e9, '40 € et plus']];
+    const G = TR.map(([lo, hi, l]) => { const S = stats(L.filter(x => (x.pv || 0) >= lo && (x.pv || 0) < hi)); return { l: t(l), lo, hi, S }; });
+    const used = G.filter(g => g.S.n), bb = used.slice().sort((a, b) => b.S.ben - a.S.ben)[0], bm = used.filter(g => g.S.n >= 2).sort((a, b) => b.S.marge - a.S.marge)[0], bn = used.slice().sort((a, b) => b.S.n - a.S.n)[0];
+    h += cd('prix', t('Tranches de prix'), t('Ventes, chiffre d\'affaires et bénéfice selon le prix de vente, sur la période ({l}).', { l: bilCtx.lbl || '' }),
+      used.length ? key(esc(bb.l), t('rapporte le plus : {b} de bénéfice', { b: eurR(bb.S.ben) }))
+        + barsHTML(G.map(g => ({ a: g.S.ca, b: Math.max(0, g.S.ben), l: g.l, tag: g.S.n ? tn(g.S.n, 'vente', 'ventes') : '', tip: `${g.l} · ${tn(g.S.n, 'vente', 'ventes')} · ${t('Chiffre d\'affaires')} ${eurR(g.S.ca)} · ${t('Bénéfice net')} ${eurR(g.S.ben)}${g.S.n ? ' · ' + t('marge {p} %', { p: Math.round(g.S.marge * 100) }) : ''}` })), `<div class="lgd"><span>${t('Chiffre d\'affaires')}</span><span class="p">${t('Bénéfice net')}</span></div>`)
+        + `<p class="csay">${t('Ta tranche la plus vendue : « {a} » ({n}).', { a: bn.l, n: tn(bn.S.n, 'vente', 'ventes') })}${bm ? ' ' + t('Ta meilleure marge est sur « {a} » : {p} %.', { a: bm.l, p: Math.round(bm.S.marge * 100) }) : ''}</p>` : none);
+    /* v85 (V3) : négociation : écart entre le prix visé et le prix de vente, par catégorie */
+    const NG = L.filter(x => (x.pvise || 0) > 0 && (x.pv || 0) > 0), gap = x => (x.pvise - x.pv) / x.pvise * 100;
+    let body = `<div class="hint">${t('Renseigne un prix visé sur tes pièces pour voir ce que tu lâches en négociation.')}</div>`;
+    if (NG.length) {
+      const g = {}; NG.forEach(x => { const c = x.cat || 'Non renseigné'; (g[c] = g[c] || []).push(x); });
+      const rows = Object.entries(g).map(([c, l]) => ({ k: c, v: Math.round(l.reduce((s, y) => s + gap(y), 0) / l.length), sub: tn(l.length, 'vente', 'ventes') + ' · ' + t('{v} lâchés', { v: eurR(l.reduce((s, y) => s + Math.max(0, y.pvise - y.pv), 0)) }) })).sort((a, b) => b.v - a.v).slice(0, 8);
+      const avg = NG.reduce((s, y) => s + gap(y), 0) / NG.length, lost = NG.reduce((s, y) => s + Math.max(0, y.pvise - y.pv), 0), w = rows[0];
+      body = key((avg > 0 ? '−' : '+') + Math.abs(Math.round(avg)) + ' %', t('en moyenne face au prix visé · {v} lâchés', { v: eurR(lost) })) + hbars(rows, v => (v > 0 ? '−' : '+') + Math.abs(v) + ' %')
+        + `<p class="csay">${w.v > 10 ? t('C\'est sur « {c} » que les offres te coûtent le plus ({p} %) : vise un peu plus haut ou refuse les offres trop basses.', { c: tv(w.k), p: w.v }) : t('Tu tiens bien tes prix en négociation.')}</p>`;
+    }
+    h += cd('nego', t('Négociation sur Vinted'), t('Écart moyen entre ton prix visé et le prix de vente, par catégorie, sur la période ({l}).', { l: bilCtx.lbl || '' }), body);
   } else {
     const hr = Array(24).fill(0); L.forEach(x => { if (x.vt) hr[new Date(x.vt).getHours()]++; });
     const used = hr.map((n, i) => [n, i]).filter(a => a[0]), lo = used.length ? Math.min(...used.map(a => a[1])) : 0, hi = used.length ? Math.max(...used.map(a => a[1])) : 0, hb = hr.indexOf(Math.max(...hr));

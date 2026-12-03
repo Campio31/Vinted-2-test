@@ -3117,3 +3117,18 @@ K('Aucune pièce achetée cette année pour l\'instant.','No items bought this y
 K('en stock, par marque','in stock, by brand','in stock, per marca','en stock, por marca','im Bestand, nach Marke');
 K('en stock, par taille','in stock, by size','in stock, per taglia','en stock, por talla','im Bestand, nach Größe');
 K('Une seule ligne sur la période.','Only one row over the period.','Una sola riga nel periodo.','Solo una fila en el periodo.','Nur eine Zeile im Zeitraum.');
+K('Tranches de prix','Price ranges','Fasce di prezzo','Tramos de precio','Preisspannen');
+K('Ventes, chiffre d\'affaires et bénéfice selon le prix de vente, sur la période ({l}).','Sales, revenue and profit by sale price, over the period ({l}).','Vendite, fatturato e utile secondo il prezzo di vendita, nel periodo ({l}).','Ventas, facturación y beneficio según el precio de venta, en el periodo ({l}).','Verkäufe, Umsatz und Gewinn nach Verkaufspreis im Zeitraum ({l}).');
+K('Moins de 10 €','Under €10','Meno di 10 €','Menos de 10 €','Unter 10 €');
+K('10 à 20 €','€10 to €20','Da 10 a 20 €','De 10 a 20 €','10 bis 20 €');
+K('20 à 40 €','€20 to €40','Da 20 a 40 €','De 20 a 40 €','20 bis 40 €');
+K('40 € et plus','€40 and over','40 € e oltre','40 € o más','40 € und mehr');
+K('rapporte le plus : {b} de bénéfice','brings in the most: {b} profit','rende di più: {b} di utile','aporta más: {b} de beneficio','bringt am meisten: {b} Gewinn');
+K('marge {p} %','margin {p}%','margine {p} %','margen {p} %','Marge {p} %');
+K('Ta tranche la plus vendue : « {a} » ({n}).','Your best-selling range: “{a}” ({n}).','La tua fascia più venduta: « {a} » ({n}).','Tu tramo más vendido: «{a}» ({n}).','Deine meistverkaufte Spanne: „{a}“ ({n}).');
+K('Ta meilleure marge est sur « {a} » : {p} %.','Your best margin is on “{a}”: {p}%.','Il tuo margine migliore è su « {a} »: {p} %.','Tu mejor margen está en «{a}»: {p} %.','Deine beste Marge liegt bei „{a}“: {p} %.');
+K('{v} lâchés','{v} given away','{v} ceduti','{v} cedidos','{v} nachgegeben');
+K('en moyenne face au prix visé · {v} lâchés','on average vs target price · {v} given away','in media rispetto al prezzo obiettivo · {v} ceduti','de media frente al precio objetivo · {v} cedidos','im Schnitt gegenüber dem Zielpreis · {v} nachgegeben');
+K('C\'est sur « {c} » que les offres te coûtent le plus ({p} %) : vise un peu plus haut ou refuse les offres trop basses.','Offers cost you the most on “{c}” ({p}%): aim a little higher or turn down lowball offers.','È su « {c} » che le offerte ti costano di più ({p} %): punta un po\' più in alto o rifiuta le offerte troppo basse.','Es en «{c}» donde las ofertas te cuestan más ({p} %): apunta un poco más alto o rechaza las ofertas demasiado bajas.','Bei „{c}“ kosten dich Angebote am meisten ({p} %): Setz den Preis etwas höher an oder lehne zu niedrige Angebote ab.');
+K('Négociation sur Vinted','Negotiation on Vinted','Trattative su Vinted','Negociación en Vinted','Verhandeln auf Vinted');
+K('Écart moyen entre ton prix visé et le prix de vente, par catégorie, sur la période ({l}).','Average gap between your target price and the sale price, by category, over the period ({l}).','Scarto medio tra il tuo prezzo obiettivo e il prezzo di vendita, per categoria, nel periodo ({l}).','Diferencia media entre tu precio objetivo y el precio de venta, por categoría, en el periodo ({l}).','Durchschnittliche Abweichung zwischen Zielpreis und Verkaufspreis, nach Kategorie, im Zeitraum ({l}).');

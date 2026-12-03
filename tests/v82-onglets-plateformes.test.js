@@ -21,7 +21,7 @@ describe('v82 : onglets Vinted et TikTok, Stock, Activité, carte de l\'année',
     expect(document.querySelector('#dsh [data-tile="v-n"] b').textContent).toBe(String(nV));
   });
   it('les graphiques de chaque plateforme sont dans leur onglet ; les lives passent dans TikTok', () => {
-    ['mois', 'sell', 'wd', 'delai'].forEach(c => expect(card('pf-v-' + c).closest('.bgrid.bt-v'), c).toBeTruthy());
+    ['mois', 'sell', 'prix', 'nego'].forEach(c => expect(card('pf-v-' + c).closest('.bgrid.bt-v'), c).toBeTruthy());
     ['mois', 'sell', 'wd', 'heures'].forEach(c => expect(card('pf-t-' + c).closest('.bgrid.bt-t'), c).toBeTruthy());
     expect(card('pf-v-mois').querySelectorAll('.mo > div')).toHaveLength(12);
     const live = card('live'); if (live) expect(live.closest('.bgrid.bt-t')).toBeTruthy();
