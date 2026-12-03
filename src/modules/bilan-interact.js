@@ -56,7 +56,7 @@ const saleRow = p => { const pr = profit(p); return `<button type="button" class
 const stockRow = p => `<button type="button" class="li" data-id="${esc(p.id)}"><div class="m"><b>${esc(title(p))}</b><small>${esc([tv(p.cat), p.taille, t('{n} j en stock', { n: age(p) })].filter(Boolean).join(' · '))}</small></div><div class="p">${eur(p.achat || 0)}<small>${t('prix d\'achat')}</small></div></button>`;
 const box = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
 const inPer = p => { const r = bilRange(); return (!r.from || (p.dv || '') >= r.from) && (!r.to || (p.dv || '') <= r.to); };
-const field = (p, f) => (f === 'canal' ? p.canal || 'Vinted' : f === 'cpt' ? ((app.compteOf && app.compteOf(p)) || {}).id || '' : f === 'wd' ? String((new Date(p.dv + 'T12:00:00').getDay() + 6) % 7) : String(p[f] || ''));
+const field = (p, f) => (f === 'canal' ? p.canal || 'Vinted' : f === 'cpt' ? ((app.compteOf && app.compteOf(p)) || {}).id || '' : f === 'wd' ? String((new Date(p.dv + 'T12:00:00').getDay() + 6) % 7) : String(p[f] || 'Non renseigné'));
 
 /** Ouvre la fiche de détail d'un élément de graphique (voir les attributs plus haut). Renvoie false s'il n'y a rien à ouvrir. */
 export function openDetail(el) {
@@ -71,7 +71,7 @@ export function openDetail(el) {
   } else if (el.dataset.ds) {
     const [f, v] = el.dataset.ds.split('|'); stock = true;
     const A = app.P.filter(p => avail(p) && bilOk(p));
-    if (f === 'age') { const [lo, hi] = v.split('-').map(Number); L = A.filter(p => age(p) >= lo && age(p) <= hi); head = el.querySelector('.n') ? el.querySelector('.n').textContent : v; } else { L = A.filter(p => (p.cat || 'Non renseigné') === v); head = tv(v); }
+    if (f === 'age') { const [lo, hi] = v.split('-').map(Number); L = A.filter(p => age(p) >= lo && age(p) <= hi); head = el.querySelector('.n') ? el.querySelector('.n').textContent : v; } else { L = A.filter(p => (p[f] || 'Non renseigné') === v); head = f === 'cat' || v === 'Non renseigné' ? tv(v) : v; }
     sub = t('Pièces en stock');
   } else return false;
   hideTip();

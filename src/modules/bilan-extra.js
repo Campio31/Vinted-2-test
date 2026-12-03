@@ -183,20 +183,26 @@ function treemap(items, x, y, w, h, out) {
   if (w >= h) { treemap(A, x, y, w * f, h, out); treemap(B, x + w * f, y, w * (1 - f), h, out); } else { treemap(A, x, y, w, h * f, out); treemap(B, x, y + h * f, w, h * (1 - f), out); }
   return out;
 }
+/* v84 : pastilles « Catégorie, Marque, Taille » (comme « Ce qui se vend ») ; le choix est retenu par graphique */
+const BYS = [['cat', 'Catégorie'], ['marque', 'Marque'], ['taille', 'Taille']];
+const byOf = key => { const b = LSg(key, 'cat'); return BYS.some(x => x[0] === b) ? b : 'cat'; };
+const byChips = (key, by) => `<div class="chips csv" role="group" aria-label="${esc(t('Classer par'))}">${BYS.map(([k, l]) => `<button type="button" class="chip sm${k === by ? ' on' : ''}" data-csb="${key}|${k}">${t(l)}</button>`).join('')}</div>`;
+const byLab = (by, k) => (by === 'cat' || k === 'Non renseigné' ? tv(k) : k);
+if (typeof document !== 'undefined') $('dsh').addEventListener('click', e => { const b = e.target.closest('[data-csb]'); if (!b) return; const [k, v] = b.dataset.csb.split('|'); LSs(k, v); app.renderDash(); });
 /* v80 : pavés : la taille montre la valeur d'achat, la couleur l'âge moyen */
 function valueCard() {
-  const A = app.P.filter(p => avail(p) && bilOk(p)), sub = t('Prix d\'achat des pièces en stock');
-  if (!A.length) return card('Valeur du stock par catégorie', sub, none());
-  const g = {}; A.forEach(p => { const k = p.cat || 'Non renseigné'; const o = (g[k] = g[k] || { k, v: 0, n: 0, ag: 0 }); o.v += p.achat || 0; o.n++; o.ag += age(p); });
+  const A = app.P.filter(p => avail(p) && bilOk(p)), by = byOf('valBy'), sub = t('Prix d\'achat des pièces en stock'), chips = byChips('valBy', by);
+  if (!A.length) return card('Valeur du stock par catégorie', sub, chips + none());
+  const g = {}; A.forEach(p => { const k = p[by] || 'Non renseigné'; const o = (g[k] = g[k] || { k, v: 0, n: 0, ag: 0 }); o.v += p.achat || 0; o.n++; o.ag += age(p); });
   let L = Object.values(g).map(o => Object.assign(o, { ag: o.ag / o.n }));
   const useN = !L.some(o => o.v > 0); if (useN) L.forEach(o => { o.v = o.n; });
   L = L.filter(o => o.v > 0).sort((a, b) => b.v - a.v);
   const tot = sum(L, o => o.v), tiles = treemap(L, 0, 0, 200, 100, []);
-  const html = tiles.map(o => { const c = ageCol(o.ag), big = o.w > 26 && o.h > 22; return `<div data-ds="cat|${esc(o.k)}" data-tip="${esc(tv(o.k) + ' · ' + (useN ? tn(o.n, 'pièce', 'pièces') : eurR(o.v) + ' · ' + tn(o.n, 'pièce', 'pièces')) + ' · ' + t('âge moyen') + ' ' + Math.round(o.ag) + ' j')}" style="left:${(o.x / 2).toFixed(2)}%;top:${o.y.toFixed(2)}%;width:${(o.w / 2).toFixed(2)}%;height:${o.h.toFixed(2)}%;background:color-mix(in srgb,${c} 28%,var(--card));border-left:4px solid ${c}">${big ? `<b>${esc(tv(o.k))}</b><small>${useN ? o.n : eurR(o.v)} · ${Math.round(o.ag)} j</small>` : ''}</div>`; }).join('');
+  const html = tiles.map(o => { const c = ageCol(o.ag), big = o.w > 26 && o.h > 22; return `<div data-ds="${by}|${esc(o.k)}" data-tip="${esc(byLab(by, o.k) + ' · ' + (useN ? tn(o.n, 'pièce', 'pièces') : eurR(o.v) + ' · ' + tn(o.n, 'pièce', 'pièces')) + ' · ' + t('âge moyen') + ' ' + Math.round(o.ag) + ' j')}" style="left:${(o.x / 2).toFixed(2)}%;top:${o.y.toFixed(2)}%;width:${(o.w / 2).toFixed(2)}%;height:${o.h.toFixed(2)}%;background:color-mix(in srgb,${c} 28%,var(--card));border-left:4px solid ${c}">${big ? `<b>${esc(byLab(by, o.k))}</b><small>${useN ? o.n : eurR(o.v)} · ${Math.round(o.ag)} j</small>` : ''}</div>`; }).join('');
   const lg = `<div class="tml">${[['Moins de 15 jours', 0], ['15 à 29 jours', 1], ['30 à 59 jours', 2], ['60 jours et plus', 3]].map(([l, i]) => `<span><i style="background:${AGEC[i]}"></i>${t(l)}</span>`).join('')}</div>`;
   const top = L[0];
-  return card('Valeur du stock par catégorie', sub, keyHTML(useN ? tn(A.length, 'pièce', 'pièces') : eurR(tot), t('en stock, par catégorie')) + `<div class="tm">${html}</div>` + lg
-    + say(t('{c} pèse {p} % de ton stock, avec un âge moyen de {a} jours.', { c: tv(top.k), p: Math.round(top.v / tot * 100), a: Math.round(top.ag) })));
+  return card('Valeur du stock par catégorie', sub, chips + keyHTML(useN ? tn(A.length, 'pièce', 'pièces') : eurR(tot), t(by === 'marque' ? 'en stock, par marque' : by === 'taille' ? 'en stock, par taille' : 'en stock, par catégorie')) + `<div class="tm">${html}</div>` + lg
+    + say(t('{c} pèse {p} % de ton stock, avec un âge moyen de {a} jours.', { c: byLab(by, top.k), p: Math.round(top.v / tot * 100), a: Math.round(top.ag) })));
 }
 /* v80 : barres des entrées et des sorties, plus la courbe du nombre de pièces en stock à la fin de chaque mois */
 function flowCard() {
@@ -227,14 +233,21 @@ const tSoc = () => +app.cfg.tauxSoc || 0;
 const futM = m => m > today().slice(0, 7);
 const delayOfP = p => { const f = ok(p.pub) ? p.pub : ok(p.entree) ? p.entree : ''; return f && ok(p.dv) ? Math.max(0, days(f, p.dv)) : null; };
 /* Finance : ce qu'il te reste vraiment chaque mois (ventes − frais − stock acheté − cotisations estimées) */
+/** v84 : plusieurs barres par mois : cols = [{ v: [nombres…], l, tag, tip, dr }], cs = couleurs des séries. */
+function multiBarsHTML(cols, cs, legend) {
+  const mx = Math.max(1, ...cols.flatMap(c => c.v.map(v => Math.abs(v || 0))));
+  return `<div class="mo mq">${cols.map(c => `<div data-tip="${esc(c.tip || c.l)}"${c.dr ? ` data-dr="${esc(c.dr)}"` : ''}><b>${c.tag || ''}</b><div class="pair q${cs.length}">${c.v.map((v, i) => `<i class="s${i}${v < 0 ? ' neg' : ''}" style="height:${(Math.abs(v || 0) / mx * 100).toFixed(1)}%;background:${cs[i]}${v ? '' : ';display:none'}"></i>`).join('')}</div>${esc(c.l)}</div>`).join('')}</div>${legend || ''}`;
+}
 function resteCard() {
   const L = app.P.filter(bilOk), tx = tSoc(), y = today().slice(0, 4);
-  const R = yearMonths().map(m => { const S = stats(soldIn(L, m)), st = sum(addedIn(L, m), x => x.achat), co = S.ca * tx / 100; return { m, ca: S.ca, fr: S.fr, st, co, r: S.ca - S.fr - st - co }; });
+  const R = yearMonths().map(m => { const S = stats(soldIn(L, m)), st = sum(addedIn(L, m), x => x.achat), co = S.ca * tx / 100; return { m, ca: S.ca, ben: S.ben, fr: S.fr, st, co, b2: S.ben - st, r: S.ben - st - co }; });
   const ca = sum(R, x => x.ca), rest = sum(R, x => x.r);
   if (!R.some(x => x.ca || x.st)) return card('Ce qu\'il te reste vraiment', t('Par mois, de janvier à décembre {y}.', { y }), none());
-  const cols = R.map(x => ({ a: x.ca, b: Math.max(0, x.r), l: mShort(x.m), dr: futM(x.m) ? '' : mDr(x.m), tag: futM(x.m) || !(x.ca || x.st) ? '' : eurR(x.r), tip: `${mLong(x.m)} · ${t('Encaissé')} ${eurR(x.ca)} · ${t('Frais de vente')} −${eurR(x.fr)} · ${t('Stock acheté')} −${eurR(x.st)}${tx ? ` · ${t('Cotisations estimées')} −${eurR(x.co)}` : ''} · ${t('Il te reste')} ${eurR(x.r)}` }));
-  return card('Ce qu\'il te reste vraiment', tx ? t('Chaque mois de {y} : ventes moins frais, moins le stock acheté, moins les cotisations estimées.', { y }) : t('Chaque mois de {y} : ventes moins frais, moins le stock acheté. Renseigne ton statut fiscal pour déduire aussi les cotisations.', { y }),
-    keyHTML(eurR(rest), t('il te reste sur l\'année')) + barsHTML(cols, `<div class="lgd"><span>${t('Encaissé')}</span><span class="p">${t('Ce qu\'il te reste')}</span></div>`)
+  /* v84 : 4 barres par mois : chiffre d'affaires, bénéfice, bénéfice moins le stock acheté ce mois-ci, puis moins aussi les cotisations estimées */
+  const CS = ['var(--ink)', '#4DAE80', '#E0A23A', '#2E6FB5'], LB = [t('Chiffre d\'affaires'), t('Bénéfice net'), t('− stock acheté'), t('− cotisations')];
+  const cols = R.map(x => ({ v: futM(x.m) ? [0, 0, 0, 0] : [x.ca, x.ben, x.b2, x.r], l: mShort(x.m), dr: futM(x.m) ? '' : mDr(x.m), tag: futM(x.m) || !(x.ca || x.st) ? '' : eurR(x.r), tip: `${mLong(x.m)} · ${t('Chiffre d\'affaires')} ${eurR(x.ca)} · ${t('Bénéfice net')} ${eurR(x.ben)} · ${t('Moins le stock acheté ({s})', { s: eurR(x.st) })} ${eurR(x.b2)}${tx ? ` · ${t('Moins les cotisations estimées ({c})', { c: eurR(x.co) })} ${eurR(x.r)}` : ''}` }));
+  return card('Ce qu\'il te reste vraiment', tx ? t('Chaque mois de {y} : le chiffre d\'affaires, le bénéfice, le bénéfice moins le stock acheté ce mois-ci, puis moins aussi les cotisations estimées.', { y }) : t('Chaque mois de {y} : le chiffre d\'affaires, le bénéfice, puis le bénéfice moins le stock acheté ce mois-ci. Renseigne ton statut fiscal pour déduire aussi les cotisations.', { y }),
+    keyHTML(eurR(rest), t('il te reste sur l\'année')) + multiBarsHTML(cols, CS, `<div class="lgd mql">${LB.map((l, i) => `<span style="--c:${CS[i]}">${esc(l)}</span>`).join('')}</div><div class="hint">${t('Barre en pointillés rouges : le montant est négatif.')}</div>`)
     + say(ca ? t('Sur {y}, il te reste {p} % de ce que tu encaisses, une fois tout payé.', { y, p: Math.round(rest / ca * 100) }) : t('Tu as acheté du stock mais rien vendu cette année pour l\'instant.')));
 }
 /* Activité : mises en ligne face aux ventes, par mois */
@@ -250,13 +263,13 @@ function pubVsSoldCard() {
 }
 /* Activité : délai avant la vente, par catégorie (période du Bilan) */
 function delayCatCard() {
-  const g = {}; (bilCtx.inP || []).forEach(p => { const d = delayOfP(p); if (d == null) return; const k = p.cat || 'Non renseigné'; (g[k] = g[k] || []).push(d); });
-  const rows = Object.entries(g).map(([k, l]) => ({ k, v: Math.round(sum(l, x => x) / l.length), n: l.length, g: 'cat|' + k })).sort((a, b) => a.v - b.v).slice(0, 8);
-  if (!rows.length) return card('Délai avant la vente par catégorie', bilCtx.lbl || '', none());
+  const by = byOf('dlyBy'), chips = byChips('dlyBy', by), g = {}; (bilCtx.inP || []).forEach(p => { const d = delayOfP(p); if (d == null) return; const k = p[by] || 'Non renseigné'; (g[k] = g[k] || []).push(d); });
+  const rows = Object.entries(g).map(([k, l]) => ({ k, v: Math.round(sum(l, x => x) / l.length), n: l.length, g: by + '|' + k })).sort((a, b) => a.v - b.v).slice(0, 8);
+  if (!rows.length) return card('Délai avant la vente par catégorie', bilCtx.lbl || '', chips + none());
   const fast = rows[0], slow = rows[rows.length - 1];
-  return card('Délai avant la vente par catégorie', t('Temps moyen entre la mise en ligne et la vente, sur la période ({l}). Touche une catégorie pour voir ses ventes.', { l: bilCtx.lbl || '' }),
-    keyHTML(esc(tv(fast.k)), t('part le plus vite : {d}', { d: dj(fast.v) })) + hbars(rows.map(r => ({ k: r.k, v: r.v, g: r.g, sub: tn(r.n, 'vente', 'ventes') })), v => dj(v))
-    + say(rows.length > 1 ? t('« {c} » met le plus de temps à partir ({d}) : baisse un peu le prix ou soigne les photos.', { c: tv(slow.k), d: dj(slow.v) }) : t('Une seule catégorie vendue sur la période.')));
+  return card('Délai avant la vente par catégorie', t('Temps moyen entre la mise en ligne et la vente, sur la période ({l}). Touche une ligne pour voir ses ventes.', { l: bilCtx.lbl || '' }),
+    chips + keyHTML(esc(byLab(by, fast.k)), t('part le plus vite : {d}', { d: dj(fast.v) })) + hbars(rows.map(r => ({ k: byLab(by, r.k), v: r.v, g: r.g, sub: tn(r.n, 'vente', 'ventes') })), v => dj(v))
+    + say(rows.length > 1 ? t('« {c} » met le plus de temps à partir ({d}) : baisse un peu le prix ou soigne les photos.', { c: byLab(by, slow.k), d: dj(slow.v) }) : t('Une seule ligne sur la période.')));
 }
 /* En cours : frais par mois (estimation emballage, port, commission d'après les réglages) */
 function feesCard() {
