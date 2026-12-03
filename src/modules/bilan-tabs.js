@@ -1,7 +1,7 @@
 import { app } from '../state.js';
 import { $, LSg, LSs, addDays, age, avail, days, dj, esc, ok, sold, today, eurR } from './core.js';
 import { bilCtx, bilOk, bilRange, hbars, stats } from './dashboard.js';
-import { addedIn, barsHTML, dim, mLong, mShort, monthProfit, monthsBack, prevM, soldIn as soldInM, sum } from './bilan-extra.js';
+import { addedIn, barsHTML, dim, mDr, mLong, mShort, monthProfit, monthsBack, prevM, soldIn as soldInM, sum } from './bilan-extra.js';
 import { sheetHead, showSheet } from './tools-index.js';
 import { closeSheet } from './piece-sheet.js';
 import './bilan-plus.js';
@@ -39,6 +39,9 @@ const TAB_IDS = TABS.map(x => x[0]);
     /* Vue d'ensemble : grand graphique sur 12 mois et objectif côte à côte */
     + '#dsh>.bhero{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0 0 14px}.bhero>.card{margin:0}.bmain .mo{height:200px}.bside{display:flex;flex-direction:column;gap:12px;min-width:0}.bside>.card{margin:0!important}'
     + '#dsh .btiles .bkt span{margin:0 0 4px}#dsh [data-allsec]{display:none}#dsh>.bcin{grid-column:1/-1;margin:0 0 12px}#dsh>.dsa{grid-column:1/-1;order:2;margin:0 0 12px}'
+    /* v77 : objectif d'un indicateur, barre de progression orange (verte une fois atteint) */
+    + '#dsh .btiles .bkg{display:block;height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin:8px 0 3px}#dsh .btiles .bkg i{display:block;height:100%;background:var(--acc);border-radius:3px}#dsh .btiles .bkg.ok i{background:var(--mint)}'
+    + '#dsh .btiles .bkgl{display:block;font-size:11.5px;font-weight:600;color:var(--mute)}#dsh .btiles .bkgl.add{margin-top:6px;color:var(--acc)}@media(hover:hover){#dsh .btiles .bkgl.add{opacity:0;transition:opacity .15s}#dsh .btiles .bkt:hover .bkgl.add{opacity:1}}'
     + '#dsh>.bduo{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0 0 14px}.bduo>.card{margin:0!important}'
     + '@media(min-width:900px){#dsh>.bduo{grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:14px;margin:0 0 16px}}'
     /* v76 : le grand graphique remplit la hauteur de sa ligne (plus de vide sous les barres) */
@@ -152,13 +155,14 @@ export function tilesOf(k) {
     if (k === 'g') {
       /* bénéfice du mois, achats de stock compris, face au mois d'avant au même nombre de jours */
       const m0 = today().slice(0, 7), dn = +today().slice(8, 10), L0 = app.P.filter(bilOk), bs = monthProfit(L0, m0), bp = monthProfit(L0, prevM(m0), dn);
+      /* 5e valeur : le nombre brut, comparé à l'objectif de l'indicateur (v77) */
       return [
-        [eurR(S.ben), t('bénéfice net'), '', arrow(c.ben, p.ben, true)],
-        [eurR(S.ca), t('chiffre d\'affaires'), '', arrow(c.ca, p.ca, true)],
-        [Math.round(S.marge * 100) + ' %', t('de marge'), '', arrow(c.marge, p.marge, true, true)],
-        [S.n, t(S.n > 1 ? 'ventes' : 'vente'), '', arrow(c.n, p.n, true)],
-        [A.length, t('pièces en stock'), '', arrow(stockAt(td).length, stockAt(td0).length, true)],
-        [eurR(bs.ben), t('bénéfice du mois avec le stock'), '', arrow(bs.ben, bp.ben, true)]];
+        [eurR(S.ben), t('bénéfice net'), '', arrow(c.ben, p.ben, true), S.ben],
+        [eurR(S.ca), t('chiffre d\'affaires'), '', arrow(c.ca, p.ca, true), S.ca],
+        [Math.round(S.marge * 100) + ' %', t('de marge'), '', arrow(c.marge, p.marge, true, true), S.marge * 100],
+        [S.n, t(S.n > 1 ? 'ventes' : 'vente'), '', arrow(c.n, p.n, true), S.n],
+        [A.length, t('pièces en stock'), '', arrow(stockAt(td).length, stockAt(td0).length, true), A.length],
+        [eurR(bs.ben), t('bénéfice du mois avec le stock'), '', arrow(bs.ben, bp.ben, true), bs.ben]];
     }
     if (k === 'm') {
       /* Finance : frais de vente, bénéfice par vente, frais sur le CA, cotisations estimées, croissance du CA, remboursements */
@@ -205,12 +209,21 @@ const TILE_IDS = {
   s: ['s-immo', 's-age', 's-mois', 's-net', 's-catdom', 's-60'],
 };
 /* v75 : la valeur, son libellé (« 14 € de frais de vente »), puis l'évolution face à la période d'avant */
-const tilesHTML = k => `<div class="btiles bt-${k}">${tilesOf(k).map(([v, l, tool, ar], i) => `<button type="button" class="bkt" data-tile="${TILE_IDS[k][i]}" data-tab="${k}" data-i="${i}" title="${esc(t('face à la période d\'avant'))}"><b>${v}</b><span>${l}</span>${ar}</button>`).join('')}</div>`;
+/* v77 : sur la Vue d'ensemble, chaque indicateur peut avoir un objectif (fixé dans sa fiche) : barre de progression sous le chiffre */
+const tileGoals = () => app.cfg.tileGoals || {};
+function goalHTML(id, raw) {
+  const g = +tileGoals()[id];
+  if (!(g > 0)) return `<small class="bkgl add">${t('＋ Objectif')}</small>`;
+  const p = Math.max(0, (raw || 0) / g * 100), f = (DETAIL[id] || {}).fmt || (v => String(v));
+  return `<span class="bkg${p >= 100 ? ' ok' : ''}"><i style="width:${Math.min(100, p).toFixed(1)}%"></i></span><small class="bkgl">${t('{p} % de l\'objectif ({g})', { p: Math.round(p), g: f(g) })}</small>`;
+}
+const tilesHTML = k => `<div class="btiles bt-${k}">${tilesOf(k).map(([v, l, tool, ar, raw], i) => `<button type="button" class="bkt" data-tile="${TILE_IDS[k][i]}" data-tab="${k}" data-i="${i}" title="${esc(t('face à la période d\'avant'))}"><b>${v}</b><span>${l}</span>${ar}${k === 'g' ? goalHTML(TILE_IDS[k][i], raw) : ''}</button>`).join('')}</div>`;
 
 /** Vue d'ensemble : le grand graphique, chiffre d'affaires et bénéfice net des 12 derniers mois (filtres du Bilan appliqués). */
 function mainChartHTML() {
-  const L = app.P.filter(bilOk), cols = monthsBack(12).map(m => { const S = stats(soldInM(L, m)); return { a: S.ca, b: Math.max(0, S.ben), l: mShort(m), tag: S.n ? eurR(S.ben) : '', tip: `${mLong(m)} · ${t('Chiffre d\'affaires')} ${eurR(S.ca)} · ${t('Bénéfice net')} ${eurR(S.ben)} · ${tn(S.n, 'vente', 'ventes')}` }; });
-  return `<div class="card bmain"><h3>${t('Chiffre d\'affaires et bénéfice')}</h3><p class="sub">${t('Les 12 derniers mois, par mois de vente')}</p>${barsHTML(cols, `<div class="lgd"><span>${t('Chiffre d\'affaires')}</span><span class="p">${t('Bénéfice net')}</span></div>`)}</div>`;
+  const L = app.P.filter(bilOk), cols = monthsBack(12).map(m => { const S = stats(soldInM(L, m)); return { a: S.ca, b: Math.max(0, S.ben), l: mShort(m), tag: S.n ? eurR(S.ben) : '', tip: `${mLong(m)} · ${t('Chiffre d\'affaires')} ${eurR(S.ca)} · ${t('Bénéfice net')} ${eurR(S.ben)} · ${tn(S.n, 'vente', 'ventes')}`, fm: m, sel: app.period === 'm:' + m }; });
+  /* v77 : un clic sur un mois filtre tout le Bilan sur ce mois ; un nouveau clic revient à la période d'avant */
+  return `<div class="card bmain"><h3>${t('Chiffre d\'affaires et bénéfice')}</h3><p class="sub">${t('Les 12 derniers mois, par mois de vente. Touche un mois pour filtrer tout le Bilan dessus.')}</p>${barsHTML(cols, `<div class="lgd"><span>${t('Chiffre d\'affaires')}</span><span class="p">${t('Bénéfice net')}</span></div>`)}</div>`;
 }
 
 /* ---- détail d'un indicateur : sa valeur, son évolution sur 6 mois, comment il est calculé, et l'outil lié s'il y en a un ---- */
@@ -252,11 +265,23 @@ export function openTile(id, tabK, i) {
   const d = DETAIL[id]; if (!d) return; const T = tilesOf(tabK)[+i]; if (!T) return;
   const L = app.P.filter(bilOk), ms = monthsBack(6);
   const vals = d.f ? ms.map(m => d.f(L, m)) : null, has = vals && vals.some(v => v != null && v !== 0);
-  const serie = has ? `<div class="card"><h3>${t('Les 6 derniers mois')}</h3>${barsHTML(ms.map((m, k) => ({ a: Math.max(0, vals[k] || 0), l: mShort(m), tag: vals[k] == null ? '' : d.fmt(vals[k]) })))}</div>` : '';
+  const serie = has ? `<div class="card"><h3>${t('Les 6 derniers mois')}</h3>${barsHTML(ms.map((m, k) => ({ dr: mDr(m), a: Math.max(0, vals[k] || 0), l: mShort(m), tag: vals[k] == null ? '' : d.fmt(vals[k]) })))}</div>` : '';
   const rows = d.rows ? d.rows() : null, m0 = today().slice(0, 7), r = id === 'g-benstock' ? monthProfit(L, m0) : null;
   const decomp = r ? `<div class="card"><h3>${t('Comment il se compose')}</h3><div class="kv" style="grid-template-columns:auto 1fr"><dt>${t('Ventes encaissées')}</dt><dd>${eurR(r.ca)}</dd><dt>${t('Frais de vente')}</dt><dd>−${eurR(r.frais)}</dd><dt>${t('Stock ajouté ce mois-ci')}</dt><dd>−${eurR(r.cost)} · ${tn(r.nAdded, 'pièce', 'pièces')}</dd><dt>${t('Bénéfice classique')}</dt><dd>${eurR(r.classic)}</dd></div></div>` : '';
-  showSheet(sheetHead(esc(T[1].charAt(0).toUpperCase() + T[1].slice(1))) + `<div class="card"><div style="font-size:38px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums">${T[0]}</div><div style="margin-top:4px">${T[3]} <span class="hint" style="margin:0">${t('face à la période d\'avant')}</span></div></div>${decomp}${serie}${rows && rows.length ? `<div class="card"><h3>${t(d.rt)}</h3>${hbars(rows, v => String(v))}</div>` : ''}<div class="card"><h3>${t('Comment c\'est calculé')}</h3><p class="sub" style="margin:0">${t(d.ex)}</p></div>${d.tool ? `<div class="acts"><button type="button" class="btn mint" data-tool="${d.tool}">${t('Ouvrir')}</button></div>` : ''}${r ? `<div class="acts"><button type="button" class="btn sec" id="tl_rep">${t('Rapport du mois')}</button></div>` : ''}`);
-  $('shc').onclick = e => { if (e.target.closest('#tl_rep')) { closeSheet(); if (app.openMonthReport) app.openMonthReport(m0); } };
+  /* v77 : objectif de l'indicateur (Vue d'ensemble), sur la période choisie en haut du Bilan */
+  const gv = +tileGoals()[id] || 0, goalBox = tabK === 'g' ? `<div class="card tgoal"><h3>${t('Objectif')}</h3><p class="sub">${t('Sur la période choisie en haut du Bilan ({l}).', { l: bilCtx.lbl || '' })}</p>
+    <div class="price"><input type="text" inputmode="decimal" id="tl_goal" value="${gv > 0 ? gv : ''}" placeholder="0" aria-label="${esc(t('Objectif'))}"></div>
+    <div class="acts two" style="margin-top:10px"><button type="button" class="btn mint" id="tl_gs">${t('Enregistrer l\'objectif')}</button>${gv > 0 ? `<button type="button" class="btn sec" id="tl_gr">${t('Retirer l\'objectif')}</button>` : ''}</div></div>` : '';
+  showSheet(sheetHead(esc(T[1].charAt(0).toUpperCase() + T[1].slice(1))) + `<div class="card"><div style="font-size:38px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums">${T[0]}</div><div style="margin-top:4px">${T[3]} <span class="hint" style="margin:0">${t('face à la période d\'avant')}</span></div>${tabK === 'g' && gv > 0 ? `<div style="margin-top:10px">${goalHTML(id, T[4])}</div>` : ''}</div>${goalBox}${decomp}${serie}${rows && rows.length ? `<div class="card"><h3>${t(d.rt)}</h3>${hbars(rows, v => String(v))}</div>` : ''}<div class="card"><h3>${t('Comment c\'est calculé')}</h3><p class="sub" style="margin:0">${t(d.ex)}</p></div>${d.tool ? `<div class="acts"><button type="button" class="btn mint" data-tool="${d.tool}">${t('Ouvrir')}</button></div>` : ''}${r ? `<div class="acts"><button type="button" class="btn sec" id="tl_rep">${t('Rapport du mois')}</button></div>` : ''}`);
+  $('shc').onclick = e => {
+    if (e.target.closest('#tl_rep')) { closeSheet(); if (app.openMonthReport) app.openMonthReport(m0); return; }
+    const sv = e.target.closest('#tl_gs'), rm = e.target.closest('#tl_gr');
+    if (sv || rm) {
+      const n = sv ? Math.max(0, parseFloat(String($('tl_goal').value).replace(/\s/g, '').replace(',', '.')) || 0) : 0, G = Object.assign({}, tileGoals());
+      if (n > 0) G[id] = n; else delete G[id];
+      app.setCfg({ tileGoals: G }); closeSheet(); app.renderDash();
+    }
+  };
 }
 $('dsh').addEventListener('click', e => { const b = e.target.closest('.btiles .bkt[data-tile]'); if (b) openTile(b.dataset.tile, b.dataset.tab, b.dataset.i); });
 
@@ -318,8 +343,10 @@ app.renderDash = function () {
        Le graphique garde ainsi une hauteur raisonnable et remplit sa ligne sans vide. */
     const hb = tg.nextElementSibling, side = document.createElement('div'); side.className = 'bside';
     const untab = el => TAB_IDS.forEach(k => el.classList.remove('bt-' + k));
-    const first = goal || bobj; if (first) { untab(first); side.appendChild(first); hb.appendChild(side); } else hb.classList.add('solo');
-    const duo = [goal ? bobj : null, bsum].filter(Boolean);
+    /* v77 : plus de carte « Objectifs détaillés » (les objectifs se fixent maintenant sur chaque indicateur) ; elle reste masquée */
+    if (bobj) bobj.style.display = 'none';
+    const first = goal; if (first) { untab(first); side.appendChild(first); hb.appendChild(side); } else hb.classList.add('solo');
+    const duo = [bsum].filter(Boolean);
     if (duo.length) { const d = document.createElement('div'); d.className = 'bduo bt-g'; duo.forEach(el => { untab(el); d.appendChild(el); }); hb.after(d); }
   }
   /* les onglets prennent la place des filtres ; la période devient un seul bouton segmenté, suivi de Filtres */

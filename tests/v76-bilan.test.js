@@ -21,14 +21,40 @@ describe('v76 : onglet « En cours »', () => {
 });
 
 describe('v76 : graphiques interactifs', () => {
-  it('une barre du grand graphique affiche son détail ; un nouveau toucher le cache', () => {
-    nav.go('dash'); app.renderDash();
+  it('v77 : un mois du grand graphique filtre tout le Bilan ; un nouveau clic retire le filtre', () => {
+    app.period = 90; nav.go('dash'); app.renderDash();
     const cols = [...document.querySelectorAll('#dsh .bmain .mo > div')];
     expect(cols).toHaveLength(12);
     cols.forEach(c => expect(c.dataset.tip).toMatch(/·/));
-    const c = cols[11]; c.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    const tip = $('btip'); expect(tip.hidden).toBe(false); expect(tip.textContent).toBe(c.dataset.tip); expect(c.classList.contains('tipon')).toBe(true);
-    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true })); expect(tip.hidden).toBe(true);
+    const m = cols[11].dataset.fm; expect(m).toMatch(/^\d{4}-\d{2}$/);
+    cols[11].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(app.period).toBe('m:' + m);
+    expect(document.querySelector('#dsh .bmain .mo > div.sel').dataset.fm).toBe(m);
+    expect($('per').querySelector('[data-fclr="per"]')).not.toBeNull();
+    document.querySelector('#dsh .bmain .mo > div.sel').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(app.period).toBe(90);
+  });
+  it('v77 : un clic sur un graphique ouvre le détail (mois, plateforme)', () => {
+    app.period = 0; nav.go('dash'); app.renderDash();
+    const six = [...document.querySelectorAll('#dsh .card.bgr')].find(c => c.dataset.bk === 'Six derniers mois');
+    const col = [...six.querySelectorAll('.mo > div[data-dr]')].pop();
+    col.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect($('sheet').hidden).toBe(false); expect($('shc').querySelector('.dkp')).not.toBeNull(); expect($('shc').querySelector('#dt_flt')).not.toBeNull();
+    $('sheet').hidden = true;
+    const pf = document.querySelector('#dsh .hb[data-dg^="canal|"]'); expect(pf).not.toBeNull();
+    pf.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect($('sheet').hidden).toBe(false); expect($('shc').querySelectorAll('.li[data-id]').length).toBeGreaterThan(0);
+    $('sheet').hidden = true;
+  });
+  it('v77 : objectif sur un indicateur de la Vue d\'ensemble', () => {
+    app.setCfg({ tileGoals: {} }, true); nav.go('dash'); app.renderDash();
+    const tile = () => document.querySelector('#dsh .btiles.bt-g [data-tile="g-n"]');
+    expect(tile().querySelector('.bkgl.add')).not.toBeNull();
+    tile().click(); $('tl_goal').value = '4'; $('tl_gs').click();
+    expect(app.cfg.tileGoals).toEqual({ 'g-n': 4 });
+    expect(tile().querySelector('.bkg i')).not.toBeNull(); expect(tile().querySelector('.bkgl').textContent).toMatch(/%/);
+    tile().click(); $('tl_gr').click(); expect(app.cfg.tileGoals).toEqual({});
+    $('sheet').hidden = true;
   });
   it('la légende masque puis réaffiche une série', () => {
     nav.go('dash'); app.renderDash();

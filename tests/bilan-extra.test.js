@@ -22,9 +22,10 @@ describe('Bilan : bénéfice net en haut, indicateur du mois, 6 graphiques par o
     expect(hb.previousElementSibling.matches('.btiles.bt-g')).toBe(true);
     expect(hb.querySelector(':scope > .bmain .mo').children).toHaveLength(12);
     expect(goal.parentElement.matches('.bhero > .bside')).toBe(true);
-    /* sous le graphique : les objectifs détaillés et le score, côte à côte (plus de colonne trop haute ni de vide) */
+    /* sous le graphique : le score */
     const duo = hb.nextElementSibling; expect(duo.matches('.bduo.bt-g')).toBe(true);
-    expect([...duo.children].map(c => c.classList.contains('bobj') ? 'obj' : c.classList.contains('bsum') ? 'sum' : '?')).toEqual(['obj', 'sum']);
+    expect([...duo.children].map(c => c.classList.contains('bobj') ? 'obj' : c.classList.contains('bsum') ? 'sum' : '?')).toEqual(['sum']);   /* v77 : « Objectifs détaillés » retirée (masquée) */
+    expect(box.querySelector('.bobj').style.display).toBe('none');
     app.setCfg({ goal: 0, goalMode: 'net', goalCA: 0 }, true);
   });
   it('le score est présenté en grand, avec le résumé en dessous', () => {

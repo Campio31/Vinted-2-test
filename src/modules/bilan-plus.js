@@ -4,7 +4,7 @@ import { bilCtx, bilOk, group, hbars, stats } from './dashboard.js';
 import { MOIS } from './gamification.js';
 import { sheetHead, showSheet } from './tools-index.js';
 import { closeSheet } from './piece-sheet.js';
-import { analyse, barsHTML, card, dim, lineSVG, mShort, markSeen, monthsBack, pct, prevM, scoreLabel, scoreOf, sg, soldIn, sum } from './bilan-extra.js';
+import { analyse, barsHTML, card, dim, lineSVG, mDr, mShort, markSeen, monthsBack, pct, prevM, scoreLabel, scoreOf, sg, soldIn, sum } from './bilan-extra.js';
 
 /* ---------- Bilan : comparer deux périodes, saisonnalité, objectifs par indicateur, résumé, rappel du rapport, analyse de chaque ballot ---------- */
 
@@ -153,7 +153,7 @@ function scoreHistCard() {
   const ms = monthsBack(6), sc = ms.map(m => scoreOf(app.P, m)), vals = sc.map(s => (s.n ? s.total : null)), sub = t('Score sur 100, mois par mois');
   if (!vals.some(v => v != null)) return card('Évolution du score', sub, `<div class="hint">${t('Pas encore de données.')}</div>`);
   const best = vals.reduce((b, v, i) => (v != null && (b < 0 || v > vals[b]) ? i : b), -1);
-  return card('Évolution du score', sub, lineSVG([{ v: vals, c: G.accent, dots: true, name: t('Score du mois') }], ms.map(m => mShort(m)), v => String(Math.round(v)), t('Évolution du score')) + `<div class="hint">${t('Meilleur mois : {m}, {s} / 100.', { m: MOIS[+ms[best].slice(5, 7) - 1], s: vals[best] })}</div>`);
+  return card('Évolution du score', sub, lineSVG([{ v: vals, c: G.accent, dots: true, name: t('Score du mois'), det: ms.map(mDr) }], ms.map(m => mShort(m)), v => String(Math.round(v)), t('Évolution du score')) + `<div class="hint">${t('Meilleur mois : {m}, {s} / 100.', { m: MOIS[+ms[best].slice(5, 7) - 1], s: vals[best] })}</div>`);
 }
 const PFCOL = ['#C2456B', '#2F6FDE', '#1D9E75', '#E07B12', '#7B5CD6', '#9AA0A6'];
 function pfRingCard() {
@@ -162,7 +162,7 @@ function pfRingCard() {
   const rows = Object.entries(g).sort((a, b) => b[1] - a[1]), tot = sum(rows, r => r[1]);
   if (!tot) return card('Chiffre d\'affaires par plateforme', sub, `<div class="hint">${t('Pas encore de données.')}</div>`);
   const R = 42, C = 2 * Math.PI * R; let off = 0;
-  const arcs = rows.map(([k, v], i) => { const len = v / tot * C, s = `<circle data-tip="${esc(tv(k) + ' · ' + eurR(v) + ' · ' + Math.round(v / tot * 100) + ' %')}" class="arc" cx="60" cy="60" r="${R}" fill="none" stroke="${PFCOL[i % PFCOL.length]}" stroke-width="16" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 60 60)"/>`; off += len; return s; }).join('');
+  const arcs = rows.map(([k, v], i) => { const len = v / tot * C, s = `<circle data-dg="${esc('canal|' + k)}" data-tip="${esc(tv(k) + ' · ' + eurR(v) + ' · ' + Math.round(v / tot * 100) + ' %')}" class="arc" cx="60" cy="60" r="${R}" fill="none" stroke="${PFCOL[i % PFCOL.length]}" stroke-width="16" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 60 60)"/>`; off += len; return s; }).join('');
   const donut = `<svg viewBox="0 0 120 120" width="150" height="150" role="img" aria-label="${esc(t('Chiffre d\'affaires par plateforme'))}" style="display:block;flex:none;margin:0 auto"><circle cx="60" cy="60" r="${R}" fill="none" style="stroke:${G.track}" stroke-width="16"/>${arcs}<text x="60" y="64" text-anchor="middle" style="font-size:15px;font-weight:800;fill:${G.ink}">${eurR(tot)}</text></svg>`;
   const leg = rows.map(([k, v], i) => `<div style="display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0"><i style="width:10px;height:10px;border-radius:50%;background:${PFCOL[i % PFCOL.length]};flex:none"></i><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(tv(k))}</span><b style="font-variant-numeric:tabular-nums">${eurR(v)}</b><span style="width:38px;text-align:right;color:var(--mute)">${Math.round(v / tot * 100)} %</span></div>`).join('');
   return card('Chiffre d\'affaires par plateforme', sub, `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">${donut}<div style="flex:1;min-width:170px">${leg}</div></div>`);

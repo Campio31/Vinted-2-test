@@ -19,6 +19,9 @@ const dim = m => new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
 const prevM = m => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 2, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2); };
 const monthsBack = n => { const o = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); o.push(d.getFullYear() + '-' + pad(d.getMonth() + 1, 2)); } return o; };
 const mShort = m => new Date(m + '-15T12:00:00').toLocaleDateString(app.LOC, { month: 'short' }).replace('.', '');
+const fdd = d => new Date(d + 'T12:00:00').toLocaleDateString(app.LOC, { day: 'numeric', month: 'long' });
+/** Détail d'un mois (clic sur un graphique) : « début|fin|titre ». */
+const mDr = m => m + '-01|' + m + '-' + pad(dim(m), 2) + '|' + mLong(m);
 const mLong = m => MOIS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
 const soldIn = (L, m, maxDay) => L.filter(p => sold(p) && ok(p.dv) && p.dv.startsWith(m) && (!maxDay || +p.dv.slice(8, 10) <= maxDay));
 const addedIn = (L, m, maxDay) => L.filter(p => ok(p.entree) && p.entree.startsWith(m) && (!maxDay || +p.entree.slice(8, 10) <= maxDay));
@@ -59,7 +62,7 @@ function lineSVG(series, xl, fmt, label, tipL) {
   }).join('');
   const xs = xl.map((l, i) => l ? `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" style="fill:var(--mute);font-size:10px">${esc(l)}</text>` : '').join('');
   /* v76 : zones de survol sur chaque point, avec l'infobulle (nom de la courbe, repère, valeur) */
-  const tl = tipL || xl, hits = series.filter(s => !s.noTip).map(s => s.v.map((v, i) => v == null ? '' : `<circle class="hit" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="7" data-tip="${esc([s.name, tl[i], fmt(v)].filter(Boolean).join(' · '))}" style="fill:${s.c}"/>`).join('')).join('');
+  const tl = tipL || xl, hits = series.filter(s => !s.noTip).map(s => s.v.map((v, i) => v == null ? '' : `<circle class="hit" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="7" data-tip="${esc([s.name, tl[i], fmt(v)].filter(Boolean).join(' · '))}"${s.det && s.det[i] ? ` data-dr="${esc(s.det[i])}"` : ''} style="fill:${s.c}"/>`).join('')).join('');
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(label || '')}" style="display:block;max-width:520px">${grid}${paths}${xs}${hits}</svg>`;
 }
 /** Colonnes (même dessin que « Six derniers mois ») : cols = [{ a, b?, l, tag }], b = deuxième barre. */
@@ -67,7 +70,7 @@ function barsHTML(cols, legend) {
   const mx = Math.max(1, ...cols.map(c => Math.max(c.a, c.b || 0)));
   /* v76 : c.tip = texte de l'infobulle au survol ou au toucher (bilan-interact.js) */
   const tipOf = c => c.tip || [c.l, c.tag != null && c.tag !== '' ? c.tag : c.b == null ? c.a : c.a + ' · ' + c.b].filter(x => x !== '' && x != null).join(' · ');
-  return `<div class="mo">${cols.map(c => `<div data-tip="${esc(String(tipOf(c)))}"><b>${c.tag != null ? c.tag : (c.a || '')}</b><div class="pair"><i class="c" style="height:${c.a / mx * 100}%;${c.a ? '' : 'display:none'}${c.b == null ? ';width:70%' : ''}"></i>${c.b == null ? '' : `<i class="p" style="height:${c.b / mx * 100}%;${c.b ? '' : 'display:none'}"></i>`}</div>${esc(c.l)}</div>`).join('')}</div>${legend || ''}`;
+  return `<div class="mo">${cols.map(c => `<div data-tip="${esc(String(tipOf(c)))}"${c.dr ? ` data-dr="${esc(c.dr)}"` : ''}${c.fm ? ` data-fm="${c.fm}"` : ''}${c.sel ? ' class="sel"' : ''}><b>${c.tag != null ? c.tag : (c.a || '')}</b><div class="pair"><i class="c" style="height:${c.a / mx * 100}%;${c.a ? '' : 'display:none'}${c.b == null ? ';width:70%' : ''}"></i>${c.b == null ? '' : `<i class="p" style="height:${c.b / mx * 100}%;${c.b ? '' : 'display:none'}"></i>`}</div>${esc(c.l)}</div>`).join('')}</div>${legend || ''}`;
 }
 
 /* ---------- Finances ---------- */
@@ -89,7 +92,7 @@ function marginCard() {
   const L = app.P.filter(bilOk), ms = monthsBack(6).map(m => { const S = stats(soldIn(L, m)); return { m, v: S.n ? Math.round(S.marge * 100) : null, n: S.n }; });
   const sub = t('Part du chiffre d\'affaires qui reste en bénéfice, par mois de vente');
   if (!ms.some(x => x.v != null)) return card('Marge par mois', sub, none());
-  return card('Marge par mois', sub, lineSVG([{ v: ms.map(x => x.v), c: 'var(--ink)', dots: true, tag: false }], ms.map(x => mShort(x.m)), v => Math.round(v) + ' %', t('Marge par mois')) + `<div class="hint" style="margin-top:6px">${ms.filter(x => x.v != null).map(x => mShort(x.m) + ' ' + x.v + ' %').join(' · ')}</div>`);
+  return card('Marge par mois', sub, lineSVG([{ v: ms.map(x => x.v), c: 'var(--ink)', dots: true, tag: false, name: t('Marge'), det: ms.map(x => mDr(x.m)) }], ms.map(x => mShort(x.m)), v => Math.round(v) + ' %', t('Marge par mois')) + `<div class="hint" style="margin-top:6px">${ms.filter(x => x.v != null).map(x => mShort(x.m) + ' ' + x.v + ' %').join(' · ')}</div>`);
 }
 /** Courbe du bénéfice cumulé du mois m face au mois d'avant ; la projection de fin de mois n'existe que pour le mois en cours. */
 function cumulChart(L, m) {
@@ -101,7 +104,8 @@ function cumulChart(L, m) {
   const nn = Math.max(nd, B.length), pad0 = a => a.concat(new Array(Math.max(0, nn - a.length)).fill(null));
   const projS = new Array(nn).fill(null); if (isCur) for (let i = dn - 1; i <= nd - 1; i++) projS[i] = nd > dn ? so + (proj - so) * (i - (dn - 1)) / (nd - dn) : so;
   const xl = Array.from({ length: nn }, (_, i) => ([0, 6, 13, 20, 27].includes(i) ? String(i + 1) : ''));
-  const ser = [{ v: pad0(B), c: 'var(--mute)', name: isCur ? t('Mois dernier') : mShort(pm) }]; if (isCur) ser.push({ v: projS, c: 'var(--mint)', dash: true, name: t('Projection') }); ser.push({ v: pad0(A), c: 'var(--ink)', tag: true, name: isCur ? t('Ce mois-ci') : mShort(m) });
+  const dD = mm => Array.from({ length: nn }, (_, i) => { const d = mm + '-' + pad(i + 1, 2); return i < dim(mm) ? d + '|' + d + '|' + fdd(d) : ''; });
+  const ser = [{ det: dD(pm), v: pad0(B), c: 'var(--mute)', name: isCur ? t('Mois dernier') : mShort(pm) }]; if (isCur) ser.push({ v: projS, c: 'var(--mint)', dash: true, name: t('Projection') }); ser.push({ det: dD(m), v: pad0(A), c: 'var(--ink)', tag: true, name: isCur ? t('Ce mois-ci') : mShort(m) });
   return { so, proj, isCur, html: lineSVG(ser, xl, v => eurR(v), t('Bénéfice cumulé du mois'), Array.from({ length: nn }, (_, i) => t('jour {n}', { n: i + 1 })))
     + `<div class="lgd"><span style="color:var(--ink)">${isCur ? t('Ce mois-ci') : mShort(m)}</span><span style="color:var(--mute)">${isCur ? t('Mois dernier') : mShort(pm)}</span>${isCur ? `<span style="color:var(--mint)">${t('Projection')}</span>` : ''}</div>` };
 }
@@ -118,11 +122,11 @@ function weekdayCard() {
   const rows = Array.from({ length: 7 }, (_, i) => ({ k: wdName(i), v: 0, ca: 0 }));
   S.filter(p => ok(p.dv)).forEach(p => { const r = rows[wdOf(p.dv)]; r.v++; r.ca += p.pv || 0; });
   const best = rows.reduce((a, r) => (r.v > a.v ? r : a), rows[0]);
-  return card('Ventes par jour de semaine', t('Nombre de ventes {l}', { l: lbl }), hbars(rows.map(r => ({ k: r.k, v: r.v, sub: r.v ? eurR(r.ca) : '' })), v => String(v)) + `<div class="hint">${t('Jour le plus fort : {d}', { d: best.k })}</div>`);
+  return card('Ventes par jour de semaine', t('Nombre de ventes {l}', { l: lbl }), hbars(rows.map((r, i) => ({ g: 'wd|' + i, k: r.k, v: r.v, sub: r.v ? eurR(r.ca) : '' })), v => String(v)) + `<div class="hint">${t('Jour le plus fort : {d}', { d: best.k })}</div>`);
 }
 function weeklyCard() {
   const L = app.P.filter(bilOk), wd = (new Date().getDay() + 6) % 7, mon = addDays(today(), -wd), cols = [];
-  for (let i = 11; i >= 0; i--) { const a = addDays(mon, -7 * i), b = addDays(a, 6); cols.push({ a: L.filter(p => sold(p) && ok(p.dv) && p.dv >= a && p.dv <= b).length, l: i % 2 ? '' : (+a.slice(8, 10)) + '/' + (+a.slice(5, 7)) }); }
+  for (let i = 11; i >= 0; i--) { const a = addDays(mon, -7 * i), b = addDays(a, 6); cols.push({ dr: a + '|' + b + '|' + t('Semaine du {d}', { d: fdd(a) }), a: L.filter(p => sold(p) && ok(p.dv) && p.dv >= a && p.dv <= b).length, l: i % 2 ? '' : (+a.slice(8, 10)) + '/' + (+a.slice(5, 7)) }); }
   const sub = t('Ventes par semaine, sur les 12 dernières semaines');
   if (!cols.some(c => c.a)) return card('Ventes semaine par semaine', sub, none());
   const tot = sum(cols, c => c.a), avg = tot / 12;
@@ -134,17 +138,17 @@ function ageCard() {
   const A = app.P.filter(p => avail(p) && bilOk(p)), sub = t('Depuis l\'entrée en stock');
   if (!A.length) return card('Ancienneté du stock', sub, none());
   const B = [[0, 14, 'Moins de 15 jours'], [15, 29, '15 à 29 jours'], [30, 59, '30 à 59 jours'], [60, 1e9, '60 jours et plus']];
-  return card('Ancienneté du stock', sub, hbars(B.map(([a, b, l]) => { const g = A.filter(p => age(p) >= a && age(p) <= b); return { k: t(l), v: g.length, sub: g.length ? t('{c} immobilisés', { c: eurR(sum(g, x => x.achat)) }) : '' }; }), v => String(v)));
+  return card('Ancienneté du stock', sub, hbars(B.map(([a, b, l]) => { const g = A.filter(p => age(p) >= a && age(p) <= b); return { st: 'age|' + a + '-' + b, k: t(l), v: g.length, sub: g.length ? t('{c} immobilisés', { c: eurR(sum(g, x => x.achat)) }) : '' }; }), v => String(v)));
 }
 function valueCard() {
   const A = app.P.filter(p => avail(p) && bilOk(p)), sub = t('Prix d\'achat des pièces en stock');
   if (!A.length) return card('Valeur du stock par catégorie', sub, none());
   const g = {}; A.forEach(p => { const k = p.cat || 'Non renseigné'; g[k] = (g[k] || 0) + (p.achat || 0); });
-  return card('Valeur du stock par catégorie', sub, hbars(Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ k, v })), eurR, true));
+  return card('Valeur du stock par catégorie', sub, hbars(Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ st: 'cat|' + k, k, v })), eurR, true));
 }
 function flowCard() {
   const L = app.P.filter(bilOk), ms = monthsBack(6), sub = t('Pièces ajoutées et pièces vendues, par mois');
-  const cols = ms.map(m => ({ a: addedIn(L, m).length, b: soldIn(L, m).length, l: mShort(m) }));
+  const cols = ms.map(m => ({ dr: mDr(m), a: addedIn(L, m).length, b: soldIn(L, m).length, l: mShort(m) }));
   if (!cols.some(c => c.a || c.b)) return card('Entrées et sorties par mois', sub, none());
   const ad = sum(cols, c => c.a), so = sum(cols, c => c.b);
   return card('Entrées et sorties par mois', sub, barsHTML(cols.map(c => Object.assign(c, { tag: c.a || c.b ? c.a + ' · ' + c.b : '' })), `<div class="lgd"><span>${t('Ajoutées')}</span><span class="p">${t('Vendues')}</span></div>`) + `<div class="hint">${ad > so ? t('Ton stock grossit : {a} pièces ajoutées pour {b} vendues.', { a: ad, b: so }) : t('Ton stock diminue : {a} pièces ajoutées pour {b} vendues.', { a: ad, b: so })}</div>`);
@@ -318,7 +322,7 @@ export function openMonthReport(m0) {
 }
 app.openMonthReport = openMonthReport;
 $('dsh').addEventListener('click', e => { if (e.target.closest('[data-mrep]')) openMonthReport(e.target.closest('[data-mrep]').dataset.mrep.length === 7 ? e.target.closest('[data-mrep]').dataset.mrep : today().slice(0, 7)); });
-export { sum, dim, prevM, monthsBack, mShort, mLong, soldIn, addedIn, pct, sg, wdName, wdOf, card, none, lineSVG, barsHTML, markSeen, objSet, euroBarHTML };
+export { mDr, sum, dim, prevM, monthsBack, mShort, mLong, soldIn, addedIn, pct, sg, wdName, wdOf, card, none, lineSVG, barsHTML, markSeen, objSet, euroBarHTML };
 
 /* ---------- traductions (K : français, English, Italiano, Español, Deutsch), ici pour que ce module reste autonome ---------- */
 if (typeof window !== 'undefined' && window.K) {
