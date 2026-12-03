@@ -229,9 +229,22 @@ function perMonths() {
   if (!from) from = app.P.filter(x => sold(x) && ok(x.dv) && bilOk(x)).map(x => x.dv).sort()[0] || addDays(today(), -30);
   const m = Math.max(1, days(from, today())) / 30.44; return Math.abs(m - Math.round(m)) < 0.06 ? Math.max(1, Math.round(m)) : m;
 }
+/* v79 : les autres objectifs se fixent sur 30 jours. Ceux qui s'additionnent avec les jours (ventes) suivent la durée de la période ;
+   la marge (un pourcentage), le stock (compté à un instant) et le bénéfice du mois avec le stock (toujours le mois en cours) gardent le même objectif. */
+const SCALE30 = new Set(['g-n']);
+const FIXED_WHY = { 'g-marge': 'Une marge est un pourcentage : l\'objectif reste le même quelle que soit la période.', 'g-stock': 'Le stock se compte à un instant donné : l\'objectif reste le même quelle que soit la période.', 'g-benstock': 'Cet indicateur porte toujours sur le mois en cours : l\'objectif est celui du mois.' };
+/** Nombre de jours de la période du Bilan (mois réel pour un mois, année pour « Cette année », depuis la 1re vente pour « Tout »). */
+function perDays() {
+  const p = app.period, td = today();
+  if (p === 'mo') return dim(td.slice(0, 7)); if (p === 'lmo') return dim(prevM(td.slice(0, 7)));
+  if (typeof p === 'string' && p.startsWith('m:')) return dim(p.slice(2));
+  if (p === 'yr') { const y = +td.slice(0, 4); return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365; }
+  if (+p > 0) return +p;
+  const f = app.P.filter(x => sold(x) && ok(x.dv) && bilOk(x)).map(x => x.dv).sort()[0]; return f ? Math.max(30, days(f, td) + 1) : 30;
+}
 /** Objectif d'un indicateur sur la période choisie (0 = aucun). */
 const goalOf = id => {
-  const k = MGOAL[id]; if (!k) return +tileGoals()[id] || 0;
+  const k = MGOAL[id]; if (!k) { const g = +tileGoals()[id] || 0; return SCALE30.has(id) ? g * perDays() / 30 : g; }
   const m = +app.cfg[k[0]] || 0, y = +app.cfg[k[1]] || 0;
   if (app.period === 'yr' && y > 0) return y;
   return m > 0 ? m * perMonths() : 0;
@@ -295,8 +308,9 @@ export function openTile(id, tabK, i) {
   const decomp = r ? `<div class="card"><h3>${t('Comment il se compose')}</h3><div class="kv" style="grid-template-columns:auto 1fr"><dt>${t('Ventes encaissées')}</dt><dd>${eurR(r.ca)}</dd><dt>${t('Frais de vente')}</dt><dd>−${eurR(r.frais)}</dd><dt>${t('Stock ajouté ce mois-ci')}</dt><dd>−${eurR(r.cost)} · ${tn(r.nAdded, 'pièce', 'pièces')}</dd><dt>${t('Bénéfice classique')}</dt><dd>${eurR(r.classic)}</dd></div></div>` : '';
   /* v77 : objectif de l'indicateur (Vue d'ensemble), sur la période choisie en haut du Bilan */
   const mg = MGOAL[id], gv = mg ? (+app.cfg[mg[0]] || 0) : (+tileGoals()[id] || 0), gp = goalOf(id);
-  const gsub = mg ? (gp > 0 ? t('Objectif du mois, le même que dans tes objectifs. Ramené à la période choisie ({l}) : {g}.', { l: bilCtx.lbl || '', g: eurR(gp) }) : t('Objectif du mois, le même que dans tes objectifs. Il est ramené à la période choisie en haut du Bilan.')) :t('Sur la période choisie en haut du Bilan ({l}).', { l: bilCtx.lbl || '' });
-  const goalBox = tabK === 'g' ? `<div class="card tgoal"><h3>${t(mg ? 'Objectif du mois' : 'Objectif')}</h3><p class="sub">${gsub}</p>
+  const gsub = mg ? (gp > 0 ? t('Objectif du mois, le même que dans tes objectifs. Ramené à la période choisie ({l}) : {g}.', { l: bilCtx.lbl || '', g: eurR(gp) }) : t('Objectif du mois, le même que dans tes objectifs. Il est ramené à la période choisie en haut du Bilan.')) : SCALE30.has(id) ? (gv > 0 ? t('Objectif sur 30 jours. Ramené à la période choisie ({l}) : {g}.', { l: bilCtx.lbl || '', g: ((DETAIL[id] || {}).fmt || String)(gp) }) : t('Objectif sur 30 jours, ramené à la période choisie en haut du Bilan.'))
+    : FIXED_WHY[id] ? t(FIXED_WHY[id]) : t('Sur la période choisie en haut du Bilan ({l}).', { l: bilCtx.lbl || '' });
+  const goalBox = tabK === 'g' ? `<div class="card tgoal"><h3>${t(mg ? 'Objectif du mois' : SCALE30.has(id) ? 'Objectif sur 30 jours' : 'Objectif')}</h3><p class="sub">${gsub}</p>
     <div class="price"><input type="text" inputmode="decimal" id="tl_goal" value="${gv > 0 ? gv : ''}" placeholder="0" aria-label="${esc(t('Objectif'))}"></div>
     <div class="acts two" style="margin-top:10px"><button type="button" class="btn mint" id="tl_gs">${t('Enregistrer l\'objectif')}</button>${gv > 0 ? `<button type="button" class="btn sec" id="tl_gr">${t('Retirer l\'objectif')}</button>` : ''}</div></div>` : '';
   showSheet(sheetHead(esc(T[1].charAt(0).toUpperCase() + T[1].slice(1))) + `<div class="card"><div style="font-size:38px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums">${T[0]}</div><div style="margin-top:4px">${T[3]} <span class="hint" style="margin:0">${t('face à la période d\'avant')}</span></div>${tabK === 'g' && gv > 0 ? `<div style="margin-top:10px">${goalHTML(id, T[4])}</div>` : ''}</div>${goalBox}${decomp}${serie}${rows && rows.length ? `<div class="card"><h3>${t(d.rt)}</h3>${hbars(rows, v => String(v))}</div>` : ''}<div class="card"><h3>${t('Comment c\'est calculé')}</h3><p class="sub" style="margin:0">${t(d.ex)}</p></div>${d.tool ? `<div class="acts"><button type="button" class="btn mint" data-tool="${d.tool}">${t('Ouvrir')}</button></div>` : ''}${r ? `<div class="acts"><button type="button" class="btn sec" id="tl_rep">${t('Rapport du mois')}</button></div>` : ''}`);

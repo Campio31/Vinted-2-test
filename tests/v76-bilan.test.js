@@ -67,6 +67,15 @@ describe('v76 : graphiques interactifs', () => {
     tile('g-ca').click(); $('tl_gr').click(); expect(app.cfg.goalCA).toBe(0); expect(app.cfg.goalMode).toBe('net');
     app.setCfg({ goal: 0, goalCA: 0, goalMode: 'net' }, true); $('sheet').hidden = true;
   });
+  it('v79 : l\'objectif des ventes se fixe sur 30 jours et suit la durée de la période ; celui de la marge reste fixe', () => {
+    app.setCfg({ tileGoals: { 'g-n': 10, 'g-marge': 40 } }, true); app.period = 90; nav.go('dash'); app.renderDash();
+    const tile = id => document.querySelector(`#dsh .btiles.bt-g [data-tile="${id}"]`);
+    expect(tile('g-n').querySelector('.bkgl').textContent).toMatch(/\(30\)/);
+    expect(tile('g-marge').querySelector('.bkgl').textContent).toMatch(/\(40 %\)/);
+    app.period = 30; app.renderDash(); expect(tile('g-n').querySelector('.bkgl').textContent).toMatch(/\(10\)/);
+    tile('g-n').click(); expect($('shc').textContent).toContain(t('Objectif sur 30 jours')); expect($('tl_goal').value).toBe('10');
+    app.setCfg({ tileGoals: {} }, true); $('sheet').hidden = true;
+  });
   it('la légende masque puis réaffiche une série', () => {
     nav.go('dash'); app.renderDash();
     const card = document.querySelector('#dsh .bmain'), p = card.querySelector('.lgd span.p');
