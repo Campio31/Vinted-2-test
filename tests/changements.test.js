@@ -95,7 +95,7 @@ describe('Bilan : calendrier, trésorerie et bilan mensuel', () => {
     expect(holder.classList.contains('hd')).toBe(true);
     /* v75 : les cartes sont à leur vraie taille ; ⤢ les ouvre en plein écran, la croix les referme */
     expect(card.classList.contains('bgr')).toBe(true);
-    expect(card.parentElement.matches('.bgrid.bt-a')).toBe(true);
+    expect(card.parentElement.matches('.bgrid.bt-g')).toBe(true);   /* v78 : le calendrier est dans la Vue d'ensemble */
     expect(card.classList.contains('open')).toBe(false);
     card.click();
     expect(card.classList.contains('open')).toBe(false);

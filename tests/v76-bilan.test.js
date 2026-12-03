@@ -15,7 +15,7 @@ describe('v76 : onglet « En cours »', () => {
     app.setCfg({ dash: null }); nav.go('dash'); app.renderDash();
     expect([...$('per').querySelectorAll('.btabs [data-bt]')].map(b => b.dataset.bt)).toEqual(['g', 'm', 'a', 's', 'c']);
     const cles = [...document.querySelectorAll('#dsh .bgrid.bt-c > .card.bgr')].map(c => c.dataset.bk);
-    ['Dépenses', 'Six derniers mois', 'Comparer deux périodes', 'Saisonnalité', 'seuil', 'fourn'].forEach(k => expect(cles, k).toContain(k));
+    ['Dépenses', 'Mois par mois', 'Comparer deux périodes', 'Saisonnalité', 'seuil', 'fourn', 'Marge par mois', 'Ventes semaine par semaine', 'Évolution du score', 'Objectifs mois par mois'].forEach(k => expect(cles, k).toContain(k));
     expect(document.querySelector('#dsh > .bcin.bt-c')).not.toBeNull();
   });
 });
@@ -36,12 +36,12 @@ describe('v76 : graphiques interactifs', () => {
   });
   it('v77 : un clic sur un graphique ouvre le détail (mois, plateforme)', () => {
     app.period = 0; nav.go('dash'); app.renderDash();
-    const six = [...document.querySelectorAll('#dsh .card.bgr')].find(c => c.dataset.bk === 'Six derniers mois');
+    const six = [...document.querySelectorAll('#dsh .card.bgr')].find(c => c.dataset.bk === 'Mois par mois');
     const col = [...six.querySelectorAll('.mo > div[data-dr]')].pop();
     col.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect($('sheet').hidden).toBe(false); expect($('shc').querySelector('.dkp')).not.toBeNull(); expect($('shc').querySelector('#dt_flt')).not.toBeNull();
     $('sheet').hidden = true;
-    const pf = document.querySelector('#dsh .hb[data-dg^="canal|"]'); expect(pf).not.toBeNull();
+    const pf = document.querySelector('#dsh .pfr[data-dg^="canal|"]'); expect(pf).not.toBeNull();
     pf.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect($('sheet').hidden).toBe(false); expect($('shc').querySelectorAll('.li[data-id]').length).toBeGreaterThan(0);
     $('sheet').hidden = true;
@@ -55,6 +55,17 @@ describe('v76 : graphiques interactifs', () => {
     expect(tile().querySelector('.bkg i')).not.toBeNull(); expect(tile().querySelector('.bkgl').textContent).toMatch(/%/);
     tile().click(); $('tl_gr').click(); expect(app.cfg.tileGoals).toEqual({});
     $('sheet').hidden = true;
+  });
+  it('v78 : bénéfice et chiffre d\'affaires reprennent l\'objectif du mois des Réglages', () => {
+    app.setCfg({ goal: 300, goalCA: 0, goalMode: 'net' }, true); app.period = 'mo'; nav.go('dash'); app.renderDash();
+    const tile = id => document.querySelector(`#dsh .btiles.bt-g [data-tile="${id}"]`);
+    expect(tile('g-ben').querySelector('.bkg i')).not.toBeNull(); expect(tile('g-ben').querySelector('.bkgl').textContent).toMatch(/300/);
+    expect(tile('g-ca').querySelector('.bkgl.add')).not.toBeNull();
+    tile('g-ca').click(); expect($('tl_goal').value).toBe(''); $('tl_goal').value = '900'; $('tl_gs').click();
+    expect(app.cfg.goalCA).toBe(900); expect(app.cfg.goalMode).toBe('both'); expect(app.cfg.tileGoals || {}).not.toHaveProperty('g-ca');
+    app.period = 90; app.renderDash(); expect(tile('g-ca').querySelector('.bkgl').textContent).toMatch(/2[\s,.\u202f]?700/);
+    tile('g-ca').click(); $('tl_gr').click(); expect(app.cfg.goalCA).toBe(0); expect(app.cfg.goalMode).toBe('net');
+    app.setCfg({ goal: 0, goalCA: 0, goalMode: 'net' }, true); $('sheet').hidden = true;
   });
   it('la légende masque puis réaffiche une série', () => {
     nav.go('dash'); app.renderDash();

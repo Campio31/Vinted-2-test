@@ -4,7 +4,7 @@ import { bilCtx, bilOk, group, hbars, stats } from './dashboard.js';
 import { MOIS } from './gamification.js';
 import { sheetHead, showSheet } from './tools-index.js';
 import { closeSheet } from './piece-sheet.js';
-import { analyse, barsHTML, card, dim, lineSVG, mDr, mShort, markSeen, monthsBack, pct, prevM, scoreLabel, scoreOf, sg, soldIn, sum } from './bilan-extra.js';
+import { yearMonths, analyse, barsHTML, card, dim, lineSVG, mDr, mShort, markSeen, monthsBack, pct, prevM, scoreLabel, scoreOf, sg, soldIn, sum } from './bilan-extra.js';
 
 /* ---------- Bilan : comparer deux périodes, saisonnalité, objectifs par indicateur, résumé, rappel du rapport, analyse de chaque ballot ---------- */
 
@@ -150,25 +150,28 @@ app.openBallot = openBallot;
 
 /* ===== graphiques de l'onglet Général : score, plateformes, objectifs ===== */
 function scoreHistCard() {
-  const ms = monthsBack(6), sc = ms.map(m => scoreOf(app.P, m)), vals = sc.map(s => (s.n ? s.total : null)), sub = t('Score sur 100, mois par mois');
+  const ms = yearMonths(), sc = ms.map(m => scoreOf(app.P, m)), vals = sc.map(s => (s.n ? s.total : null)), sub = t('Score sur 100, mois par mois');
   if (!vals.some(v => v != null)) return card('Évolution du score', sub, `<div class="hint">${t('Pas encore de données.')}</div>`);
   const best = vals.reduce((b, v, i) => (v != null && (b < 0 || v > vals[b]) ? i : b), -1);
   return card('Évolution du score', sub, lineSVG([{ v: vals, c: G.accent, dots: true, name: t('Score du mois'), det: ms.map(mDr) }], ms.map(m => mShort(m)), v => String(Math.round(v)), t('Évolution du score')) + `<div class="hint">${t('Meilleur mois : {m}, {s} / 100.', { m: MOIS[+ms[best].slice(5, 7) - 1], s: vals[best] })}</div>`);
 }
 const PFCOL = ['#C2456B', '#2F6FDE', '#1D9E75', '#E07B12', '#7B5CD6', '#9AA0A6'];
+/* v78 : « Chiffre d'affaires par plateforme » et « Par plateforme » (bénéfice) réunis en une carte, rangée dans Finance :
+   l'anneau montre la part de chiffre d'affaires, le tableau le chiffre d'affaires, le bénéfice net et les ventes de chaque plateforme. */
 function pfRingCard() {
-  const L = bilCtx.inP || [], sub = t('Chiffre d\'affaires {l}', { l: bilCtx.lbl || '' }), g = {};
-  L.forEach(x => { const k = x.canal || 'Vinted'; g[k] = (g[k] || 0) + (x.pv || 0); });
-  const rows = Object.entries(g).sort((a, b) => b[1] - a[1]), tot = sum(rows, r => r[1]);
-  if (!tot) return card('Chiffre d\'affaires par plateforme', sub, `<div class="hint">${t('Pas encore de données.')}</div>`);
+  const L = bilCtx.inP || [], sub = t('Chiffre d\'affaires et bénéfice net {l}', { l: bilCtx.lbl || '' }), g = {};
+  L.forEach(x => { const k = x.canal || 'Vinted'; (g[k] = g[k] || []).push(x); });
+  const rows = Object.entries(g).map(([k, xs]) => { const S = stats(xs); return { k, ca: S.ca, ben: S.ben, n: S.n }; }).sort((a, b) => b.ca - a.ca), tot = sum(rows, r => r.ca);
+  if (!tot) return card('Par plateforme', sub, `<div class="hint">${t('Pas encore de données.')}</div>`);
   const R = 42, C = 2 * Math.PI * R; let off = 0;
-  const arcs = rows.map(([k, v], i) => { const len = v / tot * C, s = `<circle data-dg="${esc('canal|' + k)}" data-tip="${esc(tv(k) + ' · ' + eurR(v) + ' · ' + Math.round(v / tot * 100) + ' %')}" class="arc" cx="60" cy="60" r="${R}" fill="none" stroke="${PFCOL[i % PFCOL.length]}" stroke-width="16" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 60 60)"/>`; off += len; return s; }).join('');
+  const arcs = rows.map((r, i) => { const len = r.ca / tot * C, s = `<circle data-dg="${esc('canal|' + r.k)}" data-tip="${esc(tv(r.k) + ' · ' + t('Chiffre d\'affaires') + ' ' + eurR(r.ca) + ' · ' + t('Bénéfice net') + ' ' + eurR(r.ben))}" class="arc" cx="60" cy="60" r="${R}" fill="none" stroke="${PFCOL[i % PFCOL.length]}" stroke-width="16" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 60 60)"/>`; off += len; return s; }).join('');
   const donut = `<svg viewBox="0 0 120 120" width="150" height="150" role="img" aria-label="${esc(t('Chiffre d\'affaires par plateforme'))}" style="display:block;flex:none;margin:0 auto"><circle cx="60" cy="60" r="${R}" fill="none" style="stroke:${G.track}" stroke-width="16"/>${arcs}<text x="60" y="64" text-anchor="middle" style="font-size:15px;font-weight:800;fill:${G.ink}">${eurR(tot)}</text></svg>`;
-  const leg = rows.map(([k, v], i) => `<div style="display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0"><i style="width:10px;height:10px;border-radius:50%;background:${PFCOL[i % PFCOL.length]};flex:none"></i><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(tv(k))}</span><b style="font-variant-numeric:tabular-nums">${eurR(v)}</b><span style="width:38px;text-align:right;color:var(--mute)">${Math.round(v / tot * 100)} %</span></div>`).join('');
-  return card('Chiffre d\'affaires par plateforme', sub, `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">${donut}<div style="flex:1;min-width:170px">${leg}</div></div>`);
-}
-function objHistCard() {
-  const o = app.cfg.objx || {}, ms = monthsBack(6), sub = t('Les objectifs détaillés, atteints ou non');
+  const mx = Math.max(1, ...rows.map(r => Math.max(r.ca, r.ben)));
+  const head = `<div class="pfh"><span></span><span>${t('Chiffre d\'affaires')}</span><span>${t('Bénéfice net')}</span></div>`;
+  const leg = rows.map((r, i) => `<div class="pfr" data-dg="${esc('canal|' + r.k)}" data-tip="${esc(tv(r.k) + ' · ' + tn(r.n, 'vente', 'ventes') + ' · ' + Math.round(r.ca / tot * 100) + ' %')}"><span class="pfn"><i style="background:${PFCOL[i % PFCOL.length]}"></i><b>${esc(tv(r.k))}</b><small>${tn(r.n, 'vente', 'ventes')} · ${Math.round(r.ca / tot * 100)} %</small></span><span class="pfv"><b>${eurR(r.ca)}</b><em><u class="c" style="width:${(r.ca / mx * 100).toFixed(1)}%"></u></em></span><span class="pfv"><b${r.ben < 0 ? ' style="color:var(--red)"' : ''}>${eurR(r.ben)}</b><em><u class="p" style="width:${(Math.max(0, r.ben) / mx * 100).toFixed(1)}%"></u></em></span></div>`).join('');
+  return card('Par plateforme', sub, `<div class="pfw">${donut}<div class="pft">${head}${leg}</div></div>`);
+}function objHistCard() {
+  const o = app.cfg.objx || {}, ms = yearMonths(), sub = t('Les objectifs détaillés, atteints ou non');
   const defs = [['ventes', t('Ventes du mois'), st => st.n >= +o.ventes], ['marge', t('Marge du mois'), st => st.n >= 3 && st.marge * 100 >= +o.marge], ['delai', t('Délai avant la vente'), st => st.n >= 3 && st.delai <= +o.delai]].filter(d => +o[d[0]] > 0);
   if (!defs.length) return card('Objectifs mois par mois', sub, `<div class="hint">${t('Fixe un objectif de ventes, de marge ou de délai de vente : le Bilan te dit si tu es dans le rythme.')}</div><button type="button" class="btn sm sec" data-obj="1" style="margin-top:8px">${t('Fixer mes objectifs')}</button>`);
   const stM = ms.map(m => stats(soldIn(app.P, m)));

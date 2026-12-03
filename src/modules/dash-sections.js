@@ -6,7 +6,7 @@ app.saveSec = saveSec;
 app.depCardHTML = depCardHTML;
 
 /* --- bilan en sections repliables --- */
-const CLOSED0=['Par catégorie','Meilleures marques','Provenance','Six derniers mois','Par plateforme','Analyse des retours','Analyse par ballot'];
+const CLOSED0=['Par catégorie','Meilleures marques','Provenance','Mois par mois','Par plateforme','Analyse des retours','Analyse par ballot'];
 function collapsify(){const sv=LSg('dsec',null),shut=sv===null?CLOSED0.slice():sv;
  document.querySelectorAll('#dsh>.card').forEach(c=>{const h=c.querySelector('h3');if(!h||c.matches('.coachc,.minic,.goal'))return;const key=I18N.unt(h.textContent.split('·')[0].replace(/\d+/g,'').trim());
   const hd=h.closest('.calh')||h;c.classList.add('cs');hd.classList.add('hd');h.dataset.sec=key;if(shut.includes(key))c.classList.add('shut')});

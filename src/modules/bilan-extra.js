@@ -18,6 +18,8 @@ const ymOf = d => String(d).slice(0, 7);
 const dim = m => new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
 const prevM = m => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 2, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2); };
 const monthsBack = n => { const o = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); o.push(d.getFullYear() + '-' + pad(d.getMonth() + 1, 2)); } return o; };
+/** v78 : les 12 mois de l'année en cours (janvier à décembre), axe commun de tous les graphiques par mois. */
+const yearMonths = () => { const y = today().slice(0, 4); return Array.from({ length: 12 }, (_, i) => y + '-' + pad(i + 1, 2)); };
 const mShort = m => new Date(m + '-15T12:00:00').toLocaleDateString(app.LOC, { month: 'short' }).replace('.', '');
 const fdd = d => new Date(d + 'T12:00:00').toLocaleDateString(app.LOC, { day: 'numeric', month: 'long' });
 /** Détail d'un mois (clic sur un graphique) : « début|fin|titre ». */
@@ -89,7 +91,7 @@ function euroCard() {
   return card('D\'où vient chaque euro', t('Sur {c} encaissés {l}', { c: eurR(S.ca), l: bilCtx.lbl }), euroBarHTML(S, dep));
 }
 function marginCard() {
-  const L = app.P.filter(bilOk), ms = monthsBack(6).map(m => { const S = stats(soldIn(L, m)); return { m, v: S.n ? Math.round(S.marge * 100) : null, n: S.n }; });
+  const L = app.P.filter(bilOk), ms = yearMonths().map(m => { const S = stats(soldIn(L, m)); return { m, v: S.n ? Math.round(S.marge * 100) : null, n: S.n }; });
   const sub = t('Part du chiffre d\'affaires qui reste en bénéfice, par mois de vente');
   if (!ms.some(x => x.v != null)) return card('Marge par mois', sub, none());
   return card('Marge par mois', sub, lineSVG([{ v: ms.map(x => x.v), c: 'var(--ink)', dots: true, tag: false, name: t('Marge'), det: ms.map(x => mDr(x.m)) }], ms.map(x => mShort(x.m)), v => Math.round(v) + ' %', t('Marge par mois')) + `<div class="hint" style="margin-top:6px">${ms.filter(x => x.v != null).map(x => mShort(x.m) + ' ' + x.v + ' %').join(' · ')}</div>`);
@@ -147,7 +149,7 @@ function valueCard() {
   return card('Valeur du stock par catégorie', sub, hbars(Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ st: 'cat|' + k, k, v })), eurR, true));
 }
 function flowCard() {
-  const L = app.P.filter(bilOk), ms = monthsBack(6), sub = t('Pièces ajoutées et pièces vendues, par mois');
+  const L = app.P.filter(bilOk), ms = yearMonths(), sub = t('Pièces ajoutées et pièces vendues, par mois');
   const cols = ms.map(m => ({ dr: mDr(m), a: addedIn(L, m).length, b: soldIn(L, m).length, l: mShort(m) }));
   if (!cols.some(c => c.a || c.b)) return card('Entrées et sorties par mois', sub, none());
   const ad = sum(cols, c => c.a), so = sum(cols, c => c.b);
@@ -322,7 +324,7 @@ export function openMonthReport(m0) {
 }
 app.openMonthReport = openMonthReport;
 $('dsh').addEventListener('click', e => { if (e.target.closest('[data-mrep]')) openMonthReport(e.target.closest('[data-mrep]').dataset.mrep.length === 7 ? e.target.closest('[data-mrep]').dataset.mrep : today().slice(0, 7)); });
-export { mDr, sum, dim, prevM, monthsBack, mShort, mLong, soldIn, addedIn, pct, sg, wdName, wdOf, card, none, lineSVG, barsHTML, markSeen, objSet, euroBarHTML };
+export { yearMonths, mDr, sum, dim, prevM, monthsBack, mShort, mLong, soldIn, addedIn, pct, sg, wdName, wdOf, card, none, lineSVG, barsHTML, markSeen, objSet, euroBarHTML };
 
 /* ---------- traductions (K : français, English, Italiano, Español, Deutsch), ici pour que ce module reste autonome ---------- */
 if (typeof window !== 'undefined' && window.K) {
