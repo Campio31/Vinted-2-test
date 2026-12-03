@@ -67,6 +67,19 @@ export function autoLinks(annonces, pieces, linked, pieceHashes, refused) {
 export const piecesToHash = (annonces, pieces, linked, known) => annonces.some(a => !a.piece_id && !a.ignoree && usableHash(a.photo_hash))
   ? pieces.filter(p => p.photo && !linked.has(p.id) && (p.statut === 'Disponible' || p.statut === 'Pas Disponible') && !(p.photo in known)) : [];
 
+/** Compteurs Vinted de chaque pièce liée : { idPièce: { views, favourites, offers, messages, saleStatus } }.
+    Plusieurs annonces liées à la même pièce (republication) : l'annonce encore en ligne l'emporte, puis la plus vue. */
+export function statsByPiece(annonces) {
+  const out = {}, rk = {}, live = a => (a.missing || a.is_sold || a.ignoree ? 0 : 1);
+  (annonces || []).forEach(a => {
+    if (!a || !a.piece_id) return; const id = a.piece_id, r = live(a), v = isN(a.views) ? a.views : -1;
+    if (rk[id] && (rk[id].r > r || (rk[id].r === r && rk[id].v >= v))) return;
+    rk[id] = { r, v };
+    out[id] = { views: isN(a.views) ? a.views : null, favourites: a.favourites || 0, offers: a.offers_count || 0, messages: a.messages_count || 0, saleStatus: a.sale_status || null };
+  });
+  return out;
+}
+
 /* ---------- statistiques des annonces dans le temps ---------- */
 /** Annonces en ligne à suivre : ni vendues, ni disparues du dressing, ni masquées, ni ignorées. */
 export const activeListings = annonces => annonces.filter(a => !a.is_sold && !a.missing && !a.is_hidden && !a.ignoree && a.sale_status !== 'completed' && !String(a.vinted_id).startsWith('tx'));

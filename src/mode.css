@@ -393,6 +393,12 @@ input[type=month]{display:block;width:100%;min-width:0;max-width:100%;-webkit-ap
 #lst .tl.vit .ov{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:0 11px 9px}
 #lst .tl.vit .ov .ti b{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 #lst .tl.vit .ov .cdm{color:rgba(255,255,255,.88)}
+/* compteurs Vinted (vues, favoris, offres) d'une pièce liée, sur sa carte du stock */
+.vst{display:flex;gap:10px;margin-top:3px;font-size:12px;font-weight:700;line-height:1}
+.vst span{display:inline-flex;align-items:center;gap:3px}
+.vst svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#lst .tl.vit .ov .vst{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+#lst .qrow .vst{color:var(--mute,#6b6f78)}
 #lst .tl.vit .bd{padding:9px 10px 10px}
 #lst .tl.vit .hl{display:none}
 /* Vente : 4 tuiles colorées avec évolution */

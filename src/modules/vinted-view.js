@@ -36,6 +36,7 @@ async function load() {
     sb.from('vinted_achats').select('*').eq('retire', false).order('pickup_before', { ascending: true }).limit(200)]);
   const bad = [c, a, e, h].find(r => r.error); if (bad) throw bad.error;
   cache = { con: c.data, ann: a.data || [], ev: e.data || [], ach: h.data || [], stats: null, pm: null, at: Date.now() };
+  setPieceStats(cache.ann);
 }
 
 export async function openVinted(t) {
@@ -47,6 +48,7 @@ export async function openVinted(t) {
 }
 const t_ = (s, o) => t(s, o);
 function render(loading) {
+  if (cache.at && setPieceStats(cache.ann) && app.renderList) app.renderList();   /* une association faite ou défaite ici se voit aussitôt sur les cartes du stock */
   const T = [['reglages', 'Réglages'], ['associer', 'À associer'], ['stats', 'Annonces'], ['porte', 'Porte-monnaie'], ['activite', 'Activité'], ['achats', 'Achats']], n = toAssociate().length;
   const tabs = `<div class="chips" style="margin-bottom:12px">${T.map(([k, l]) => `<button type="button" class="chip${tab === k ? ' on' : ''}" data-vt="tab" data-v="${k}">${t(l)}${k === 'associer' && n ? ' · ' + n : ''}</button>`).join('')}</div>`;
   const body = loading && !cache.at ? `<div class="hint">${t('Chargement…')}</div>` : tab === 'masse' && bulk ? bulkHTML() : tab === 'import' && imp ? impHTML() : tab === 'reglages' ? reglagesHTML() : tab === 'associer' ? associerHTML() : tab === 'stats' ? statsHTML() : tab === 'porte' ? walletHTML() : tab === 'activite' ? activiteHTML() : achatsHTML();
@@ -400,16 +402,43 @@ export async function guard() {
   }
   return n;
 }
-let gT = 0; const tick = () => { if (ready() && !document.hidden) guard().then(() => autoTick()).catch(() => {}); };
-if (typeof window !== 'undefined') { gT = setInterval(tick, 120000); setTimeout(tick, 8000); window.addEventListener('online', tick); }
+let gT = 0; const tick = () => { if (ready() && !document.hidden) guard().then(() => autoTick()).then(() => loadPieceStats()).catch(() => {}); };
+if (typeof window !== 'undefined') { gT = setInterval(tick, 120000); setTimeout(tick, 8000); setTimeout(() => loadPieceStats().catch(() => {}), 2500); window.addEventListener('online', tick); }
 export const stopGuard = () => clearInterval(gT);
 
-/* ---- compteurs sur la fiche d'une pièce liée ---- */
+/* ---- compteurs Vinted (vues, favoris, offres) sur la fiche d'une pièce liée et sur ses cartes du stock ---- */
+/* Lus au démarrage puis toutes les 2 minutes (sans avoir à ouvrir l'outil Vinted) ; lecture seule. */
+let pstats = {}, pstatsSig = '';
+function setPieceStats(anns) { const s = V.statsByPiece(anns), sig = JSON.stringify(s); if (sig === pstatsSig) return false; pstats = s; pstatsSig = sig; return true; }
+async function loadPieceStats() {
+  if (!ready()) return;
+  const r = await app.sb.from('vinted_annonces').select('vinted_id, piece_id, views, favourites, offers_count, messages_count, sale_status, is_sold, missing, ignoree').not('piece_id', 'is', null).limit(5000);
+  if (!r || r.error || !r.data) return;
+  if (setPieceStats(r.data) && app.renderList) app.renderList();
+}
+const ICO = { v: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', f: '<path d="M12 20s-7.5-4.6-9.3-9.2A5 5 0 0 1 12 6.6a5 5 0 0 1 9.3 4.2C19.5 15.4 12 20 12 20z"/>', o: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.4"/>' };
+/** Ligne compacte « vues · favoris · offres » d'une carte du stock. */
+export function statsLineHTML(s) {
+  const it = (k, n, lab) => `<span title="${esc(lab)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>${n}</span>`;
+  const parts = [s.views != null ? t('{n} vue(s)', { n: s.views }) : '', t('{n} favori(s)', { n: s.favourites }), t('{n} offre(s)', { n: s.offers })].filter(Boolean);
+  return `<span class="vst" role="img" aria-label="${esc('Vinted : ' + parts.join(', '))}">${s.views != null ? it('v', s.views, parts[0]) : ''}${it('f', s.favourites, t('{n} favori(s)', { n: s.favourites }))}${it('o', s.offers, t('{n} offre(s)', { n: s.offers }))}</span>`;
+}
+function decorateList() {
+  const lst = $('lst'); if (!lst || !pstatsSig || pstatsSig === '{}') return;
+  lst.querySelectorAll('.tl.vit .ti[data-id], .qrow .qm[data-id]').forEach(b => {
+    const s = pstats[b.dataset.id], p = s && app.P.find(x => x.id === b.dataset.id);
+    if (!s || !p || p.statut === 'Vendu' || b.querySelector('.vst')) return;
+    (b.classList.contains('qm') ? b.querySelector('.m') || b : b).insertAdjacentHTML('beforeend', statsLineHTML(s));
+  });
+}
+const renderList0 = app.renderList;
+if (renderList0) app.renderList = function () { renderList0.apply(this, arguments); decorateList(); };
 const openSheet0 = app.openSheet;
 app.openSheet = function (id, m) {
-  openSheet0(id, m); if ((m || 'view') !== 'view') return; const a = cache.ann.find(x => x.piece_id === id), shc = $('shc'); if (!a || !shc || $('sheet').hidden) return;
-  const el = shc.querySelector('.acts'); const html = `<div class="card" id="vt_fx"><h3>Vinted</h3><div style="display:flex;gap:14px;font-size:14px"><span>${t('{n} offre(s)', { n: a.offers_count || 0 })}</span><span>${t('{n} favori(s)', { n: a.favourites || 0 })}</span>${a.views != null ? `<span>${t('{n} vue(s)', { n: a.views })}</span>` : ''}<span>${t('{n} message(s)', { n: a.messages_count || 0 })}</span></div>${a.sale_status ? `<div class="hint">${t(V.SALE_STEP[a.sale_status])}</div>` : ''}</div>`;
-  if (el) el.insertAdjacentHTML('beforebegin', html); else shc.insertAdjacentHTML('beforeend', html);
+  openSheet0(id, m); if ((m || 'view') !== 'view') return; const s = pstats[id], shc = $('shc'); if (!s || !shc || $('sheet').hidden) return;
+  const box = (n, l) => `<div style="flex:1;min-width:70px;text-align:center;background:var(--soft);border-radius:12px;padding:8px 4px"><div style="font-size:20px;font-weight:800">${n}</div><div class="hint" style="margin:0">${esc(l)}</div></div>`;
+  const html = `<div class="card" id="vt_fx"><h3>${t('Sur Vinted')}</h3><div style="display:flex;gap:8px;flex-wrap:wrap">${box(s.views != null ? s.views : '—', t('Vues'))}${box(s.favourites, t('Favoris'))}${box(s.offers, t('Offres'))}${s.messages ? box(s.messages, t('Messages')) : ''}</div>${s.views == null ? `<div class="hint">${t('Les vues arrivent à la prochaine synchro de l\'extension.')}</div>` : ''}${s.saleStatus ? `<div class="hint">${t(V.SALE_STEP[s.saleStatus])}</div>` : ''}</div>`;
+  const first = shc.querySelector('.card'); if (first) first.insertAdjacentHTML('afterend', html); else shc.insertAdjacentHTML('beforeend', html);
 };
 
 async function onClick(e) {
@@ -585,6 +614,8 @@ if (typeof window !== 'undefined' && window.K) {
     ["Enregistrer (mois)", "Save (months)", "Salva (mesi)", "Guardar (meses)", "Speichern (Monate)"], ["3 ans (36 mois) par défaut, durée habituelle de conservation des factures. À vérifier selon ta situation.", "3 years (36 months) by default, the usual invoice retention period. Check for your situation.", "3 anni (36 mesi) per impostazione predefinita, durata abituale di conservazione delle fatture. Da verificare per la tua situazione.", "3 años (36 meses) por defecto, plazo habitual de conservación de facturas. Compruébalo según tu situación.", "Standard 3 Jahre (36 Monate), übliche Aufbewahrungsdauer für Rechnungen. Prüfe deine Situation."],
     ["Rien à associer : toutes tes annonces sont liées ou ignorées.", "Nothing to link: all your listings are linked or ignored.", "Niente da collegare: tutti gli annunci sono collegati o ignorati.", "Nada que asociar: todos tus anuncios están vinculados o ignorados.", "Nichts zuzuordnen: Alle Anzeigen sind verknüpft oder ignoriert."], ["Relie chaque annonce Vinted à sa pièce dans Max. Max propose, tu confirmes : rien n'est lié automatiquement.", "Link each Vinted listing to its piece in Max. Max suggests, you confirm: nothing is linked automatically.", "Collega ogni annuncio Vinted al suo pezzo in Max. Max propone, tu confermi: nulla viene collegato automaticamente.", "Vincula cada anuncio de Vinted a su pieza en Max. Max sugiere, tú confirmas: nada se vincula automáticamente.", "Verknüpfe jede Vinted-Anzeige mit ihrem Teil in Max. Max schlägt vor, du bestätigst: Nichts wird automatisch verknüpft."],
     ["marque", "brand", "marca", "marca", "Marke"], ["taille", "size", "taglia", "talla", "Größe"], ["prix", "price", "prezzo", "precio", "Preis"], ["absente du dressing", "missing from wardrobe", "assente dal guardaroba", "ausente del armario", "fehlt im Kleiderschrank"], ["Aucune pièce disponible de la même marque. Saisis son code :", "No available piece of the same brand. Enter its code:", "Nessun pezzo disponibile della stessa marca. Inserisci il codice:", "Ninguna pieza disponible de la misma marca. Introduce su código:", "Kein verfügbares Teil derselben Marke. Gib seinen Code ein:"], ["Code ou identifiant de la pièce", "Piece code or identifier", "Codice o identificativo del pezzo", "Código o identificador de la pieza", "Code oder Kennung des Teils"], ["Associer", "Link", "Collega", "Asociar", "Verknüpfen"], ["Ignorer", "Ignore", "Ignora", "Ignorar", "Ignorieren"],
+    ["Sur Vinted", "On Vinted", "Su Vinted", "En Vinted", "Auf Vinted"], ["Vues", "Views", "Visualizzazioni", "Visitas", "Aufrufe"], ["Favoris", "Favourites", "Preferiti", "Favoritos", "Favoriten"], ["Offres", "Offers", "Offerte", "Ofertas", "Angebote"], ["Messages", "Messages", "Messaggi", "Mensajes", "Nachrichten"],
+    ["Les vues arrivent à la prochaine synchro de l'extension.", "Views arrive with the next extension sync.", "Le visualizzazioni arrivano alla prossima sincronizzazione dell'estensione.", "Las visitas llegan con la próxima sincronización de la extensión.", "Aufrufe kommen mit der nächsten Synchronisierung der Erweiterung."],
     ["Vendue", "Sold", "Venduto", "Vendida", "Verkauft"], ["Bordereau créé", "Label created", "Etichetta creata", "Etiqueta creada", "Etikett erstellt"], ["Colis déposé", "Parcel dropped off", "Pacco consegnato", "Paquete depositado", "Paket abgegeben"], ["En attente du retrait par l'acheteur", "Waiting for buyer pickup", "In attesa del ritiro dell'acquirente", "Esperando la recogida del comprador", "Wartet auf Abholung durch den Käufer"], ["Transaction finalisée", "Transaction completed", "Transazione conclusa", "Transacción finalizada", "Transaktion abgeschlossen"],
     ["Vente", "Sale", "Vendita", "Venta", "Verkauf"], ["Bordereau", "Label", "Etichetta", "Etiqueta", "Etikett"], ["Commande mise à jour", "Order updated", "Ordine aggiornato", "Pedido actualizado", "Bestellung aktualisiert"], ["Offre", "Offer", "Offerta", "Oferta", "Angebot"], ["Favori", "Favourite", "Preferito", "Favorito", "Favorit"], ["Message", "Message", "Messaggio", "Mensaje", "Nachricht"], ["Achat à retirer", "Purchase to pick up", "Acquisto da ritirare", "Compra por recoger", "Kauf abzuholen"], ["Virement vers ta banque", "Transfer to your bank", "Bonifico verso la tua banca", "Transferencia a tu banco", "Überweisung auf dein Konto"], ["montant non indiqué", "amount not shown", "importo non indicato", "importe no indicado", "Betrag nicht angegeben"],["Avertissement", "Warning", "Avviso", "Aviso", "Warnung"],
     ["Ventes en cours", "Sales in progress", "Vendite in corso", "Ventas en curso", "Laufende Verkäufe"], ["À expédier avant le {d}", "Ship before {d}", "Da spedire entro il {d}", "Enviar antes del {d}", "Versenden vor {d}"], ["pièce déjà vendue : rien n'a été écrasé", "piece already sold: nothing was overwritten", "pezzo già venduto: nulla è stato sovrascritto", "pieza ya vendida: no se ha sobrescrito nada", "Teil bereits verkauft: nichts überschrieben"], ["pièce introuvable", "piece not found", "pezzo non trovato", "pieza no encontrada", "Teil nicht gefunden"], ["non authentifié, sans effet", "not authenticated, no effect", "non autenticato, senza effetto", "no autenticado, sin efecto", "nicht authentifiziert, ohne Wirkung"],
