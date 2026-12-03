@@ -103,13 +103,20 @@ function euroCard() {
     const P = stats(app.P.filter(p => sold(p) && ok(p.dv) && p.dv >= pw.a && p.dv <= pw.b && bilOk(p))), pr = P.ca - P.cost - P.fr - depIn(pw.a, pw.b), d = rest - pr;
     if (P.n && Math.round(d)) cmp = `<i class="bka ${d >= 0 ? 'ok' : 'ko'}">${d >= 0 ? '↑' : '↓'} ${eurR(Math.abs(d))}</i><small>${t('face à la période d\'avant ({v})', { v: eurR(pr) })}</small>`;
   }
-  const sc = Math.max(S.ca, S.cost + S.fr + dep, 1), P = v => Math.max(0, Math.min(100, v / sc * 100)).toFixed(2);
-  let run = S.ca; const rows = [[t('Encaissé'), S.ca, 0, S.ca, 'var(--ink)', '']];
-  [[t('Achat des pièces'), S.cost, 'var(--denim)'], [t('Frais de vente'), S.fr, 'var(--mute)'], [t('Dépenses'), dep, '#e8a33d']].forEach(([l, v, c]) => { if (v > 0.004) { rows.push([l, -v, Math.max(0, run - v), Math.max(0, run), c, '−']); run -= v; } });
-  rows.push([rest >= 0 ? t('Il te reste') : t('Perte'), rest, 0, Math.abs(rest), rest >= 0 ? 'var(--mint)' : 'var(--red)', '=']);
-  const body = rows.map(([l, v, a, b, c, s]) => `<div class="wf${s === '=' ? ' tot' : ''}" data-tip="${esc(l + ' · ' + eurR(Math.abs(v)) + ' · ' + Math.round(Math.abs(v) / S.ca * 100) + ' %')}"><span class="n">${s ? s + ' ' : ''}${esc(l)}</span><div class="wt"><i style="left:${P(a)}%;width:${(P(b) - P(a)).toFixed(2)}%;background:${c}"></i></div><b>${eurR(Math.abs(v))}</b><small>${Math.round(Math.abs(v) / S.ca * 100)} %</small></div>`).join('');
-  return card('D\'où vient chaque euro', t('Sur {c} encaissés {l}', { c: eurR(S.ca), l: bilCtx.lbl }), keyHTML(eurR(rest), t(rest >= 0 ? 'il te reste' : 'de perte'), cmp) + body + say(rest >= 0 ? t('Sur 100 € encaissés, il te reste {r} €.', { r: Math.round(rest / S.ca * 100) }) : t('Les achats, les frais et les dépenses dépassent ce que tu as encaissé.')));
+  /* v86 : un t-shirt qui se remplit : en bas ce qui te reste (vert), au-dessus ce que coûtent les achats, les frais et les dépenses */
+  const parts = [[t('Achat des pièces'), S.cost, '#4F74AE'], [t('Frais de vente'), S.fr, '#8A9099'], [t('Dépenses'), dep, '#E8A33D']].filter(p => p[1] > 0.004);
+  const tot = Math.max(S.ca, sum(parts, p => p[1]), 1), pc = v => Math.round(Math.abs(v) / S.ca * 100);
+  const stack = (rest > 0 ? [[t('Il te reste'), rest, '#2E9E6B']] : []).concat(parts.slice().reverse());
+  const Y0 = 114, HH = 110, id = 'eush' + (++euN);
+  let y = Y0; const bands = stack.map(([l, v, c]) => { const h = v / tot * HH; y -= h; return `<rect class="eb" x="0" y="${y.toFixed(2)}" width="120" height="${(h + .3).toFixed(2)}" style="fill:${c}" data-tip="${esc(l + ' · ' + eurR(v) + ' · ' + pc(v) + ' %')}"/>${h >= 13 ? `<text x="60" y="${(y + h / 2 + 4).toFixed(1)}" text-anchor="middle" class="ebt">${pc(v)} %</text>` : ''}`; }).join('');
+  const SH = 'M38 8 L48 4 Q60 16 72 4 L82 8 L112 26 L100 48 L88 41 L88 114 L32 114 L32 41 L20 48 L8 26 Z';
+  const svg = `<svg class="esh" viewBox="0 0 120 120" role="img" aria-label="${esc(t('D\'où vient chaque euro'))}"><defs><clipPath id="${id}"><path d="${SH}"/></clipPath></defs><g clip-path="url(#${id})"><rect x="0" y="0" width="120" height="120" class="ebg"/><g class="fl">${bands}</g></g><path d="${SH}" class="eol"/><path d="M48 4 Q60 16 72 4" class="eol"/></svg>`;
+  const row = (l, v, c, s, cls) => `<div class="wf eu${cls || ''}" data-tip="${esc(l + ' · ' + eurR(Math.abs(v)) + ' · ' + pc(v) + ' %')}"><i class="sw" style="${c ? 'background:' + c : ''}"></i><span class="n">${s ? s + ' ' : ''}${esc(l)}</span><b>${eurR(Math.abs(v))}</b><small>${pc(v)} %</small></div>`;
+  const rows = row(t('Encaissé'), S.ca, '', '', ' enc') + parts.map(([l, v, c]) => row(l, v, c, '−')).join('') + row(rest >= 0 ? t('Il te reste') : t('Perte'), rest, rest >= 0 ? '#2E9E6B' : 'var(--red)', '=', ' tot');
+  return card('D\'où vient chaque euro', t('Sur {c} encaissés {l}', { c: eurR(S.ca), l: bilCtx.lbl }), keyHTML(eurR(rest), t(rest >= 0 ? 'il te reste' : 'de perte'), cmp) + `<div class="eug">${svg}<div class="eul">${rows}</div></div>`
+    + say(rest >= 0 ? t('Le t-shirt, c\'est ce que tu as encaissé. Sur 100 € encaissés, il te reste {r} € (en vert) ; le reste part dans les achats, les frais et les dépenses.', { r: Math.round(rest / S.ca * 100) }) : t('Les achats, les frais et les dépenses dépassent ce que tu as encaissé.')));
 }
+let euN = 0;
 function marginCard() {
   const L = app.P.filter(bilOk), ms = yearMonths().map(m => { const S = stats(soldIn(L, m)); return { m, v: S.n ? Math.round(S.marge * 100) : null, n: S.n }; });
   const sub = t('Part du chiffre d\'affaires qui reste en bénéfice, par mois de vente');
@@ -188,7 +195,15 @@ const BYS = [['cat', 'Catégorie'], ['marque', 'Marque'], ['taille', 'Taille']];
 const byOf = key => { const b = LSg(key, 'cat'); return BYS.some(x => x[0] === b) ? b : 'cat'; };
 const byChips = (key, by) => `<div class="chips csv" role="group" aria-label="${esc(t('Classer par'))}">${BYS.map(([k, l]) => `<button type="button" class="chip sm${k === by ? ' on' : ''}" data-csb="${key}|${k}">${t(l)}</button>`).join('')}</div>`;
 const byLab = (by, k) => (by === 'cat' || k === 'Non renseigné' ? tv(k) : k);
-if (typeof document !== 'undefined') $('dsh').addEventListener('click', e => { const b = e.target.closest('[data-csb]'); if (!b) return; const [k, v] = b.dataset.csb.split('|'); LSs(k, v); app.renderDash(); });
+/* v86 : après un changement de pastille, la carte reste au même endroit de l'écran (la page ne remonte plus) */
+export function keepDashPos(el, fn) {
+  const c = el.closest('[data-bk]'), k = c && c.dataset.bk, y0 = c ? c.getBoundingClientRect().top : 0;
+  fn(); if (!k) return;
+  const n = [...document.querySelectorAll('#dsh [data-bk]')].find(e => e.dataset.bk === k), d = n ? n.getBoundingClientRect().top - y0 : 0;
+  if (Math.abs(d) > 1 && typeof scrollBy === 'function') try { scrollBy(0, d); } catch (e) { /* jsdom */ }
+}
+app.keepDashPos = keepDashPos;
+if (typeof document !== 'undefined') $('dsh').addEventListener('click', e => { const b = e.target.closest('[data-csb]'); if (!b) return; const [k, v] = b.dataset.csb.split('|'); keepDashPos(b, () => { LSs(k, v); app.renderDash(); }); });
 /* v80 : pavés : la taille montre la valeur d'achat, la couleur l'âge moyen */
 function valueCard() {
   const A = app.P.filter(p => avail(p) && bilOk(p)), by = byOf('valBy'), sub = t('Prix d\'achat des pièces en stock'), chips = byChips('valBy', by);

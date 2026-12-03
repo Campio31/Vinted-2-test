@@ -15,7 +15,7 @@ beforeAll(async () => {
 describe('v82 : onglets Vinted et TikTok, Stock, Activité, carte de l\'année', () => {
   it('deux onglets de plus, chacun avec 6 chiffres clés de sa plateforme', () => {
     const ids = [...$('per').querySelectorAll('.btabs [data-bt]')].map(b => b.dataset.bt);
-    expect(ids).toEqual(['g', 'm', 'a', 's', 'v', 't', 'c']);
+    expect(ids).toEqual(['g', 'm', 'a', 's', 'v', 't', 'f', 'c']);
     ['v', 't'].forEach(k => expect(document.querySelectorAll(`#dsh > .btiles.bt-${k} .bkt`), k).toHaveLength(6));
     const nV = bilCtx.inP.filter(x => (x.canal || 'Vinted') === 'Vinted').length;
     expect(document.querySelector('#dsh [data-tile="v-n"] b').textContent).toBe(String(nV));

@@ -221,7 +221,7 @@ app.bilanChartsHTML = () => (charts0 ? charts0() : '') + safe(scoreHistCard)() +
 app.bilanMonthHTML = () => (month0 ? month0() : '') + safe(objCard)() + safe(sumCard)() + safe(noteCard)();
 $('dsh').addEventListener('click', e => {
   if (e.target.closest('[data-obj]')) return openObjectifs();
-  const cv = e.target.closest('[data-csv]'); if (cv) { LSs('csvBy', cv.dataset.csv); app.renderDash(); return; }
+  const cv = e.target.closest('[data-csv]'); if (cv) { const go = () => { LSs('csvBy', cv.dataset.csv); app.renderDash(); }; if (app.keepDashPos) app.keepDashPos(cv, go); else go(); return; }
   const nx = e.target.closest('[data-bnx]'); if (nx) { markSeen(nx.dataset.bnx); const c = nx.closest('.bnote'); if (c) c.remove(); return; }
   const bl = e.target.closest('[data-ballot]'); if (bl) openBallot(bl.dataset.ballot);
 });

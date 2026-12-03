@@ -1,8 +1,9 @@
 import { app } from '../state.js';
-import { $, age, avail, esc, eur, eurR, fd, ok, profit, sold, title } from './core.js';
+import { $, age, avail, days, esc, eur, eurR, fd, ok, profit, sold, title } from './core.js';
 import { bilOk, bilRange, monthLbl, stats } from './dashboard.js';
 import { sheetHead, showSheet } from './tools-index.js';
 import { closeSheet } from './piece-sheet.js';
+import { QCOL, QLAB } from './analytics.js';
 
 /* ---------- Bilan : graphiques interactifs (v76, v77) ----------
    Survol (souris) : l'élément s'éclaire dans la couleur forte de Syno (orange, fond clair pêche) et une infobulle donne le détail.
@@ -27,7 +28,8 @@ const css = '#btip{position:fixed;z-index:200;max-width:280px;background:var(--i
   + '.card.hide-c .mo i.c,.card.hide-p .mo i.p{visibility:hidden}'
   + '.card:has(.mo .pair) .lgd span{cursor:pointer;user-select:none}.lgd span.off{opacity:.4;text-decoration:line-through}'
   + '.dkp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dkp>div{background:var(--bg);border-radius:12px;padding:10px 12px}.dkp b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.dkp span{font-size:12px;color:var(--mute)}'
-  + '@media(min-width:600px){.dkp{grid-template-columns:repeat(4,minmax(0,1fr))}}';
+  + '@media(min-width:600px){.dkp{grid-template-columns:repeat(4,minmax(0,1fr))}}'
+  + '.cohh{display:flex;align-items:center;gap:8px}.cohh i{width:12px;height:12px;border-radius:3px;flex:none;border:1px solid var(--line)}';
 
 function ensure() {
   if (tip || typeof document === 'undefined') return tip;
@@ -58,9 +60,23 @@ const box = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
 const inPer = p => { const r = bilRange(); return (!r.from || (p.dv || '') >= r.from) && (!r.to || (p.dv || '') <= r.to); };
 const field = (p, f) => (f === 'canal' ? p.canal || 'Vinted' : f === 'cpt' ? ((app.compteOf && app.compteOf(p)) || {}).id || '' : f === 'wd' ? String((new Date(p.dv + 'T12:00:00').getDay() + 6) % 7) : String(p[f] || 'Non renseigné'));
 
+/* v86 : « Qualité des achats » : les pièces achetées un mois donné, rangées selon le temps qu'elles ont mis à se vendre */
+export function openCohort(m) {
+  const L = app.P.filter(p => ok(p.entree) && p.entree.slice(0, 7) === m), d = p => (sold(p) && ok(p.dv) ? days(p.entree, p.dv) : null);
+  const G = [[], [], [], [], []]; L.forEach(p => { const v = d(p); G[v == null ? 4 : v < 30 ? 0 : v < 60 ? 1 : v < 90 ? 2 : 3].push(p); });
+  const S = L.filter(p => d(p) != null), avg = S.length ? Math.round(S.reduce((s, p) => s + d(p), 0) / S.length) : null, ben = S.reduce((s, p) => s + profit(p), 0);
+  const top = `<div class="dkp">${box(L.length, t('pièces achetées'))}${box(L.length ? Math.round(S.length / L.length * 100) + ' %' : '—', t('vendues'))}${box(avg == null ? '—' : avg + ' j', t('pour se vendre, en moyenne'))}${box(eurR(ben), t('bénéfice net'))}</div>`;
+  const soldRow = p => { const pr = profit(p); return `<button type="button" class="li" data-id="${esc(p.id)}"><div class="m"><b>${esc(title(p))}</b><small>${esc([tv(p.cat), p.marque, p.taille, t('vendue en {n} j', { n: d(p) })].filter(Boolean).join(' · '))}</small></div><div class="p ${pr >= 0 ? 'g' : 'b'}">${pr >= 0 ? '+' : ''}${eur(pr)}<small>${t('vendu {p}', { p: eur(p.pv) })}</small></div></button>`; };
+  const blocks = G.map((g, i) => g.length ? `<div class="card"><h3 class="cohh"><i style="background:${QCOL[i]}"></i>${esc(t(QLAB[i]).replace(/^./, c => c.toUpperCase()))} · ${g.length}</h3>${g.sort((a, b) => (i === 4 ? age(b) - age(a) : d(a) - d(b))).map(i === 4 ? stockRow : soldRow).join('')}</div>` : '').join('');
+  hideTip();
+  showSheet(sheetHead(esc(t('Achats de {m}', { m: monthLbl(m) }))) + `<p class="sub">${t('Ce que sont devenues les pièces achetées ce mois-là, des plus rapides aux plus lentes.')}</p><div class="card">${top}</div>${blocks || `<div class="hint">${t('Aucune pièce ici.')}</div>`}`);
+  $('shc').onclick = e => { const li = e.target.closest('.li[data-id]'); if (li) app.openSheet(li.dataset.id); };
+  return true;
+}
 /** Ouvre la fiche de détail d'un élément de graphique (voir les attributs plus haut). Renvoie false s'il n'y a rien à ouvrir. */
 export function openDetail(el) {
   let L, head, sub = '', stock = false, month = '';
+  if (el.dataset.coh) return openCohort(el.dataset.coh);
   if (el.dataset.dr) {
     const [a, b, ti] = el.dataset.dr.split('|');
     L = app.P.filter(p => sold(p) && bilOk(p) && ok(p.dv) && p.dv >= a && p.dv <= b); head = ti || a;
@@ -114,7 +130,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
     const fm = inRoot(e.target && e.target.closest ? e.target.closest('[data-fm]') : null);
     if (fm) { filterMonth(fm.dataset.fm); return; }
-    const det = inRoot(e.target && e.target.closest ? e.target.closest('[data-dr], [data-dg], [data-ds]') : null);
+    const det = inRoot(e.target && e.target.closest ? e.target.closest('[data-dr], [data-dg], [data-ds], [data-coh]') : null);
     if (det && openDetail(det)) return;
     const el = target(e);
     if (el) { if (cur === el && e.pointerType && e.pointerType !== 'mouse') hideTip(); else showTip(el, ...at(e, el)); return; }
@@ -125,4 +141,6 @@ if (typeof document !== 'undefined') {
     const k = s.classList.contains('p') ? 'p' : s.classList.contains('s') ? 's' : 'c', off = card.classList.toggle('hide-' + k); s.classList.toggle('off', off);
   });
   addEventListener('scroll', () => { if (cur) hideTip(); }, true);
+  /* v86 : au clavier, Entrée ou Espace sur une barre de « Qualité des achats » ouvre son détail */
+  document.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const q = inRoot(e.target && e.target.closest ? e.target.closest('[data-coh]') : null); if (q) { e.preventDefault(); openCohort(q.dataset.coh); } });
 }

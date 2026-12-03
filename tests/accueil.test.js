@@ -16,9 +16,9 @@ describe('mode simple et avancé', () => {
       cfg({ mode, onb: { statut: 'micro', canal: 'both', obj: 'vivre' } });
       nav.go('list'); expect(strip('list')).toEqual(['qr', 'vintage', 'fiches']);
       nav.go('sales'); expect(strip('sales')).toEqual(['live', 'colis', 'buyers']);
-      nav.go('dash'); expect(strip('dash')).toEqual(['rapport', 'fisc', 'wrapped', 'trophees', 'lives']);
+      nav.go('dash'); expect(strip('dash')).toEqual(['rapport', 'wrapped', 'trophees', 'lives']);
     }
-    expect(app.toolsView().list.map(x => x.k)).toEqual(['qr', 'vintage', 'fiches', 'live', 'colis', 'buyers', 'rapport', 'fisc', 'wrapped', 'trophees', 'lives', 'vinted', 'tiktok']);
+    expect(app.toolsView().list.map(x => x.k)).toEqual(['qr', 'vintage', 'fiches', 'live', 'colis', 'buyers', 'rapport', 'wrapped', 'trophees', 'lives', 'vinted', 'tiktok']);
   });
 
   it('l\'onglet Extension : les deux extensions seulement', async () => {
@@ -44,7 +44,7 @@ describe('Bilan complet, sans « Aujourd\'hui » (v74)', () => {
       expect(document.querySelector('#dsh .tdt, #dsh [data-td="full"], #dsh [data-td="compact"]'), mode).toBeNull();
       expect(document.querySelector('#dsh > .ap'), mode).toBeNull();
       expect(document.getElementById('per').style.display, mode).toBe('');
-      expect(document.querySelectorAll('#per .btabs [data-bt]').length, mode).toBe(7);   /* v76 : + « En cours » ; v82 : + Vinted et TikTok */
+      expect(document.querySelectorAll('#per .btabs [data-bt]').length, mode).toBe(8);   /* v76 : + « En cours » ; v82 : + Vinted et TikTok ; v86 : + Fiscal */
       expect(visibles().length, mode).toBeGreaterThan(5);
     }
     expect(document.querySelector('#v-dash > .tstrip .tdo')).not.toBeNull();

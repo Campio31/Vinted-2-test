@@ -11,7 +11,7 @@ import { TITLES } from './nav.js';
 export const GROUPS = {
   list: ['qr', 'vintage', 'fiches'],
   sales: ['live', 'colis', 'buyers'],
-  dash: ['rapport', 'fisc', 'wrapped', 'trophees', 'lives'],
+  dash: ['rapport', 'wrapped', 'trophees', 'lives'],
   tools: ['vinted', 'tiktok'],
 };
 export const IN_SETTINGS = ['tuto', 'setup', 'rappels'];

@@ -13,7 +13,7 @@ beforeAll(async () => {
 describe('v76 : onglet « En cours »', () => {
   it('cinquième onglet avec les graphiques pas encore rangés', () => {
     app.setCfg({ dash: null }); nav.go('dash'); app.renderDash();
-    expect([...$('per').querySelectorAll('.btabs [data-bt]')].map(b => b.dataset.bt)).toEqual(['g', 'm', 'a', 's', 'v', 't', 'c']);   /* v82 : + Vinted et TikTok */
+    expect([...$('per').querySelectorAll('.btabs [data-bt]')].map(b => b.dataset.bt)).toEqual(['g', 'm', 'a', 's', 'v', 't', 'f', 'c']);   /* v82 : + Vinted et TikTok */
     const cles = [...document.querySelectorAll('#dsh .bgrid.bt-c > .card.bgr')].map(c => c.dataset.bk);
     ['Dépenses', 'Mois par mois', 'Comparer deux périodes', 'Saisonnalité', 'seuil', 'fourn', 'Marge par mois', 'Ventes semaine par semaine', 'Évolution du score', 'Objectifs mois par mois'].forEach(k => expect(cles, k).toContain(k));
     expect(document.querySelector('#dsh > .bcin.bt-c')).not.toBeNull();
