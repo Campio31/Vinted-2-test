@@ -5,13 +5,13 @@ import { statsByPiece } from '../src/modules/vinted-core.js';
 
 test('compteurs par pièce liée : annonces non liées ignorées, valeurs manquantes à 0 (vues inconnues = null)', () => {
   const s = statsByPiece([
-    { vinted_id: '1', piece_id: 'a', views: 42, favourites: 5, offers_count: 2, messages_count: 1, sale_status: null },
+    { vinted_id: '1', piece_id: 'a', views: 42, favourites: 5, offers_count: 2, last_offer: '12.50', messages_count: 1, sale_status: null },
     { vinted_id: '2', piece_id: null, views: 99, favourites: 9 },
     { vinted_id: '3', piece_id: 'b', views: null },
   ]);
   expect(s).toEqual({
-    a: { views: 42, favourites: 5, offers: 2, messages: 1, saleStatus: null },
-    b: { views: null, favourites: 0, offers: 0, messages: 0, saleStatus: null },
+    a: { views: 42, favourites: 5, offers: 2, messages: 1, saleStatus: null, lastOffer: 12.5 },
+    b: { views: null, favourites: 0, offers: 0, messages: 0, saleStatus: null, lastOffer: null },
   });
   expect(statsByPiece(null)).toEqual({});
 });

@@ -134,6 +134,32 @@ export function validateWalletPayload(b: any): { ok: true; data: any } | { ok: f
 }
 export const walletRows = (lines: any[]) => lines.map((l) => ({ line_id: l.id, date: l.date, amount: l.amount, currency: l.currency, title: l.title, subtitle: l.subtitle, kind: l.kind, entity_type: l.entityType, entity_id: l.entityId, tx_id: l.txId }));
 
+/* ---------- offres reçues (extension, bouton « Synchroniser mes offres ») ---------- */
+/** Validation stricte de { kind: "offers", syncedAt, offers[] } : numéro d'article, montant, date et statut seulement (jamais l'acheteur). */
+export function validateOffersPayload(b: any): { ok: true; data: any } | { ok: false; error: string } {
+  if (!b || typeof b !== "object" || b.kind !== "offers") return { ok: false, error: "envoi d'offres attendu" };
+  if (!S(b.syncedAt, 40) || isNaN(Date.parse(b.syncedAt))) return { ok: false, error: "syncedAt invalide" };
+  if (!Array.isArray(b.offers) || b.offers.length > 20000) return { ok: false, error: "offers invalide (20 000 au plus)" };
+  for (let i = 0; i < b.offers.length; i++) {
+    const o = b.offers[i];
+    const ok = o && typeof o === "object" && S(o.key, 120) && /^[A-Za-z0-9:_-]{1,120}$/.test(o.key) && S(o.itemId, 30) && /^\d+$/.test(o.itemId)
+      && typeof o.amount === "number" && Number.isFinite(o.amount) && o.amount >= 0 && o.amount < 1e6 && (o.listPrice === null || (typeof o.listPrice === "number" && Number.isFinite(o.listPrice) && o.listPrice >= 0 && o.listPrice < 1e6))
+      && S(o.currency, 8) && (o.at === null || (S(o.at, 40) && !isNaN(Date.parse(o.at)))) && SN(o.status, 60) && (o.conversationId === null || isConversationId(o.conversationId));
+    if (!ok) return { ok: false, error: "offre " + i + " invalide" };
+  }
+  return { ok: true, data: b };
+}
+export const offerRows = (offers: any[]) => offers.map((o) => ({ offre_key: o.key, vinted_id: o.itemId, conversation_id: o.conversationId, montant: o.amount, prix_annonce: o.listPrice, devise: o.currency, statut: o.status, offert_le: o.at }));
+/** Par annonce : nombre d'offres connues et montant de la plus récente (lignes de vinted_offres). */
+export function offerTotals(rows: { vinted_id: string; montant: number | string; offert_le: string | null; created_at?: string }[]): Map<string, { count: number; last: number | null }> {
+  const out = new Map<string, { count: number; last: number | null; t: number }>();
+  for (const r of rows) {
+    const t = Date.parse(r.offert_le || r.created_at || "") || 0, cur = out.get(r.vinted_id) || { count: 0, last: null, t: -1 };
+    cur.count++; if (t >= cur.t) { cur.t = t; cur.last = Number(r.montant); } out.set(r.vinted_id, cur);
+  }
+  return new Map([...out].map(([k, v]) => [k, { count: v.count, last: v.last }]));
+}
+
 /* ---------- historique des ventes (extension, bouton « Synchroniser mes ventes passées ») ---------- */
 /** Validation stricte de l'envoi { kind: "sales", syncedAt, sales[] }. */
 export function validateSalesPayload(b: any): { ok: true; data: any } | { ok: false; error: string } {

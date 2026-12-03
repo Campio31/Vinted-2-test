@@ -75,7 +75,7 @@ export function statsByPiece(annonces) {
     if (!a || !a.piece_id) return; const id = a.piece_id, r = live(a), v = isN(a.views) ? a.views : -1;
     if (rk[id] && (rk[id].r > r || (rk[id].r === r && rk[id].v >= v))) return;
     rk[id] = { r, v };
-    out[id] = { views: isN(a.views) ? a.views : null, favourites: a.favourites || 0, offers: a.offers_count || 0, messages: a.messages_count || 0, saleStatus: a.sale_status || null };
+    out[id] = { views: isN(a.views) ? a.views : null, favourites: a.favourites || 0, offers: a.offers_count || 0, messages: a.messages_count || 0, saleStatus: a.sale_status || null, lastOffer: a.last_offer != null && isFinite(Number(a.last_offer)) ? Number(a.last_offer) : null };
   });
   return out;
 }
