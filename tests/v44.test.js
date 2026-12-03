@@ -34,8 +34,8 @@ describe('v44 : colis à préparer', () => {
     expect($('ssum').querySelector('[data-sprep]')).toBeNull();
     expect($('slst').querySelector('.tag.x')).toBeNull();
     const n = app.colisCount();
-    nav.go('tools'); app.renderTools(); await tick(20);
-    const b = $('tv').querySelector('[data-tool="colis"] .tbd');
+    nav.go('sales'); await tick(20);   /* v72 : l'outil Colis est en haut de l'onglet Vente */
+    const b = $('v-sales').querySelector('.tstrip [data-tool="colis"] .tbd');
     if (n) { expect(b).not.toBeNull(); expect(b.textContent).toBe(String(n)); } else expect(b).toBeNull();
   });
 });

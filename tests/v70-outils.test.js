@@ -10,18 +10,18 @@ beforeAll(async () => { await demarrer(120); nav = await import('../src/modules/
 afterEach(() => { $('sheet').hidden = true; });
 
 describe('v70 : outils rangés', () => {
-  it('Tutoriel, fiches, indicateurs et rappels sont dans les Réglages, plus dans Outils', async () => {
+  it('Tutoriel, indicateurs et rappels sont dans les Réglages ; outils retirés absents', async () => {
     const L = app.toolsView().list.map(x => x.k);
-    for (const k of ['tuto', 'fiches', 'setup', 'rappels', 'liveco', 'tiktok', 'recep', 'cloture']) expect(L).not.toContain(k);
+    for (const k of ['tuto', 'setup', 'rappels', 'liveco', 'journee', 'recep', 'cloture']) expect(L).not.toContain(k);
     nav.go('set'); await tick(20);
-    expect([...$('otc').querySelectorAll('[data-tool]')].map(b => b.dataset.tool)).toEqual(['tuto', 'fiches', 'setup', 'rappels']);
+    expect([...$('otc').querySelectorAll('[data-tool]')].map(b => b.dataset.tool)).toEqual(['tuto', 'setup', 'rappels']);
     $('otc').querySelector('[data-tool="setup"]').click(); await tick(10);
     expect($('sheet').hidden).toBe(false);
   });
-  it('un seul outil Live, qui ouvre ses quatre parties', async () => {
-    expect(app.toolsView().list.filter(x => /live|tiktok/i.test(x.k))).toHaveLength(1);
-    await app.openTool('live');
-    $('shc').querySelector('[data-lh="lives"]').click(); await tick(10);
+  it('v72 : le bilan des lives s\'ouvre depuis la barre du Bilan', async () => {
+    nav.go('dash'); await tick(10);
+    $('v-dash').querySelector('.tstrip [data-tool="lives"]').click(); await tick(10);
+    expect($('sheet').hidden).toBe(false);
     expect($('shc').textContent).toMatch(/live/i);
   });
 });

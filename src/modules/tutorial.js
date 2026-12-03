@@ -12,7 +12,6 @@ const crmOn = on => () => { if (app.setStockMode) app.setStockMode(on ? 'crm' : 
 
 /** Les chapitres (calculés à l'appel : la langue peut changer). Une étape : { view, sel, t, x, pre, when }. */
 export function chapters() {
-  const ess = (app.essentials ? app.essentials() : []).map(k => TOOLS.concat(app.toolsView ? app.toolsView().list : []).find(x => x.k === k)).filter(Boolean);
   return [
     { id: 'add', n: t('Ajouter un article'), d: t('Les 4 étapes pour enregistrer une pièce en moins d\'une minute'), steps: [
       { view: 'add', sel: '#fadd .steps', t: t('Les 4 étapes'), x: t('Article, Caractéristiques, État, puis Achat et gestion. Touche une étape pour y aller : la barre montre où tu en es.') },
@@ -45,13 +44,14 @@ export function chapters() {
       { view: 'dash', sel: '#rptb', t: t('Rapport PDF'), x: t('Ce bouton en haut génère le rapport du mois, prêt à enregistrer en PDF.') },
     ] },
     { id: 'outils', n: t('Les outils'), d: t('Tout ce que Syno sait faire en plus du stock'), steps: [
-      { view: 'tools', sel: '#tv .tools', t: t('Les 6 outils majeurs'), x: t('Colis, défis et trophées, QR et étiquettes, datation vintage, acheteurs et rapport PDF.') },
-      ...ess.map(o => ({ view: 'tools', sel: `#tv .tool[data-tool="${o.k}"]`, t: t(o.t), x: t(o.d) })),
-      { view: 'tools', sel: '#tv .tools2', t: t('Tous les autres outils'), x: t('Ligne fiscale, Live, Wrapped, trésorerie, seuil de rentabilité… Touche un outil pour l\'ouvrir.') },
+      { view: 'list', pre: crmOn(false), sel: '#v-list .tstrip', t: t('Les outils du stock'), x: t('En haut du Stock : scanner QR et étiquettes, datation vintage, compléter et nettoyer les fiches.') },
+      { view: 'sales', sel: '#v-sales .tstrip', t: t('Les outils de vente'), x: t('En haut de Vente : vendre en direct pendant un live, colis à préparer, acheteurs.') },
+      { view: 'dash', sel: '#v-dash .tstrip', t: t('Les outils du Bilan'), x: t('En haut du Bilan : rapports PDF, ligne fiscale, Wrapped, défis et trophées, bilan des lives.') },
+      { view: 'tools', sel: '#tv .tools', t: t('Extension'), x: t('Les extensions Vinted et TikTok Live : connexion, synchronisation et réglages.') },
     ] },
     { id: 'reglages', n: t('Réglages et sauvegarde'), d: t('Compte, synchronisation et sauvegarde'), steps: [
       { view: 'set', sel: '#sy', t: t('Synchronisation'), x: t('Connecte-toi pour retrouver ton stock sur tous tes appareils. Sans compte, tout reste sur cet appareil.') },
-      { view: 'set', sel: '#otc', t: t('Configuration'), x: t('Tutoriel, fiches à compléter, indicateurs du Bilan et rappels.') },
+      { view: 'set', sel: '#otc', t: t('Configuration'), x: t('Tutoriel, indicateurs du Bilan, rappels et affichage du Bilan.') },
       { view: 'set', sel: '#bkc', t: t('Sauvegarde'), x: t('Fais une sauvegarde de temps en temps : elle te permet de tout restaurer.') },
       { view: 'set', sel: '#trc', t: t('Corbeille'), x: t('Une pièce supprimée par erreur reste 30 jours dans la corbeille.') },
     ] },

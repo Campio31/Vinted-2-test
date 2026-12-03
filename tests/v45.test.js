@@ -11,10 +11,10 @@ beforeAll(async () => {
 });
 
 describe('v45 : pastille colis sur Outils', () => {
-  it('la pastille de la barre est sur Outils, plus sur Vente', async () => {
+  it('la pastille de la barre suit l\'outil Colis : sur Vente depuis la v72 (plus d\'onglet Outils)', async () => {
     const bg = $('nbg');
-    expect(bg.closest('button').dataset.v).toBe('tools');
-    expect(document.querySelector('nav [data-v="sales"] .nbg')).toBeNull();
+    expect(bg.closest('button').dataset.v).toBe('sales');
+    expect(document.querySelector('nav [data-v="tools"] .nbg')).toBeNull();
     app.renderAll(); await tick(10);
     const n = app.colisCount();
     expect(bg.hidden).toBe(!n);

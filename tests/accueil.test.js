@@ -3,39 +3,38 @@ import { demarrer } from './helpers.js';
 import { app } from '../src/state.js';
 
 const visibles = () => [...document.getElementById('dsh').children].filter(el => el.style.display !== 'none');
-/* v70 : 6 outils ne sont plus dans la liste (4 dans les Réglages, Live connecté et TikTok Live regroupés dans Live) ; v71 : Réception et Clôture retirées */
-const CACHES = 8;
 const cfg = p => { app.cfg = Object.assign({}, app.cfg, p); };
+const strip = v => [...document.querySelectorAll(`#v-${v} > .tstrip [data-tool]`)].map(b => b.dataset.tool);
 
+/* v72 : plus d'onglet Outils. Les outils sont en haut de Stock, Vente et Bilan, le 5e onglet est « Extension » ; le mode simple ou avancé se choisit dans les Réglages. */
 describe('mode simple et avancé', () => {
   beforeAll(async () => { await demarrer(120); });
 
-  it('mode avancé (défaut) : tous les outils de la liste', async () => {
-    const { TOOLS } = await import('../src/modules/tools-index.js');
-    expect(app.cfg.mode).not.toBe('simple');
-    expect(app.toolsView().list).toHaveLength(TOOLS.length - CACHES);
+  it('chaque onglet a ses outils, dans les deux modes', async () => {
+    const nav = await import('../src/modules/nav.js');
+    for (const mode of ['avance', 'simple']) {
+      cfg({ mode, onb: { statut: 'micro', canal: 'both', obj: 'vivre' } });
+      nav.go('list'); expect(strip('list')).toEqual(['qr', 'vintage', 'fiches']);
+      nav.go('sales'); expect(strip('sales')).toEqual(['live', 'colis', 'buyers']);
+      nav.go('dash'); expect(strip('dash')).toEqual(['rapport', 'fisc', 'wrapped', 'trophees', 'lives']);
+    }
+    expect(app.toolsView().list.map(x => x.k)).toEqual(['qr', 'vintage', 'fiches', 'live', 'colis', 'buyers', 'rapport', 'fisc', 'wrapped', 'trophees', 'lives', 'vinted', 'tiktok']);
   });
 
-  it('les 6 outils majeurs sont fixes, dans les deux modes', async () => {
-    const { TOOLS } = await import('../src/modules/tools-index.js');
-    const ATTENDU = ['colis', 'trophees', 'qr', 'vintage', 'buyers', 'rapport'];
-    cfg({ mode: 'simple', onb: { statut: 'part', canal: 'vinted', obj: 'comp' } });
-    expect(app.essentials()).toEqual(ATTENDU);
-    cfg({ mode: 'simple', onb: { statut: 'micro', canal: 'both', obj: 'vivre' } });
-    expect(app.essentials()).toEqual(ATTENDU);
-    expect(app.toolsView().list).toHaveLength(TOOLS.length - CACHES);
-  });
-
-  it('l\'onglet Outils : 6 grandes tuiles, puis tous les autres en liste compacte, dans les deux modes', async () => {
-    const { TOOLS, openTools } = await import('../src/modules/tools-index.js');
+  it('l\'onglet Extension : les deux extensions seulement', async () => {
+    const { openTools } = await import('../src/modules/tools-index.js');
     openTools();
     expect(app.view).toBe('tools');
-    expect(document.querySelectorAll('#tv .tool')).toHaveLength(6);
-    expect(document.querySelectorAll('#tv .tool2')).toHaveLength(TOOLS.length - CACHES - 6);
-    document.querySelector('#tv [data-mode="avance"]').click();
+    expect([...document.querySelectorAll('#tv .tool')].map(b => b.dataset.tool)).toEqual(['vinted', 'tiktok']);
+  });
+
+  it('le mode simple ou avancé se choisit dans les Réglages', async () => {
+    const nav = await import('../src/modules/nav.js');
+    nav.go('set'); app.renderHelp();
+    document.querySelector('#otc [data-omode="simple"]').click();
+    expect(app.cfg.mode).toBe('simple');
+    document.querySelector('#otc [data-omode="avance"]').click();
     expect(app.cfg.mode).toBe('avance');
-    expect(document.querySelectorAll('#tv .tool')).toHaveLength(6);
-    expect(document.querySelectorAll('#tv .tool, #tv .tool2')).toHaveLength(TOOLS.length - CACHES);
   });
 });
 describe('écran « Aujourd\'hui »', () => {

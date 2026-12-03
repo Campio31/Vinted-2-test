@@ -90,12 +90,13 @@ describe('v51 : tutoriel', () => {
     expect($('shc').querySelector('[data-tg="resume"]')).toBeNull();
     /* détail d'un chapitre : étapes écrites + bouton pour se faire montrer */
     $('shc').querySelector('[data-tc="outils"]').click(); await tick(10);
-    expect($('shc').querySelectorAll('.tuto-l li').length).toBeGreaterThan(6);
+    /* v72 : 4 étapes (barres d'outils de Stock, Vente, Bilan, puis l'onglet Extension) */
+    expect($('shc').querySelectorAll('.tuto-l li').length).toBe(4);
     expect($('shc').querySelectorAll('[data-open]').length).toBeGreaterThan(8);
     $('shc').querySelector('[data-tg="show"]').click(); await tick(300);
     expect($('tour').hidden).toBe(false);
     expect(TU.tourActive()).toBe(true);
-    expect(app.view).toBe('tools');
+    expect(app.view).toBe('list');
     expect($('tour').querySelector('.tmeta').textContent).toMatch(/1 /);
     $('tour').querySelector('[data-tn=next]').click(); await tick(250);
     expect($('tour').querySelector('.tt').textContent.length).toBeGreaterThan(2);
