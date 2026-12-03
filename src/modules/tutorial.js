@@ -37,7 +37,7 @@ export function chapters() {
       { view: 'sales', sel: '#slst .li', t: t('Une vente'), x: t('Touche une vente pour voir le bénéfice, la modifier, enregistrer un retour ou la marquer finalisée une fois l\'argent reçu.') },
     ] },
     { id: 'bilan', n: t('Suivre ton activité'), d: t('Objectifs, indicateurs et graphiques du Bilan'), steps: [
-      { view: 'list', sel: '#v-list .todoh', t: t('À faire'), x: t('Sous les outils de Stock, Vente et Bilan : les tâches de l\'onglet. Glisse vers la droite pour la faire, vers la gauche pour la reporter.') },
+      { view: 'list', sel: '#v-list .tstrip .tdo', t: t('À faire'), x: t('Le premier bouton des outils de Stock, Vente et Bilan : les tâches de l\'onglet, avec leur nombre. Glisse une tâche vers la droite pour la faire, vers la gauche pour la reporter.') },
       { view: 'dash', sel: '#dsh .gcard', t: t('Tes objectifs'), x: t('Les jauges montrent où tu en es sur le mois : le violet est la projection à ton rythme, le doré un dépassement.') },
       { view: 'dash', sel: '#dsh .btabs', t: t('Finances, Activité, Stock'), x: t('Trois onglets en couleurs, chacun avec 6 indicateurs et leur flèche de hausse ou de baisse.') },
       { view: 'dash', sel: '#dsh .bchips', t: t('Un graphique à la fois'), x: t('Les pastilles changent de graphique pour que tout tienne sur un écran.') },
@@ -51,7 +51,7 @@ export function chapters() {
     ] },
     { id: 'reglages', n: t('Réglages et sauvegarde'), d: t('Compte, synchronisation et sauvegarde'), steps: [
       { view: 'set', sel: '#sy', t: t('Synchronisation'), x: t('Connecte-toi pour retrouver ton stock sur tous tes appareils. Sans compte, tout reste sur cet appareil.') },
-      { view: 'set', sel: '#otc', t: t('Configuration'), x: t('Tutoriel, indicateurs du Bilan, rappels et affichage du Bilan.') },
+      { view: 'set', sel: '#otc', t: t('Configuration'), x: t('Tutoriel, indicateurs du Bilan et rappels.') },
       { view: 'set', sel: '#bkc', t: t('Sauvegarde'), x: t('Fais une sauvegarde de temps en temps : elle te permet de tout restaurer.') },
       { view: 'set', sel: '#trc', t: t('Corbeille'), x: t('Une pièce supprimée par erreur reste 30 jours dans la corbeille.') },
     ] },

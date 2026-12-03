@@ -127,23 +127,19 @@ describe('v47 : onglets du Bilan', () => {
   });
 });
 
-/* v73 : la carte « À faire » de chaque onglet se réduit, indépendamment des autres */
-describe('v47 → v73 : « À faire » se réduit à tout moment', () => {
-  it('même avec des tâches, on peut réduire la carte du Stock, puis la rouvrir', async () => {
+/* v74 : « À faire » ne prend plus de place : un bouton dans la barre d'outils, avec une pastille qui suit le nombre de tâches */
+describe('v47 → v74 : pastille « À faire »', () => {
+  it('la pastille du Stock suit ses tâches : une tâche reportée la fait baisser', async () => {
     nav.go('list'); app.renderAll(); await tick(30);
-    const A = await import('../src/modules/autopilot.js');
-    const n = A.tasksToday().filter(x => A.TODO_TAB[x.id] === 'list').length;
+    const em = () => $('v-list').querySelector('[data-todo-n="list"]');
+    const n = app.todoCount('list');
     expect(n).toBeGreaterThan(0);
-    const c = $('v-list').querySelector('.todoh .todo');
-    expect(c.classList.contains('apdone')).toBe(false);
-    c.querySelector('[data-ap="tshut:list"]').click(); await tick(20);
-    const r = $('v-list').querySelector('.todoh .todo');
-    expect(r.classList.contains('apdone')).toBe(true);
-    expect(r.querySelector('.apok').textContent.trim()).toBe(String(n));
-    /* les autres onglets ne sont pas réduits */
-    expect($('v-sales').querySelector('.todoh .todo [data-ap="topen:sales"]')).toBeNull();
-    r.querySelector('[data-ap="topen:list"]').click(); await tick(20);
-    expect($('v-list').querySelector('.todoh .todo').classList.contains('apdone')).toBe(false);
+    expect(em().textContent).toBe(String(n));
+    app.openTodo('list'); await tick(10);
+    $('shc').querySelector('.apw .apz').click(); await tick(20);
+    expect(app.todoCount('list')).toBe(n - 1);
+    expect(em().textContent).toBe(n - 1 ? String(n - 1) : '');
+    app.setCfg({ apSnooze: {} }); app.renderAll(); $('sheet').hidden = true;
   });
 });
 describe('v48 : flèches des indicateurs', () => {

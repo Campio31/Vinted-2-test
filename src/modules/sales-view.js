@@ -1,5 +1,5 @@
 import { app } from '../state.js';
-import { $, LSg, LSs, addDays, esc, eur, eurR, fd, ok, profit, sold, title, today } from './core.js';
+import { $, LSg, LSs, addDays, esc, eur, fd, ok, profit, sold, title, today } from './core.js';
 import { hydrate, phImg } from './photos.js';
 import { go } from './nav.js';
 import { catSvg } from './stock-view.js';
@@ -39,15 +39,6 @@ const perOk = p => {
 };
 const advOkNoPer = p => (!adv.pf || (p.canal || 'Vinted') === adv.pf) && (!adv.cat || p.cat === adv.cat) && (!adv.marque || p.marque === adv.marque);
 const advOk = p => advOkNoPer(p) && perOk(p);
-/** Fenêtre de la période précédente (même longueur) selon le filtre « Période », ou null s'il n'y en a pas. */
-const prevWin = () => {
-  if (!adv.per) return null;
-  const t0 = today();
-  if (adv.per === 'mo') { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); const m = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); return s => s.slice(0, 7) === m; }
-  if (adv.per === 'yr') { const y = String(+t0.slice(0, 4) - 1); return s => s.slice(0, 4) === y; }
-  const n = +adv.per, a = addDays(t0, -2 * n), b = addDays(t0, -n);
-  return s => s >= a && s < b;
-};
 const advSave = () => { const o = Object.assign({}, adv); delete o.st; delete o.cf; LSs('salesAdv', o); };
 function openSalesFilters() {
   adv.st = flt; adv.cf = cf;

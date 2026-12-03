@@ -1,5 +1,5 @@
 import { app } from '../state.js';
-import { $, LSg, LSs, addDays, avail, days, esc, eur, fd, ok, profit, sold, title, today } from './core.js';
+import { $, LSg, addDays, avail, days, esc, eur, fd, ok, profit, sold, title, today } from './core.js';
 import { CFG0 } from './settings-core.js';
 import { advice, dropCfg, nextDrop } from './advice.js';
 import { crmTodo } from './crm.js';
@@ -11,6 +11,7 @@ import { goalCalc, goalKinds } from './goals.js';
 import { bulkMod, bulkUndo } from './buyers.js';
 import { fiscStatus } from './fiscal.js';
 import { go } from './nav.js';
+import { sheetHead, showSheet } from './tools-index.js';
 import { streakInfo } from './gamification.js';
 
 /* ---------- Syno Autopilot, phase 1 : les cartes « À faire » (ex « Ma journée ») ---------- */
@@ -170,14 +171,12 @@ export function applyBatch(kind, ids, rule) {
   return n;
 }
 
-/* ---- écran : carte « À faire » en haut de Stock, Vente et Bilan (v73, remplace « Ma journée ») ---- */
+/* ---- écran : « À faire » dans la barre d'outils de Stock, Vente et Bilan (v73 remplace « Ma journée », v74 : bouton + fenêtre) ---- */
 /* Chaque onglet montre ses propres tâches, sous la barre d'outils : Stock (publier, prix, fiches…), Vente (finaliser, colis, acheteurs), Bilan (plafond, marge, objectif, sauvegarde).
-   La carte se réduit d'un appui, même s'il reste des tâches : elle reste réduite jusqu'à la fin de la journée. */
+   Le bouton porte une pastille avec le nombre de tâches ; un appui ouvre la liste dans une fenêtre. */
 let openId = '', excl = new Set(), showLog = false, showSet = false;
 export const TODO_TAB = { pub: 'list', prix: 'list', baisse: 'list', inc: 'list', fourn: 'list', 'r-serie': 'list', fin: 'sales', colis: 'sales', relance: 'sales', offre: 'sales', plafond: 'dash', marge: 'dash', goal: 'dash', backup: 'dash', 'r-rapport': 'dash' };
 const tabOfTask = x => TODO_TAB[x.id] || 'dash';
-const isShut = tab => (LSg('todoShut', {}) || {})[tab] === today();
-const setShut = (tab, on) => { const o = Object.assign({}, LSg('todoShut', {})); if (on) o[tab] = today(); else delete o[tab]; LSs('todoShut', o); };
 app.openJournee = () => go('dash');
 const KIND_LABEL = { fin: 'Ventes finalisées', colis: 'Colis prêts', pub: 'Pièces publiées', prix: 'Prix mis à jour', baisse: 'Baisses de prix' };
 function taskHTML(x) {
@@ -201,26 +200,26 @@ function setHTML() {
    ${showLog ? `<div class="apj">${log.slice(0, 15).map(e => `<div class="${e.undone ? 'un' : ''}"><span>${new Date(e.t).toLocaleString(app.LOC, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span><b>${e.k === 'rule' ? t('Règle : {r}', { r: t(e.rule) }) + ' · ' + t({ later: 'reportée à demain', off: 'désactivée' }[e.res] || e.res) : t(KIND_LABEL[e.k] || e.k) + (e.rule ? ' · ' + t('règle : {r}', { r: t(e.rule) }) : '') + ' · ' + e.n}</b>${e.undone ? `<em>${t('annulé')}</em>` : ''}</div>`).join('')}</div>` : ''}
    </details>`;
 }
-/** Carte « À faire » d'un onglet : 'list' (Stock), 'sales' (Vente) ou 'dash' (Bilan). */
+/** Tâches « À faire » d'un onglet (non reportées) : 'list' (Stock), 'sales' (Vente) ou 'dash' (Bilan). */
+export const todoCount = tab => app.P.length ? tasksToday().filter(x => tabOfTask(x) === tab).length : 0;
+app.todoCount = todoCount;
+/** Contenu de la fenêtre « À faire » d'un onglet (v74 : un bouton de la barre d'outils l'ouvre, au lieu d'une carte qui prenait de la place). */
 export function todoHTML(tab) {
-  if (!app.P.length) return '';
-  const AL = allTasks().filter(x => tabOfTask(x) === tab), T = AL.filter(x => !taskSnoozed(x.id)), nSn = AL.length - T.length;
-  const sub = T.length ? t(T.length > 1 ? '{n} tâches pour toi.' : '{n} tâche pour toi.', { n: T.length }) : t('Rien à faire ici pour l\'instant.');
+  const AL = app.P.length ? allTasks().filter(x => tabOfTask(x) === tab) : [], T = AL.filter(x => !taskSnoozed(x.id)), nSn = AL.length - T.length;
   const snz = nSn ? `<div class="hint apsn">${t(nSn > 1 ? '{n} tâches reportées à demain.' : '{n} tâche reportée à demain.', { n: nSn })} <button type="button" class="lnk" data-ap="unsnooze">${t('Les remettre')}</button></div>` : '';
-  /* rien à faire, ou carte réduite : une seule ligne */
-  if (!T.length || isShut(tab)) {
-    const line = `<${T.length ? 'button type="button" data-ap="topen:' + tab + '"' : 'div'} class="apx0"><span class="apok${T.length ? '' : ' ok'}" aria-hidden="true">${T.length || '✓'}</span><span class="apx"><b>${t('À faire')}</b><small>${sub}</small></span>${T.length ? `<span class="apb">${t('Ouvrir')}</span>` : ''}</${T.length ? 'button' : 'div'}>`;
-    return `<div class="card todo ap apdone" data-todo-card="${tab}">${line}${T.length ? '' : snz}${!T.length && tab === 'dash' ? setHTML() : ''}</div>`;
-  }
-  return `<div class="card todo ap" data-todo-card="${tab}"><div class="aph0"><span class="apok" aria-hidden="true">${T.length}</span><div style="flex:1;min-width:0"><h3 style="margin:0 0 2px">${t('À faire')}</h3><p class="sub" style="margin:0">${sub}</p></div><button type="button" class="apcl" data-ap="tshut:${tab}" aria-label="${esc(t('Réduire'))}">▴</button></div>
+  if (!T.length) return `<div class="todo ap apdone" data-todo-card="${tab}"><div class="apx0"><span class="apok ok" aria-hidden="true">✓</span><span class="apx"><b>${t('Rien à faire ici pour l\'instant.')}</b></span></div>${snz}${tab === 'dash' ? setHTML() : ''}</div>`;
+  return `<div class="todo ap" data-todo-card="${tab}"><p class="sub" style="margin:0 0 6px">${t(T.length > 1 ? '{n} tâches pour toi.' : '{n} tâche pour toi.', { n: T.length })}</p>
    <div class="hint apsw">${t('Glisse une tâche vers la droite pour la faire, vers la gauche pour la reporter à demain.')}</div>
    ${T.map(x => `<div class="apw" data-tid="${esc(x.id)}"><div class="apbg" aria-hidden="true"><span>${t('Faire')}</span><span>${t('Reporter')}</span></div>${taskHTML(x)}</div>`).join('')}
    ${snz}${tab === 'dash' ? setHTML() : ''}
   </div>`;
 }
+const TODO_TITLE = { list: 'À faire · Stock', sales: 'À faire · Vente', dash: 'À faire · Bilan' };
+app.openTodo = tab => { showSheet(sheetHead(esc(t(TODO_TITLE[tab] || 'À faire'))) + `<div class="todoh" data-todo="${tab}">${todoHTML(tab)}</div>`); };
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-todo-open]'); if (b) app.openTodo(b.dataset.todoOpen); });
 app.todoHTML = todoHTML;
-/** Redessine les cartes « À faire » déjà placées (voir tools-layout.js), sans toucher au reste de l'écran. */
-export function renderTodos() { document.querySelectorAll('.todoh[data-todo]').forEach(h => { h.innerHTML = todoHTML(h.dataset.todo); }); }
+/** Redessine la fenêtre « À faire » ouverte et les pastilles de la barre d'outils, sans toucher au reste de l'écran. */
+export function renderTodos() { document.querySelectorAll('.todoh[data-todo]').forEach(h => { h.innerHTML = todoHTML(h.dataset.todo); }); if (app.renderTodoBadges) app.renderTodoBadges(); }
 app.renderTodos = renderTodos;
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('apd')) showSet = e.target.open; }, true);
 app.tasksToday = tasksToday;
@@ -271,18 +270,16 @@ document.addEventListener('click', e => {
   if (!inTodo(e)) return;
   const b = e.target.closest('[data-ap]'); if (!b) return;
   const [a, v] = [b.dataset.ap.split(':')[0], b.dataset.ap.split(':').slice(1).join(':')];
-  if (a === 'topen') { setShut(v, false); return renderTodos(); }
-  if (a === 'tshut') { setShut(v, true); return renderTodos(); }
   if (a === 'snooze') return snoozeTask(v);
   if (a === 'unsnooze') { app.setCfg({ apSnooze: {} }); return app.renderAll(); }
   if (a === 'open') { openId = openId === v ? '' : v; excl = new Set(); return renderTodos(); }
   if (a === 'close') { openId = ''; return renderTodos(); }
-  if (a === 'go') return goTo(v);
+  if (a === 'go') { $('sheet').hidden = true; return goTo(v); }
   if (a === 'log') { showLog = !showLog; return renderTodos(); }
   if (a === 'mode') { if (v !== 'auto') app.setCfg({ apMode: v }); openId = ''; return renderTodos(); }
   if (a === 'later') { snoozeRule(v); return app.renderAll(); }
   if (a === 'off') { setRule(v, { on: false }); logRule(v, 'off'); return app.renderAll(); }
-  if (a === 'rules') { go('set'); if (app.openSetCard) app.openSetCard('rlc'); setTimeout(() => { const c = $('rlc'); if (c) c.scrollIntoView(); }, 60); return; }
+  if (a === 'rules') { $('sheet').hidden = true; go('set'); if (app.openSetCard) app.openSetCard('rlc'); setTimeout(() => { const c = $('rlc'); if (c) c.scrollIntoView(); }, 60); return; }
   if (a === 'do') { const ids = batchOf(v).filter(y => !excl.has(y.p.id)).map(y => y.p.id), tk = tasksToday().find(y => y.kind === v); openId = ''; excl = new Set(); applyBatch(v, ids, tk && tk.rule); }
 });
 document.addEventListener('change', e => {

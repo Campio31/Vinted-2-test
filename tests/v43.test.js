@@ -144,33 +144,33 @@ describe('v43 : Stock en vitrine, Vente en tuiles', () => {
   });
 });
 
-/* v73 : les tâches sont dans la carte « À faire » de chaque onglet (ici le Stock) */
+/* v74 : les tâches s'ouvrent depuis le bouton « À faire » de la barre d'outils (ici le Stock) */
 describe('v43 → v73 : tâches à glisser dans « À faire »', () => {
   it('une tâche reportée à demain disparaît, puis on peut les remettre', async () => {
-    nav.go('list'); app.renderAll(); await tick(30);
-    const w = $('v-list').querySelector('.apw');
+    nav.go('list'); app.renderAll(); app.openTodo('list'); await tick(30);
+    const w = $('shc').querySelector('.apw');
     expect(w).not.toBeNull();
     expect(w.querySelector('.apbg')).not.toBeNull();
-    const avant = $('v-list').querySelectorAll('.apw').length, id = w.dataset.tid;
+    const avant = $('shc').querySelectorAll('.apw').length, id = w.dataset.tid;
     w.querySelector('.apz').click(); await tick(20);
-    expect($('v-list').querySelectorAll('.apw').length).toBe(avant - 1);
-    expect($('v-list').querySelector(`.apw[data-tid="${id}"]`)).toBeNull();
-    expect($('v-list').querySelector('.apsn')).not.toBeNull();
-    $('v-list').querySelector('[data-ap="unsnooze"]').click(); await tick(20);
-    expect($('v-list').querySelectorAll('.apw').length).toBe(avant);
+    expect($('shc').querySelectorAll('.apw').length).toBe(avant - 1);
+    expect($('shc').querySelector(`.apw[data-tid="${id}"]`)).toBeNull();
+    expect($('shc').querySelector('.apsn')).not.toBeNull();
+    $('shc').querySelector('[data-ap="unsnooze"]').click(); await tick(20);
+    expect($('shc').querySelectorAll('.apw').length).toBe(avant);
   });
   it('glisser vers la gauche reporte, vers la droite ouvre la tâche', async () => {
-    nav.go('list'); app.renderAll(); await tick(30);
-    const w = () => $('v-list').querySelector('.apw .aph').closest('.apw');
+    nav.go('list'); app.renderAll(); app.openTodo('list'); await tick(30);
+    const w = () => $('shc').querySelector('.apw .aph').closest('.apw');
     const geste = (el, dx) => {
       const mk = (type, x) => new MouseEvent(type, { bubbles: true, clientX: x, clientY: 10 });
       const ev = (type, x) => { const e = mk(type, x); Object.defineProperty(e, 'pointerId', { value: 1 }); Object.defineProperty(e, 'pointerType', { value: 'touch' }); el.dispatchEvent(e); };
       ev('pointerdown', 200); ev('pointermove', 200 + dx / 2); ev('pointermove', 200 + dx); ev('pointerup', 200 + dx);
     };
-    const n = $('v-list').querySelectorAll('.apw').length;
+    const n = $('shc').querySelectorAll('.apw').length;
     geste(w().querySelector('.aph'), -150); await tick(400);
-    expect($('v-list').querySelectorAll('.apw').length).toBe(n - 1);
-    $('v-list').querySelector('[data-ap="unsnooze"]').click(); await tick(20);
-    expect($('v-list').querySelectorAll('.apw').length).toBe(n);
+    expect($('shc').querySelectorAll('.apw').length).toBe(n - 1);
+    $('shc').querySelector('[data-ap="unsnooze"]').click(); await tick(20);
+    expect($('shc').querySelectorAll('.apw').length).toBe(n);
   });
 });

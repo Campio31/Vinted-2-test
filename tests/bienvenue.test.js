@@ -45,10 +45,13 @@ describe('accueil d\'un nouveau compte', () => {
     expect(app.P.filter(p => p.ex)).toHaveLength(0);
   });
 
-  it('stock vide : « Aujourd\'hui » invite à ajouter une première pièce', () => {
+  /* v74 : plus d'écran « Aujourd'hui » : le Bilan vide montre son message habituel */
+  it('stock vide : le Bilan montre son message, sans écran « Aujourd\'hui »', () => {
     app.renderDash();
-    expect($('dsh').textContent).toContain('Ajouter ma première pièce');
-    expect($('dsh').querySelectorAll('.tdt')).toHaveLength(4);
+    expect($('dsh').querySelectorAll('.tdt')).toHaveLength(0);
+    const vide = $('dsh').querySelector('.card.empty');
+    expect(vide).not.toBeNull();
+    expect(vide.style.display).not.toBe('none');
   });
 
   it('« Passer » ne bloque personne', async () => {

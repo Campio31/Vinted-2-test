@@ -36,7 +36,13 @@ const COLORS = { g: ['#FCE7F0', '#99224F', '#D6336C'] };
     + '.bgx{display:none;align-items:center;justify-content:center;width:42px;height:42px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);font-size:24px;line-height:1;cursor:pointer}.bgr.open>.bgx{display:flex;position:fixed;top:calc(10px + env(safe-area-inset-top));right:14px;z-index:2}'
     + '.bgr.open .hd::after,.bgr.open h3::after,.bgr.open h3::before{display:none!important}.bgr.open>h3,.bgr.open>.hd{padding-right:52px}.bgr.open .mo{height:min(52vh,380px)}.bgr.open svg{max-width:760px}.bgr.open>.bgv{max-width:900px}'
     + '.bt5{display:flex;gap:4px;overflow-x:auto;width:100%;margin:0 0 6px;scrollbar-width:none}.bt5::-webkit-scrollbar{display:none}.bt5 .chip{flex:1 0 auto;white-space:nowrap;min-height:44px;padding:0 9px;font-size:13px}'
-    + '.bflt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}';
+    + '.bflt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}'
+    /* v74 : sur ordinateur, le Bilan prend toute la largeur : les 6 indicateurs sur une ligne, des graphiques plus grands et lisibles (réduits d'un tiers au lieu de 70 %) */
+    + '@media(min-width:900px){#app:has(#v-dash.on){max-width:1480px}#dsh>.bgrid,#dsh>.btiles{max-width:none}#dsh>.btiles{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 16px}'
+    + '#dsh>.btiles .bkt{padding:14px 14px}#dsh>.bgrid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;margin:0 0 18px}'
+    + '.bgrid>.card.bgr:not(.open){padding:14px;height:300px;border-radius:16px}.bgrid>.card.bgr:not(.open) h3{font-size:15px;max-height:38px;margin:0 0 8px}'
+    + '.bgrid>.card.bgr:not(.open)>.bgv{width:153.85%;transform:scale(.65)}.bgrid>.card.bgr:hover:not(.open){box-shadow:0 4px 16px rgba(0,0,0,.08)}'
+    + '.bgrid>.card.bgr.open{left:248px;padding:24px 32px}.bt5 .chip{min-height:42px;font-size:14px}}';
   if (typeof document !== 'undefined' && !document.getElementById('bt5css')) { const s = document.createElement('style'); s.id = 'bt5css'; s.textContent = css; document.head.appendChild(s); }
 })();
 const BY_TOOL = { treso: 'm', rapport: 'm', fisc: 'm', calcom: 'a', defis: 'a' };

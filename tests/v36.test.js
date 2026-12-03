@@ -81,17 +81,17 @@ describe('Règles de Syno : effet sur « Ma journée »', () => {
   it('« Pas maintenant » reporte la règle à demain et l\'inscrit au journal', async () => {
     A.setRule('pub', { p: 3 });
     for (let i = 0; i < 5; i++) mk('ru-s' + i, { statut: 'Disponible', pub: undefined });
-    nav.go('list'); app.renderAll(); await tick(20);
-    $('v-list').querySelector('.todoh [data-ap="later:pub"]').click(); await tick(30);
+    nav.go('list'); app.renderAll(); app.openTodo('list'); await tick(20);
+    $('shc').querySelector('.todoh [data-ap="later:pub"]').click(); await tick(30);
     expect(A.tasksToday().some(x => x.id === 'pub')).toBe(false);
     expect(app.cfg.apLog[0]).toMatchObject({ k: 'rule', res: 'later' });
   });
   it('appliquer un lot issu d\'une règle l\'inscrit avec le nom de la règle', async () => {
     A.setRule('pub', { p: 3 });
     for (let i = 0; i < 5; i++) mk('ru-a' + i, { statut: 'Disponible', pub: undefined });
-    nav.go('list'); app.renderAll(); await tick(20);
-    $('v-list').querySelector('.todoh [data-ap="open:pub"]').click(); await tick(20);
-    $('v-list').querySelector('.todoh [data-ap="do:pub"]').click(); await tick(40);
+    nav.go('list'); app.renderAll(); app.openTodo('list'); await tick(20);
+    $('shc').querySelector('.todoh [data-ap="open:pub"]').click(); await tick(20);
+    $('shc').querySelector('.todoh [data-ap="do:pub"]').click(); await tick(40);
     expect(app.cfg.apLog[0].rule).toBe('Nouvelles pièces');
   });
   it('une règle ignorée 3 jours de suite propose de se désactiver', () => {

@@ -15,8 +15,8 @@ beforeAll(async () => {
 /* v73 : l'anneau et les quatre tuiles de « Ma journée » ont disparu avec elle ; les réglages de Syno restent repliés dans la carte « À faire » du Bilan */
 describe('v42 → v73 : réglages de Syno repliés', () => {
   it('la carte « À faire » du Bilan garde les réglages repliés, sans anneau ni tuiles', async () => {
-    nav.go('dash'); app.renderAll(); await tick(30);
-    const c = $('v-dash').querySelector('.todoh .todo');
+    nav.go('dash'); app.renderAll(); app.openTodo('dash'); await tick(30);
+    const c = $('shc').querySelector('.todoh .todo');
     expect(c.querySelector('svg.apring')).toBeNull();
     expect(c.querySelectorAll('.apc-t')).toHaveLength(0);
     const det = c.querySelector('details.apd');

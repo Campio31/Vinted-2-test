@@ -5,7 +5,7 @@ import { TITLES } from './nav.js';
 
 /* ---------- Rangement des outils (v72) ----------
    Plus d'onglet Outils : chaque outil est en haut de l'onglet où il sert (Stock, Vente, Bilan), et le 5e onglet devient « Extension »
-   (les deux extensions Chrome : Vinted et TikTok Live). Tutoriel, indicateurs, rappels et mode simple ou avancé : Réglages, carte « Configuration ».
+   (les deux extensions Chrome : Vinted et TikTok Live). Tutoriel, indicateurs et rappels : Réglages, carte « Configuration ».
    Ne sont plus affichés : Ma journée (remplacée par les cartes « À faire » de Stock, Vente et Bilan), Live connecté (remplacé par l'extension TikTok), Réceptionner un carton et Clôture des ventes.
    Leur code reste en place et rien n'est effacé ; un lien data-tool existant marche toujours (app.openTool). */
 export const GROUPS = {
@@ -36,12 +36,19 @@ export function renderStrips() {
     let s = h.querySelector(':scope > .tstrip');
     if (!s) { h.insertAdjacentHTML('afterbegin', `<div class="tstrip" data-strip="${g}" role="toolbar"></div>`); s = h.firstElementChild; }
     s.setAttribute('aria-label', t('Outils'));
-    s.innerHTML = ofGroup(g).map(x => `<button type="button" class="tsb" data-tool="${x.k}" title="${t(x.d)}"><span class="tic">${x.i}${badge(x.k)}</span><span>${t(x.t)}</span></button>`).join('');
-    /* v73 : la carte « À faire » de l'onglet, juste sous ses outils (remplace « Ma journée ») */
-    if (!s.nextElementSibling || !s.nextElementSibling.matches('.todoh')) s.insertAdjacentHTML('afterend', `<div class="todoh" data-todo="${g}"></div>`);
+    /* v74 : « À faire » est le premier bouton de la barre (avec le nombre de tâches de l'onglet) ; il ouvre la liste dans une fenêtre */
+    s.innerHTML = `<button type="button" class="tsb tdo" data-todo-open="${g}" title="${t('Les tâches de cet onglet')}"><span class="tic">${TODO_I}<em class="tbd" data-todo-n="${g}" hidden></em></span><span>${t('À faire')}</span></button>`
+      + ofGroup(g).map(x => `<button type="button" class="tsb" data-tool="${x.k}" title="${t(x.d)}"><span class="tic">${x.i}${badge(x.k)}</span><span>${t(x.t)}</span></button>`).join('');
   });
-  if (app.renderTodos) app.renderTodos();
+  /* redessine aussi la fenêtre « À faire » si elle est ouverte (tâche faite ou reportée) */
+  if (app.renderTodos) app.renderTodos(); else renderTodoBadges();
 }
+const TODO_I = TI('<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/>');
+/** Pastille « À faire » : le nombre de tâches de l'onglet (cachée à zéro). */
+export function renderTodoBadges() {
+  document.querySelectorAll('[data-todo-n]').forEach(b => { const n = app.todoCount ? app.todoCount(b.dataset.todoN) : 0; b.hidden = !n; b.textContent = n ? String(n) : ''; b.setAttribute('aria-label', String(n)); });
+}
+app.renderTodoBadges = renderTodoBadges;
 const all0 = app.renderAll;
 app.renderAll = function () { all0.apply(this, arguments); renderStrips(); };
 renderStrips();
@@ -53,19 +60,16 @@ app.renderTools = () => {
    <div class="tools tiles">${ofGroup('tools').map(x => `<button type="button" class="tool" data-tool="${x.k}"><span class="tic">${x.i}</span><span class="tx"><b>${t(x.t)}</b><small>${t(x.d)}</small></span></button>`).join('')}</div>`;
 };
 
-/* ---- Réglages : carte « Configuration » (et le choix mode simple ou avancé, qui était dans Outils) ---- */
+/* ---- Réglages : carte « Configuration » (v74 : plus de choix mode simple ou avancé, le Bilan complet s'affiche toujours) ---- */
 function renderConfig() {
   const c = $('otc'); if (!c) return;
-  const simple = app.cfg.mode === 'simple';
-  c.innerHTML = `<h3>${t('Configuration')}</h3><p class="sub">${t('Tutoriel, indicateurs du Bilan, rappels et affichage du Bilan.')}</p>
+  c.innerHTML = `<h3>${t('Configuration')}</h3><p class="sub">${t('Tutoriel, indicateurs du Bilan et rappels.')}</p>
    <div class="tools">${IN_SETTINGS.map(find).filter(Boolean).map(x => `<button type="button" class="tool" data-tool="${x.k}"><span class="tic">${x.i}</span><span class="tx"><b>${t(x.t)}</b><small>${t(x.d)}</small></span></button>`).join('')}</div>
-   <div class="chips" style="margin:12px 0 0"><button type="button" class="chip sm${simple ? ' on' : ''}" data-omode="simple">${t('Mode simple')}</button><button type="button" class="chip sm${simple ? '' : ' on'}" data-omode="avance">${t('Mode avancé')}</button><button type="button" class="lnk" data-owel="1" style="margin-left:auto">${t('Revoir l\'accueil')}</button></div>`;
+   <div style="margin:12px 0 0"><button type="button" class="lnk" data-owel="1">${t('Revoir l\'accueil')}</button></div>`;
 }
 const help0 = app.renderHelp;
 app.renderHelp = function () { if (help0) help0.apply(this, arguments); renderConfig(); };
 renderConfig();
 $('v-set').addEventListener('click', e => {
-  const m = e.target.closest('[data-omode]');
-  if (m) { app.setCfg({ mode: m.dataset.omode }, true); app.renderAll(); renderConfig(); return; }
   if (e.target.closest('[data-owel]')) { $('sheet').hidden = true; app.openWelcome(); }
 });

@@ -645,6 +645,5 @@ body.whfs-on{overflow:hidden}
 .tsb .tic svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tsb .tbd{position:absolute;top:-6px;right:-8px}
 /* v73 : carte « À faire » sous les outils de Stock, Vente et Bilan */
-.todoh{grid-column:1/-1}.todoh:empty{display:none}.todoh>.card.todo{margin:0 0 12px}
-.todo .aph0{display:flex;align-items:center;gap:12px}.todo .aph0>.apok{flex:0 0 auto}
-.todo .apok:not(.ok){background:var(--acc);color:#111}.todo.apdone .apd{margin:0 14px 12px}
+.tsb.tdo .tic{background:var(--acc);color:#111}
+.todo .apok:not(.ok){background:var(--acc);color:#111}.todo.apdone .apd{margin:8px 0 0}

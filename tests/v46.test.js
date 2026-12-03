@@ -78,7 +78,7 @@ describe('v46 : Bilan', () => {
 
 /* v73 : « Ma journée » est remplacée par une carte « À faire » dans Stock, Vente et Bilan */
 describe('v46 → v73 : « À faire » quand tout est fait', () => {
-  it('chaque carte « À faire » tient en une ligne « Rien à faire »', async () => {
+  it('sans tâche, la pastille « À faire » est cachée et la fenêtre dit « Rien à faire »', async () => {
     const A = await import('../src/modules/autopilot.js');
     /* toutes les règles coupées et aucune tâche : on vide le stock disponible */
     const sauv = app.P.slice();
@@ -89,12 +89,14 @@ describe('v46 → v73 : « À faire » quand tout est fait', () => {
     nav.go('dash'); app.renderAll(); await tick(30);
     expect(A.tasksToday().map(x => x.id)).toEqual([]);
     for (const g of ['list', 'sales', 'dash']) {
-      const c = $('v-' + g).querySelector('.todoh .todo');
+      expect($('v-' + g).querySelector('[data-todo-n]').hidden, g).toBe(true);
+      app.openTodo(g);
+      const c = $('shc').querySelector('.todoh .todo');
       expect(c.classList.contains('apdone'), g).toBe(true);
       expect(c.textContent, g).toContain(t('Rien à faire ici pour l\'instant.'));
       expect(c.querySelector('.apw'), g).toBeNull();
     }
-    app.P = sauv; app.renderAll();
+    $('sheet').hidden = true; app.P = sauv; app.renderAll();
   });
 });
 

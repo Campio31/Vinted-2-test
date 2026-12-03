@@ -28,45 +28,26 @@ describe('mode simple et avancé', () => {
     expect([...document.querySelectorAll('#tv .tool')].map(b => b.dataset.tool)).toEqual(['vinted', 'tiktok']);
   });
 
-  it('le mode simple ou avancé se choisit dans les Réglages', async () => {
+  /* v74 : plus de choix mode simple ou avancé dans les Réglages : le Bilan complet s'affiche toujours */
+  it('les Réglages n\'ont plus le choix mode simple ou avancé', async () => {
     const nav = await import('../src/modules/nav.js');
     nav.go('set'); app.renderHelp();
-    document.querySelector('#otc [data-omode="simple"]').click();
-    expect(app.cfg.mode).toBe('simple');
-    document.querySelector('#otc [data-omode="avance"]').click();
-    expect(app.cfg.mode).toBe('avance');
+    expect(document.querySelector('#otc [data-omode]')).toBeNull();
+    expect(document.querySelector('#otc [data-owel]')).not.toBeNull();
   });
 });
-describe('écran « Aujourd\'hui »', () => {
-  it('montre 4 cases, cohérentes avec le stock', async () => {
-    const { todayData, todayHTML } = await import('../src/modules/simple-mode.js');
-    const d = todayData();
-    const h = document.createElement('div'); h.innerHTML = todayHTML();
-    expect(h.querySelectorAll('.tdt')).toHaveLength(4);
-    expect(d.toPub).toBe(app.P.filter(p => p.statut === 'Disponible' && !p.pub).length);
-    expect(d.stale).toBeLessThanOrEqual(app.P.filter(p => p.statut === 'Disponible').length);
-  });
-
-  it('mode simple : seul « Aujourd\'hui » est visible, le bilan complet au clic', () => {
-    cfg({ mode: 'simple' });
-    app.renderDash();
-    let v = visibles();
-    expect(v.filter(el => el.classList.contains('tdy'))).toHaveLength(1);
-    expect(v.filter(el => !el.classList.contains('tdy') && el.tagName !== 'BUTTON')).toHaveLength(0);
-    document.querySelector('#dsh [data-td="full"]').click();
-    v = visibles();
-    expect(v.length).toBeGreaterThan(5);
-    document.querySelector('#dsh [data-td="compact"]').click();
-    expect(visibles().filter(el => !el.classList.contains('tdy') && el.tagName !== 'BUTTON')).toHaveLength(0);
-  });
-
-  /* v73 : en mode avancé, les tâches sont dans les cartes « À faire » sous les outils ; plus de carte du jour en haut du Bilan */
-  it('mode avancé : pas de carte du jour en haut du Bilan, « À faire » sous les outils, le reste du bilan reste là', () => {
-    cfg({ mode: 'avance' });
-    app.renderDash(); app.renderAll();
-    expect(document.querySelector('#dsh > .ap, #dsh > .tdy .tdg')).toBeNull();
-    expect(document.querySelector('#v-dash > .tstrip + .todoh')).not.toBeNull();
-    expect(visibles().length).toBeGreaterThan(5);
+describe('Bilan complet, sans « Aujourd\'hui » (v74)', () => {
+  it('dans les deux modes, le Bilan complet s\'affiche directement, avec les onglets', async () => {
+    const nav = await import('../src/modules/nav.js');
+    for (const mode of ['simple', 'avance']) {
+      cfg({ mode }); nav.go('dash'); app.renderDash();
+      expect(document.querySelector('#dsh .tdt, #dsh [data-td="full"], #dsh [data-td="compact"]'), mode).toBeNull();
+      expect(document.querySelector('#dsh > .ap'), mode).toBeNull();
+      expect(document.getElementById('per').style.display, mode).toBe('');
+      expect(document.querySelectorAll('#per .btabs [data-bt]').length, mode).toBe(4);
+      expect(visibles().length, mode).toBeGreaterThan(5);
+    }
+    expect(document.querySelector('#v-dash > .tstrip .tdo')).not.toBeNull();
   });
 
   it('un compte avec du stock ne reçoit pas l\'accueil', async () => {
