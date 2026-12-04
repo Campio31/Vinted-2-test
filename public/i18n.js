@@ -3139,3 +3139,6 @@ K('Achats de {m}','Purchases from {m}','Acquisti di {m}','Compras de {m}','Eink�
 K('Ce que sont devenues les pièces achetées ce mois-là, des plus rapides aux plus lentes.','What happened to the items bought that month, from fastest to slowest.','Che fine hanno fatto i capi acquistati quel mese, dai più rapidi ai più lenti.','Qué ha pasado con las prendas compradas ese mes, de las más rápidas a las más lentas.','Was aus den in diesem Monat gekauften Teilen geworden ist, von den schnellsten zu den langsamsten.');
 K('pour se vendre, en moyenne','to sell, on average','per vendersi, in media','para venderse, de media','bis zum Verkauf, im Schnitt');
 K('vendue en {n} j','sold in {n} d','venduto in {n} g','vendida en {n} d','verkauft in {n} T');
+K('Chiffre d\'affaires par semaine','Revenue by week','Fatturato per settimana','Facturación por semana','Umsatz pro Woche');
+K('Page','Page','Pagina','Página','Seite');
+K('Tes meilleures pièces','Your best items','I tuoi capi migliori','Tus mejores prendas','Deine besten Teile');

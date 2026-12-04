@@ -4,6 +4,7 @@ import { TI, TOOLS, sheetHead, showSheet } from './tools-index.js';
 import { MOIS } from './gamification.js';
 import { lastDay, oldestDate, periodsList } from './fiscal.js';
 import { finDate, pendingSales } from './finalisation.js';
+import { gauge, headHTML, kpis, pageCSS, table } from './report-kit.js';
 
 /* ---------- Rapports PDF : ventes du mois et rapport fiscal ---------- */
 /* Un seul outil, deux onglets. Le PDF se fait par la fenêtre d'impression du navigateur (« Enregistrer en PDF »).
@@ -12,13 +13,11 @@ import { finDate, pendingSales } from './finalisation.js';
 TOOLS.splice(Math.max(0, TOOLS.findIndex(x => x.k === 'fisc') + 1), 0,
   { k: 'rapport', t: 'Rapports PDF', d: 'Ventes du mois et rapport fiscal à enregistrer en PDF', i: TI('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>') });
 
-const mark = '<svg viewBox="0 0 104 104" width="34" height="34"><rect width="104" height="104" rx="22" fill="#111"/><rect x="12" y="68" width="80" height="18" rx="3" fill="#F1F2F4"/><rect x="18" y="46" width="68" height="18" rx="3" fill="#C9CBD0"/><rect x="32" y="14" width="58" height="18" rx="3" fill="#FF4A1C" transform="rotate(-12 62 24)"/></svg>';
-
 /* --- périodes proposées pour le rapport fiscal --- */
 export function fiscPeriods(kind) {
   if (kind === 'Y') {
     const y = new Date().getFullYear(), y0 = +oldestDate().slice(0, 4), out = [];
-    for (let yy = y; yy >= y0 && out.length < 12; yy--) out.push({ key: 'Y' + yy, label: String(yy), start: `-01-01`, end: `-12-31`, due: '' });
+    for (let yy = y; yy >= y0 && out.length < 12; yy--) out.push({ key: 'Y' + yy, label: String(yy), start: `${yy}-01-01`, end: `${yy}-12-31`, due: '' });
     return out;
   }
   return periodsList(kind === 'T' ? 'T' : 'M');
@@ -30,20 +29,37 @@ export function fiscSales(a, b) {
   return { inc: all.filter(app.countsForFisc), exc: all.filter(p => !app.countsForFisc(p)) };
 }
 
+/* v87 (F1) : « prêt à recopier » : le chiffre à déclarer en très grand, la date limite et où en est la déclaration ;
+   en mode Année, un tableau mois par mois ; puis la liste des ventes, vente par vente */
 export function fiscalReportHTML(p) {
-  const { inc, exc } = fiscSales(p.start, p.end), R = v => eur(v), sum = L => L.reduce((s, x) => s + (x.pv || 0), 0), ca = sum(inc), tx = +app.cfg.tauxSoc || 0, cot = ca * tx / 100;
-  const dec = (app.cfg.fiscDeclared || {})[p.key], y = +p.start.slice(0, 4), yca = fiscSales(y + '-01-01', y + '-12-31').inc, ytd = sum(yca), pl = +app.cfg.plafond || 0;
+  const { inc, exc } = fiscSales(p.start, p.end), R = v => eur(v), sum = L => L.reduce((s, x) => s + (x.pv || 0), 0), ca = sum(inc), tx = (+app.cfg.tauxSoc || 0) + (+app.cfg.vl || 0), cot = ca * tx / 100, ab = +app.cfg.abat || 71;
+  const decs = app.cfg.fiscDeclared || {}, dec = decs[p.key], y = +p.start.slice(0, 4), yca = fiscSales(y + '-01-01', y + '-12-31').inc, ytd = sum(yca), pl = +app.cfg.plafond || 0, year = p.key[0] === 'Y';
   const pf = {}; inc.forEach(x => { const k = x.canal || 'Vinted'; (pf[k] = pf[k] || { n: 0, ca: 0 }); pf[k].n++; pf[k].ca += x.pv || 0; });
   const cp = app.hasComptes() ? app.comptes() : [], pend = pendingSales(), pt = sum(pend);
   const name = x => (app.hasComptes() ? app.cptName(x) : '') || tv(x.canal || 'Vinted');
   const rows = L => L.map(x => `<tr><td>${fd(finDate(x))}</td><td>${esc(title(x))}${x.code ? ' · ' + esc(x.code) : ''}</td><td>${ok(x.dv) ? fd(x.dv) : '—'}</td><td>${esc(name(x))}</td><td>${R(x.pv)}</td></tr>`).join('');
-  const head = `<tr><th>${t('Finalisée le')}</th><th>${t('Pièce')}</th><th>${t('Vendue le')}</th><th>${t('Compte')}</th><th>${t('Prix')}</th></tr>`;
-  return `<div class="rp"><div class="rph">${mark}<div><b>syno</b><span>${t('Rapport fiscal')}</span></div><div class="rpm"><b>${esc(p.label)}</b><span>${t('édité le {d}', { d: fd(today()) })}</span></div></div>
- <h4>${t('Chiffre d\'affaires à déclarer')}</h4><table class="rt"><tr><td>${t('Période')}</td><td>${t('{a} au {b}', { a: fd(p.start), b: fd(p.end) })}</td></tr><tr><td>${t('Ventes finalisées')}</td><td>${inc.length}</td></tr><tr class="tt"><td>${t('Chiffre d\'affaires à déclarer')}</td><td>${R(ca)}</td></tr><tr><td>${t('Cotisations estimées ({p} %)', { p: String(tx).replace('.', app.DS) })}</td><td>${R(cot)}</td></tr><tr><td>${t('Base imposable avec l\'abattement de 71 % : {a} · à déclarer avant le {d}', { a: R(ca * .29), d: p.due ? fd(p.due) : '—' })}</td><td></td></tr>${p.due ? `<tr><td>${t('Déclaration')}</td><td>${dec ? t('faite le {d}', { d: fd(dec) }) : t('pas encore marquée comme faite')}</td></tr>` : ''}</table>
- ${Object.keys(pf).length ? `<h4>${t('Par plateforme')}</h4><table class="rt">${Object.entries(pf).map(([k, g]) => `<tr><td>${esc(tv(k))} · ${tn(g.n, 'vente', 'ventes')}</td><td>${R(g.ca)}</td></tr>`).join('')}</table>` : ''}
- <h4>${t('Plafond micro-entrepreneur {y}', { y })}</h4><table class="rt"><tr><td>${t('Chiffre d\'affaires finalisé depuis le 1er janvier')}</td><td>${R(ytd)}</td></tr>${pl ? `<tr><td>${t('Plafond')}</td><td>${R(pl)}</td></tr><tr class="tt"><td>${t('Utilisé')}</td><td>${Math.round(ytd / pl * 100)} %</td></tr>` : ''}</table>
- <h4>${t('Ventes finalisées')}</h4>${inc.length ? `<table class="rl2 lft">${head}${rows(inc)}<tr class="tt"><td colspan="4">${t('Total')}</td><td>${R(ca)}</td></tr></table>` : '<p>' + t('Aucune vente finalisée sur cette période.') + '</p>'}
- ${exc.length ? `<h4>${t('Hors déclaration')}</h4><p>${t('Ventes de comptes non pris en compte dans le chiffre d\'affaires à déclarer.')}</p><table class="rl2 lft">${head}${rows(exc)}<tr class="tt"><td colspan="4">${t('Total')}</td><td>${R(sum(exc))}</td></tr></table>` : ''}
+  const head = [t('Finalisée le'), t('Pièce'), t('Vendue le'), t('Compte'), t('Prix')];
+  const st = !p.due ? '' : dec ? `<span class="rst ok">✓ ${t('Déclarée le {d}', { d: fd(dec) })}</span>` : p.due < today() ? `<span class="rst late">${t('Date dépassée')}</span>` : `<span class="rst todo">${t('À déclarer')}</span>`;
+  const big = `<div class="rbig"><div><span>${t('Chiffre d\'affaires à déclarer')}</span><b class="v">${R(ca)}</b><small>${t('{a} au {b}', { a: fd(p.start), b: fd(p.end) })}</small></div>
+   <div class="due">${p.due ? `<span>${t('à déclarer avant le')}</span><b>${fd(p.due)}</b>${st}` : `<span>${t('Année')}</span><b>${y}</b>`}</div>
+   ${kpis([{ l: t('Ventes finalisées'), v: inc.length }, { l: t('Cotisations estimées ({p} %)', { p: String(tx).replace('.', app.DS) }), v: R(cot) }, { l: t('Base imposable'), v: R(ca * (1 - ab / 100)), d: `<small>${t('après l\'abattement de {p} %', { p: ab })}</small>` }]).replace('class="rk"', 'class="rk k3"')}</div>`;
+  /* mode Année : mois par mois (déclaré = le mois, ou son trimestre, est marqué comme déclaré) */
+  let months = '';
+  if (year) {
+    const now = today(), L = [];
+    for (let m = 1; m <= 12; m++) {
+      const a = y + '-' + pad(m, 2) + '-01'; if (a > now) break;
+      const s = fiscSales(a, y + '-' + pad(m, 2) + '-' + pad(lastDay(y, m), 2)).inc, c = sum(s), d = decs[y + '-' + pad(m, 2)] || decs[y + '-T' + Math.ceil(m / 3)];
+      L.push(`<tr><td>${esc(MOIS[m - 1])}</td><td>${s.length}</td><td>${R(c)}</td><td>${R(c * tx / 100)}</td><td>${d ? '✓ ' + fd(d) : '—'}</td></tr>`);
+    }
+    months = `<h4>${t('Mois par mois')}</h4>` + table('rmm', [t('Mois'), t('Ventes'), t('Chiffre d\'affaires'), t('Cotisations'), t('Déclaré')], L.join(''), `<tr class="tt"><td>${t('Total')}</td><td>${inc.length}</td><td>${R(ca)}</td><td>${R(cot)}</td><td></td></tr>`);
+  }
+  return `${pageCSS()}<div class="rp">${headHTML(t('Rapport fiscal'), p.label)}${big}
+ <div class="${Object.keys(pf).length ? 'r2 ' : ''}rkeep"><div>${Object.keys(pf).length ? `<h4>${t('Par plateforme')}</h4><table class="rt">${Object.entries(pf).map(([k, g]) => `<tr><td>${esc(tv(k))} · ${tn(g.n, 'vente', 'ventes')}</td><td>${R(g.ca)}</td></tr>`).join('')}</table>` : ''}</div>
+ <div><h4>${t('Plafond micro-entrepreneur {y}', { y })}</h4><table class="rt"><tr><td>${t('Chiffre d\'affaires finalisé depuis le 1er janvier')}</td><td>${R(ytd)}</td></tr>${pl ? `<tr><td>${t('Plafond')}</td><td>${R(pl)}</td></tr><tr class="tt"><td>${t('Utilisé')}</td><td>${Math.round(ytd / pl * 100)} %</td></tr>` : ''}</table>${pl ? gauge(ytd / pl) : ''}</div></div>
+ ${months}
+ <h4>${t('Ventes finalisées')}</h4>${inc.length ? table('lft', head, rows(inc), `<tr class="tt"><td colspan="4">${t('Total')} · ${tn(inc.length, 'vente', 'ventes')}</td><td>${R(ca)}</td></tr>`) : '<p>' + t('Aucune vente finalisée sur cette période.') + '</p>'}
+ ${exc.length ? `<h4>${t('Hors déclaration')}</h4><p>${t('Ventes de comptes non pris en compte dans le chiffre d\'affaires à déclarer.')}</p>${table('lft', head, rows(exc), `<tr class="tt"><td colspan="4">${t('Total')}</td><td>${R(sum(exc))}</td></tr>`)}` : ''}
  ${cp.length ? `<p class="rpf">${t('Comptes pris en compte : {a}.', { a: esc(cp.filter(c => c.fiscal !== false).map(c => c.n).join(', ') || '—') })}${cp.some(c => c.fiscal === false) ? ' ' + t('Non pris en compte : {a}.', { a: esc(cp.filter(c => c.fiscal === false).map(c => c.n).join(', ')) }) : ''}</p>` : ''}
  ${pend.length ? `<h4>${t('Pas encore finalisées')}</h4><p>${t('{n} ventes pas encore finalisées', { n: pend.length })} · ${R(pt)}. ${t('Elles seront comptées dans la période où elles seront finalisées : quand tu les valides, ou automatiquement {n} jours après la vente.', { n: app.cfg.finJours === undefined || app.cfg.finJours === '' ? 21 : app.cfg.finJours })}</p>` : ''}
  <p class="rpf">${t('Document généré par Syno à partir des données saisies : estimation non certifiée, à faire valider par un comptable.')} ${t('Les calculs fiscaux et de rentabilité de Syno sont des estimations, pas un conseil fiscal ou comptable.')}</p></div>`;
@@ -84,7 +100,7 @@ export function openRapports(tab) {
       const b = e.target.closest('[data-rm]'); if (b) { m = b.dataset.rm; LSs('rpM', m); return draw(); }
       const k = e.target.closest('[data-rk]'); if (k) { kind = k.dataset.rk; LSs('rpK', kind); pk = ''; return draw(); }
       const q = e.target.closest('[data-rp]'); if (q) { pk = q.dataset.rp; return draw(); }
-      if (e.target.closest('#rp_pdf')) return printNow(app.reportHTML(m));
+      if (e.target.closest('#rp_pdf')) return app.printHTML ? app.printHTML(app.reportHTML(m)) : printNow(app.reportHTML(m));
       if (e.target.closest('#rp_pdf_f')) return app.printHTML(fiscalReportHTML(fiscPeriods(kind).find(x => x.key === pk)));
     };
   };
