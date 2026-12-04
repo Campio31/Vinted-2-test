@@ -16,7 +16,7 @@ Object.assign(CFG0, { comptes: [], cptMain: '' });
 export const comptes = () => (Array.isArray(app.cfg.comptes) ? app.cfg.comptes : []);
 export const hasComptes = () => comptes().length > 0;
 export const compteById = id => (id ? comptes().find(c => c.id === id) || null : null);
-const PF = ['Vinted', 'TikTok Live', 'Autre'];
+const PF = ['Vinted', 'TikTok Live', 'Leboncoin', 'eBay', 'Vestiaire Collective', 'Autre'];
 const pfLabel = v => (v === 'Autre' ? t('Autre') : pfShow(v));
 
 /** Compte proposé pour une nouvelle vente sur cette plateforme : le dernier utilisé, parmi ceux de la plateforme. */
@@ -43,6 +43,21 @@ const comDefaut = pf => (pf === 'Vinted' ? app.cfg.comV : pf === 'TikTok Live' ?
 
 app.comptes = comptes; app.hasComptes = hasComptes; app.compteDef = compteDef; app.compteOf = compteOf;
 app.cptName = cptName; app.countsForFisc = countsForFisc; app.cptCom = cptCom;
+
+/* v93 : une pièce peut être en vente sur un seul compte (stk = id du compte) ou sur tous (stk = '*') */
+export const ALL = '*';
+export const stkName = p => (!p || !p.stk || !hasComptes() ? '' : p.stk === ALL ? t('Tous les comptes') : (compteById(p.stk) || {}).n || '');
+/** La pièce est-elle en vente sur ce compte ? (une pièce « tous les comptes » l'est sur chacun) */
+export const onCompte = (p, id) => !!p && (p.stk === ALL || p.stk === id);
+app.stkName = stkName; app.onCompte = onCompte;
+/** Rangée de filtre rapide par compte (Stock, Vente, Bilan) : visible dès 2 comptes. attr = nom du data-attribut des boutons. */
+app.cptQuick = (sel, attr) => comptes().length < 2 ? '' : [['', t('Tous les comptes')], ...comptes().map(c => [c.id, c.n])].map(([id, n]) => `<button type="button" class="chip sm${(sel || '') === id ? ' on' : ''}" data-${attr}="${esc(id)}">${esc(n)}</button>`).join('');
+/** Crée (une fois) la rangée sous l'élément anchorId et la remplit ; la cache sans comptes. */
+app.cptQuickRow = (anchorId, rowId, html) => {
+  let r = $(rowId); const a = $(anchorId); if (!a) return null;
+  if (!r) { a.insertAdjacentHTML('afterend', `<div class="chips cptq" id="${rowId}" role="group" aria-label="${esc(t('Compte de vente'))}"></div>`); r = $(rowId); }
+  r.innerHTML = html; r.hidden = !html; return r;
+};
 
 /* chaque vente reçoit son compte au moment où elle est faite (tous les chemins de vente passent par app.save) */
 const save0 = app.save;

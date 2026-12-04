@@ -10,9 +10,10 @@ const ADVK = ['cat', 'genre', 'taille', 'marque', 'bac', 'age', 'photo', 'stk', 
 const adv = Object.assign({ cat: '', genre: '', taille: '', marque: '', bac: '', age: '', photo: '', stk: '', grp: '', tri: '' }, LSg('stockAdv', {}));
 const AGEB = { 30: a => a < 30, 90: a => a >= 30 && a < 90, 91: a => a >= 90 };
 /** Compte de stock d'une pièce : son id, ou 'none' si elle n'en a pas (ou si le compte n'existe plus). */
-const stkOf = p => (app.hasComptes() && p.stk && app.comptes().some(c => c.id === p.stk)) ? p.stk : 'none';
+const stkOf = p => (app.hasComptes() && p.stk && (p.stk === '*' || app.comptes().some(c => c.id === p.stk))) ? p.stk : 'none';
+const stkHas = (p, k) => (k === 'none' ? stkOf(p) === 'none' : stkOf(p) === k || (stkOf(p) === '*' && k !== '*'));
 app.advMatch = p => (!adv.cat || p.cat === adv.cat) && (!adv.genre || p.genre === adv.genre) && (!adv.taille || p.taille === adv.taille) && (!adv.marque || p.marque === adv.marque) && (!adv.bac || p.bac === adv.bac)
-  && (!adv.age || AGEB[adv.age](age(p))) && (!adv.photo || (adv.photo === 'sans' ? !p.photo : !!p.photo)) && (!adv.stk || stkOf(p) === adv.stk);
+  && (!adv.age || AGEB[adv.age](age(p))) && (!adv.photo || (adv.photo === 'sans' ? !p.photo : !!p.photo)) && (!adv.stk || stkHas(p, adv.stk));
 const advSave = () => { const o = Object.assign({}, adv); delete o.st; LSs('stockAdv', o); };
 function openStockFilters() {
   const S = () => app.P.filter(p => !sold(p));
@@ -30,7 +31,7 @@ function openStockFilters() {
         { k: 'bac', l: t('Bac'), o: facet(L, p => p.bac).map(([v, n]) => [v, v, n]) },
         { k: 'age', l: t('En stock depuis'), o: [['30', t('Moins de 30 jours')], ['90', t('30 à 90 jours')], ['91', t('Plus de 90 jours')]] },
         ...(app.hasComptes() ? [
-          { k: 'stk', l: t('Compte'), o: [...app.comptes().map(c => [c.id, c.n, L.filter(p => stkOf(p) === c.id).length]), ['none', t('Sans compte'), L.filter(p => stkOf(p) === 'none').length]].filter(o => o[2] > 0 || o[0] !== 'none') },
+          { k: 'stk', l: t('Compte'), o: [...app.comptes().map(c => [c.id, c.n, L.filter(p => stkHas(p, c.id)).length]), ['none', t('Sans compte'), L.filter(p => stkOf(p) === 'none').length]].filter(o => o[2] > 0 || o[0] !== 'none') },
           { k: 'grp', l: t('Organiser'), o: [['stk', t('Regrouper par compte')]] },
         ] : []),
         { k: 'photo', l: t('Photo'), o: [['sans', t('Sans photo')], ['avec', t('Avec photo')]] },
@@ -52,19 +53,21 @@ function renderList(){
  const stock=app.P.filter(p=>!sold(p)),nAdv=activeCount(adv,ADVK)+(app.filt!=='Tous'?1:0);
  /* seuls « Tous » et « Filtres » restent à l'écran (plus « Sélection », ajoutée par selection.js) : statut, catégorie, marque… sont dans la fenêtre Filtres */
  $('flt').innerHTML=`<button class="chip sm${nAdv?'':' on'}" type="button" data-flt="Tous">${t('Tous')} · ${stock.length}</button>`+`<button type="button" class="chip sm fbtn${nAdv?' on':''}" data-fadv="1">${filterLabel(nAdv)}</button><span class="vt"><button type="button" data-lm="grid" aria-label="${t('Grille')}"${lmode==='grid'?' class="on"':''}><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button><button type="button" data-lm="list" aria-label="${t('Liste')}"${lmode==='list'?' class="on"':''}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></span>`;
+ /* v93 : filtre rapide par compte, sous les filtres */
+ {const r=app.cptQuickRow&&app.cptQuickRow('flt','flt_cpt',app.cptQuick(adv.stk==='none'?'':adv.stk,'kcf'));if(r)r.onclick=e=>{const b=e.target.closest('[data-kcf]');if(!b)return;adv.stk=b.dataset.kcf;advSave();app.lim=60;renderList()}}
  $('lst').className=lmode==='grid'?'grid':'';
  if(!app.P.length){$('lst').innerHTML=`<div class="card empty"><b>${app.loaded?t('Ton stock est vide'):t('Chargement…')}</b>${app.loaded?'<br>'+t('Ajoute ta première pièce depuis l\'onglet Ajouter, importe ta sauvegarde (onglet Export), ou charge quelques exemples.')+'<br><button class="btn" id="exb" type="button">'+t('Charger des exemples')+'</button>':''}</div>`;if($('exb'))$('exb').onclick=app.loadExamples;return}
  const q=$('q').value.trim().toLowerCase();
  const toks=app.searchToks(q),sco=new Map();let ps=stock.filter(p=>{if(!app.matchFilt(p))return false;if(!toks.length)return true;const s=app.searchScore(p,toks);if(s<0)return false;sco.set(p.id,s);return true});
  const TRI={old:(a,b)=>(a.entree||'').localeCompare(b.entree||''),achatD:(a,b)=>(b.achat||0)-(a.achat||0),achatA:(a,b)=>(a.achat||0)-(b.achat||0),pub:(a,b)=>(a.pub||'9').localeCompare(b.pub||'9')}[adv.tri];
- const stkOrder=app.hasComptes()?[...app.comptes().map(c=>c.id),'none']:[],byStk=adv.grp==='stk'&&stkOrder.length;
+ const stkOrder=app.hasComptes()?['*',...app.comptes().map(c=>c.id),'none']:[],byStk=adv.grp==='stk'&&stkOrder.length;
  ps.sort((a,b)=>(byStk?stkOrder.indexOf(stkOf(a))-stkOrder.indexOf(stkOf(b)):0)||(toks.length?sco.get(b.id)-sco.get(a.id):0)||(TRI?TRI(a,b):0)||(app.filt==='Vendu'?(b.dv||'').localeCompare(a.dv||''):0)||(b.entree||'').localeCompare(a.entree||'')||(b.cree||0)-(a.cree||0)||idn(b.id)-idn(a.id));
  const tot=ps.length,full=ps;ps=ps.slice(0,app.lim);
  /* titre de groupe quand le stock est rangé par compte */
- const hd=i=>{if(!byStk)return'';const k=stkOf(ps[i]);if(i&&stkOf(ps[i-1])===k)return'';return`<h3 class="stkh">${esc(k==='none'?t('Sans compte'):(app.comptes().find(c=>c.id===k)||{}).n||'')} · ${full.filter(x=>stkOf(x)===k).length}</h3>`};
+ const hd=i=>{if(!byStk)return'';const k=stkOf(ps[i]);if(i&&stkOf(ps[i-1])===k)return'';return`<h3 class="stkh">${esc(k==='none'?t('Sans compte'):k==='*'?t('Tous les comptes'):(app.comptes().find(c=>c.id===k)||{}).n||'')} · ${full.filter(x=>stkOf(x)===k).length}</h3>`};
  /* ligne « N résultats » avec un bouton pour effacer la recherche */
  const srh=q?`<div class="hint srh" style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 4px"><span>${t(tot>1?'{n} résultats pour « {q} »':'{n} résultat pour « {q} »',{n:tot,q:esc($('q').value.trim())})}</span><button type="button" class="lnk" id="q_clr">${t('Effacer')}</button></div>`:'';
- const act=activeChips(Object.assign({},adv,{st:app.filt!=='Tous'?app.filt:''}),['st'].concat(ADVK),{st:v=>t(app.FLAB[v]||STAT[v]),cat:v=>tv(v),genre:v=>tv(v),taille:v=>t('Taille {s}',{s:v}),bac:v=>t('Bac {b}',{b:v}),age:v=>({30:t('Moins de 30 jours'),90:t('30 à 90 jours'),91:t('Plus de 90 jours')})[v],photo:v=>v==='sans'?t('Sans photo'):t('Avec photo'),stk:v=>v==='none'?t('Sans compte'):((app.comptes().find(c=>c.id===v)||{}).n||v),grp:()=>t('Regroupé par compte')});
+ const act=activeChips(Object.assign({},adv,{st:app.filt!=='Tous'?app.filt:''}),['st'].concat(ADVK),{st:v=>t(app.FLAB[v]||STAT[v]),cat:v=>tv(v),genre:v=>tv(v),taille:v=>t('Taille {s}',{s:v}),bac:v=>t('Bac {b}',{b:v}),age:v=>({30:t('Moins de 30 jours'),90:t('30 à 90 jours'),91:t('Plus de 90 jours')})[v],photo:v=>v==='sans'?t('Sans photo'):t('Avec photo'),stk:v=>v==='none'?t('Sans compte'):v==='*'?t('Tous les comptes'):((app.comptes().find(c=>c.id===v)||{}).n||v),grp:()=>t('Regroupé par compte')});
  $('lst').innerHTML=act+srh+(ps.length?ps.map((p,i)=>hd(i)+(p=>{if(lmode==='grid')return app.pieceTile(p,app.qSel===p.id);if(avail(p))return app.pieceRow(p,app.qSel===p.id);const a=age(p),pr=sold(p)?`<div class="p ${profit(p)>=0?'g':'b'}">${profit(p)>=0?'+':''}${eur(profit(p))}<small>${t('vendu {p}',{p:eur(p.pv)})}</small></div>`:`<div class="p">${isnum(p.achat)?eur(p.achat):''}<small>${avail(p)?dj(a):''}</small></div>`;
   return`<button type="button" class="li" data-id="${esc(p.id)}">${p.photo?phImg(p.photo,'th'):`<div class="th">${catSvg(p)}</div>`}<div class="m"><b>${esc(title(p))}${p.ex?'<span class="ex">'+t('exemple')+'</span>':''}</b><small>${esc([p.taille,tv(p.cat),tv(p.genre)].filter(Boolean).join(' · '))} ${tagOf(p)}</small></div>${pr}</button>`})(p)).join('')+(tot>app.lim?`<button type="button" class="btn sec" id="more">${t('Afficher plus ({n})',{n:tot-app.lim})}</button>`:''):'<div class="empty">'+t('Aucune pièce.')+'</div>');
  hydrate();

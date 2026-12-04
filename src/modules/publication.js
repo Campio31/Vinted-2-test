@@ -44,7 +44,7 @@ function pieceTile(p,open){if(open)return pieceRow(p,true);
  if(isA){price=''}
  else if(sold(p)){const g=profit(p);price=(g>=0?'+':'−')+fmtP(Math.abs(g));cls=g>=0?'g':'n'}
  else{price=t('Indispo');cls='n'}
- const stkN=app.hasComptes()&&p.stk?(app.comptes().find(c=>c.id===p.stk)||{}).n:'';
+ const stkN=app.stkName(p);
  const sub=[p.code?esc(p.code):'',esc(p.taille||''),stkN?'<span class="ex-bac">'+esc(stkN)+'</span>':'',p.bac?'<span class="ex-bac">'+esc(p.bac)+'</span>':'',incomplete(p)?'<span class="inc">'+t('à compléter')+'</span>':''].filter(Boolean).join(' · ');
  /* vitrine : la photo prend toute la carte, le statut est en haut à droite, le prix en haut à gauche et le titre en surimpression */
  const stb=isA?(ok(p.pub)?`<span class="stb on">${t('en ligne {n} j',{n:days(p.pub,today())})}</span>`:'<span class="stb off">'+t('à publier')+'</span>'):`<span class="stb">${t(sold(p)?'Vendu':'Indispo')}</span>`;

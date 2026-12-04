@@ -594,3 +594,15 @@ body.onehand main{padding-bottom:150px}
 body.onehand .sh .x{width:48px;height:48px}
 .dsa{flex-wrap:wrap}
 .ohx{position:sticky;bottom:0;margin-top:14px;min-height:54px;box-shadow:0 -14px 14px var(--bg)}
+/* v93 */
+/* filtre rapide par compte (Stock, Vente, Bilan) */
+.chips.cptq{margin:0 0 12px}.chips.cptq[hidden]{display:none}
+/* indicateurs du Bilan : entourés de la couleur de leur évolution (vert = bonne nouvelle, rouge = mauvaise) */
+#dsh .btiles .bkt{border:2px solid transparent;padding:9px 8px}#dsh .btiles .bkt:has(.bka.ok){border-color:#1B7A46}#dsh .btiles .bkt:has(.bka.ko){border-color:#B3261E}
+/* survol orange partout, comme dans le Bilan : fond orangé + contour pour ce qui est clair, anneau pour ce qui est déjà plein */
+:root{--hl:color-mix(in srgb,var(--acc) 16%,transparent)}
+@media(hover:hover){
+ :is(button,a[href],summary,select,label.chk,[role=button],.li,.qrow,.tl,.card[data-tool]):not(:disabled):not(.on):not(.btn:not(.sec)):not(.mint):hover{background-color:var(--hl)!important;box-shadow:inset 0 0 0 1.5px var(--acc);transition:background-color .12s,box-shadow .12s}
+ :is(.btn:not(.sec),.btn.mint,.chip.on,nav button.on):not(:disabled):hover{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--acc);transition:box-shadow .12s}
+ input:not([type=checkbox]):not([type=radio]):hover,textarea:hover{border-color:var(--acc)}
+}

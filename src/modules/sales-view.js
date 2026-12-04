@@ -80,6 +80,7 @@ function renderSales() {
   /* seuls « Toutes » et « Filtres » restent à l'écran : statut, compte, période, plateforme… sont dans la fenêtre Filtres */
   const nAdv = activeCount(adv, ADVS) + (flt !== 'all' ? 1 : 0) + (cf ? 1 : 0);
   $('sflt').innerHTML = `<button type="button" class="chip sm${nAdv ? '' : ' on'}" data-sf="all">${t('Toutes')} · ${F.all.length}</button><button type="button" class="chip sm fbtn${nAdv ? ' on' : ''}" data-sfadv="1">${filterLabel(nAdv)}</button>${VT()}`;
+  { const r = app.cptQuickRow && app.cptQuickRow('sflt', 'sflt_cpt', app.cptQuick(cf, 'scf')); if (r) r.onclick = e => { const b = e.target.closest('[data-scf]'); if (!b) return; cf = b.dataset.scf; lim = 60; renderSales(); }; }
   $('slst').className = smode === 'grid' ? 'grid' : '';
   const toks = app.searchToks(q), pseudo = q.replace(/^@/, '');
   const TRI = { benD: (a, b) => profit(b) - profit(a), benA: (a, b) => profit(a) - profit(b), prixD: (a, b) => (b.pv || 0) - (a.pv || 0), old: (a, b) => (a.dv || '').localeCompare(b.dv || '') }[adv.tri];

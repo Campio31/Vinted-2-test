@@ -17,7 +17,7 @@ const val = (S, k) => {
   if (k === 'achat') return isnum(S.achat) || (S.achat !== '' && S.achat != null && !isNaN(num(S.achat))) ? esc(eur(num(S.achat))) : '';
   if (k === 'conseil') { try { const a = S.cat ? app.advice(S) : null; return a && a.ok && a.reco > 0 ? esc(eur(a.reco)) : ''; } catch (e) { return ''; } }
   if (k === 'grade') return S.grade ? `<span class="pill g-${esc(S.grade)}">${esc(S.grade)}</span>` : '';
-  if (k === 'stk') return esc(((app.hasComptes() ? app.comptes() : []).find(c => c.id === S.stk) || {}).n || '');
+  if (k === 'stk') return esc(app.stkName(S));
   if (k === 'envoi') { const kg = S.poids || ''; return kg ? esc(kg + ' kg') + (app.cfg.shipOn && app.shipFor ? ' · ' + esc(eur(app.shipFor(S))) : '') : ''; }
   if (k === 'madein') return esc(S.madein || '');
   if (k === 'entree') return S.entree ? esc(S.entree) : '';

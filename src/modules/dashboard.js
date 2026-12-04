@@ -33,7 +33,8 @@ export function bilRange(){const p=app.period,t0=today();
 const advOk=x=>(!badv.pf||(x.canal||'Vinted')===badv.pf)&&(!badv.cat||x.cat===badv.cat)&&(!badv.marque||x.marque===badv.marque)&&(!badv.prov||x.prov===badv.prov)&&(!badv.genre||x.genre===badv.genre);
 /** Pièce retenue par les filtres du Bilan (plateforme, catégorie, marque, provenance, genre, compte), sans la période.
     Sert à tous les indicateurs et graphiques : ventes, stock, retours, ballots, calendrier. */
-export const bilOk=x=>advOk(x)&&(!app.cptFilt||(app.compteOf(x)||{}).id===app.cptFilt);
+/* v93 : une pièce en stock suit le compte où elle est en vente (ou tous), une vente suit son compte de vente */
+export const bilOk=x=>advOk(x)&&(!app.cptFilt||(!sold(x)&&x.stk?app.onCompte(x,app.cptFilt):(app.compteOf(x)||{}).id===app.cptFilt));
 /** Règle les critères du Bilan (utile aux tests et aux raccourcis) ; renvoie les critères en cours. */
 export const bilSet=o=>{Object.assign(badv,o);bilSave();return Object.assign({},badv)};
 const perCustom=()=>!(app.period===30||app.period===90||!app.period);
@@ -56,7 +57,7 @@ function renderDash(){
  const CP=app.hasComptes()?app.comptes():[];if(app.cptFilt&&!CP.some(c=>c.id===app.cptFilt))app.cptFilt='';
  const nAdv=activeCount(badv,BADV)+(app.cptFilt?1:0)+(perCustom()?1:0);
  const act=activeChips(Object.assign({},badv,{cf:app.cptFilt||'',per:perCustom()?String(app.period):''}),['per','cf',...BADV],{per:v=>PERL[v]?t(PERL[v]):String(v).startsWith('m:')?monthLbl(String(v).slice(2)):v,cf:v=>(CP.find(c=>c.id===v)||{}).n||v,pf:v=>tv(v),cat:v=>tv(v),genre:v=>tv(v),prov:v=>tv(v)});
- $('per').innerHTML=[[30,'30 jours'],[90,'90 jours'],[0,'Tout']].map(([k,l])=>`<button type="button" class="chip${app.period===k?' on':''}" data-p="${k}">${t(l)}</button>`).join('')+`<button type="button" class="chip fbtn${nAdv?' on':''}" data-badv="1">${filterLabel(nAdv)}</button>`+act; if(!app.P.length){$('dsh').innerHTML=`<div class="card empty">${app.loaded?t('Le bilan apparaît dès que tu as des pièces.')+'<br><button class="btn" id="exb2" type="button">'+t('Charger des exemples')+'</button>':t('Chargement…')}</div>`;if($('exb2'))$('exb2').onclick=app.loadExamples;return}
+ $('per').innerHTML=[[30,'30 jours'],[90,'90 jours'],[0,'Tout']].map(([k,l])=>`<button type="button" class="chip${app.period===k?' on':''}" data-p="${k}">${t(l)}</button>`).join('')+`<button type="button" class="chip fbtn${nAdv?' on':''}" data-badv="1">${filterLabel(nAdv)}</button>`+act; {const r=app.cptQuickRow&&app.cptQuickRow('per','per_cpt',app.cptQuick(app.cptFilt,'pcf'));if(r)r.onclick=e=>{const b=e.target.closest('[data-pcf]');if(!b)return;app.cptFilt=b.dataset.pcf;bilSave();app.renderDash()}} if(!app.P.length){$('dsh').innerHTML=`<div class="card empty">${app.loaded?t('Le bilan apparaît dès que tu as des pièces.')+'<br><button class="btn" id="exb2" type="button">'+t('Charger des exemples')+'</button>':t('Chargement…')}</div>`;if($('exb2'))$('exb2').onclick=app.loadExamples;return}
  const {from,to,lbl}=bilRange();
  const inP=app.P.filter(x=>sold(x)&&(!from||(x.dv||'')>=from)&&(!to||(x.dv||'')<=to)&&advOk(x)&&(!app.cptFilt||(app.compteOf(x)||{}).id===app.cptFilt)),S=stats(inP),st=app.P.filter(x=>avail(x)&&bilOk(x));Object.assign(bilCtx,{inP,S,from,lbl});
  const rets=[];app.P.filter(bilOk).forEach(x=>(x.retours||[]).forEach(r=>{if(ok(r.d)&&(!from||r.d>=from)&&(!to||r.d<=to))rets.push(r)}));const retSum=rets.reduce((a,r)=>a+(r.p||0),0);
