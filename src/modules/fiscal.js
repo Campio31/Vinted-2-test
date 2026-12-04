@@ -1,5 +1,5 @@
 import { app } from '../state.js';
-import { $, LSg, LSs, addDays, days, esc, eur, eurR, fd, ok, pad, sold, today } from './core.js';
+import { $, LSg, LSs, addDays, days, esc, eur, eurR, fd, ok, pad, profit, sold, today } from './core.js';
 import { bigEur } from './goals.js';
 import { sheetHead, showSheet } from './tools-index.js';
 import { showCb } from './coach.js';
@@ -9,6 +9,7 @@ import { go } from './nav.js';
 import { closeSheet } from './piece-sheet.js';
 import { RULES, fiscMode, fiscSteps, prorata, syncFisc } from './fiscal-rules.js';
 import { openWizard } from './wizard.js';
+import { barsHTML, mShort } from './bilan-extra.js';
 
 app.fiscCardHTML = fiscCardHTML;
 app.openFisc = openFisc;
@@ -118,9 +119,38 @@ export function fiscTabHTML() {
   const head = f.pl ? `<div class="card fzh"><h3>${t('Plafond de chiffre d\'affaires {y}', { y: f.y })}</h3><div class="gbig cd">${bigEur(f.ca)}</div>${fiscRuler(f.pct, f.ca, f.pl, 'plafond micro-entrepreneur')}${f.tva ? fiscRuler(f.ca / f.tva, f.ca, f.tva, 'franchise en base de TVA') : ''}${alert ? `<div class="cl cl-${alert.c}" style="margin:12px 0 0"><i></i><div><b>${esc(alert.t)}</b><span>${esc(alert.x)}</span></div></div>` : ''}</div>
     <div class="card fzc"><h3>${t('Ton année en un coup d\'œil')}</h3>${fiscChart(f)}<div class="gl2" style="margin-top:6px">${projTxt(f)}</div></div>`
     : `<div class="card fzh"><h3>${t('Chiffre d\'affaires finalisé {y}', { y: f.y })}</h3><div class="gbig cd">${bigEur(f.ca)}</div></div>`;
-  return head;
+  return head + declMonthsCard(f) + afterCotisCard(f);
 }
 app.fiscTabHTML = fiscTabHTML;
+/* v89 : les mois de l'année en cours : chiffre d'affaires à déclarer (ventes finalisées) et cotisations estimées */
+function yearRows(f) {
+  const y = f.y, now = today(), per = periodsList(), dec = app.cfg.fiscDeclared || {}, tx = ((+app.cfg.tauxSoc || 0) + (+app.cfg.vl || 0)) / 100, out = [];
+  for (let m = 1; m <= 12; m++) {
+    const a = y + '-' + pad(m, 2) + '-01'; if (a > now) break;
+    const b = y + '-' + pad(m, 2) + '-' + pad(lastDay(y, m), 2), ca = caBetween(a, b).ca, p = per.find(x => x.start <= a && a <= x.end);
+    const done = !!(p && dec[p.key]), late = !!(p && !done && p.due < now && caBetween(p.start, p.end).ca > 0);
+    const S = app.P.filter(x => sold(x) && ok(x.dv) && x.dv >= a && x.dv <= b && app.countsForFisc(x)), ben = S.reduce((s, x) => s + profit(x), 0), cotV = S.reduce((s, x) => s + (x.pv || 0), 0) * tx;
+    out.push({ m: y + '-' + pad(m, 2), ca, cot: ca * tx, done, late, ben, cotV, p });
+  }
+  return out;
+}
+/* F1 : chiffre d'affaires à déclarer par mois, avec les cotisations ; ✓ = déclaré, ! = en retard */
+function declMonthsCard(f) {
+  const L = yearRows(f), ca = L.reduce((s, r) => s + r.ca, 0), cot = L.reduce((s, r) => s + r.cot, 0), late = L.filter(r => r.late);
+  const lateP = [...new Set(late.map(r => r.p.label))];
+  return `<div class="card fzm"><h3>${t('Chiffre d\'affaires à déclarer par mois')}</h3><p class="sub">${t('Ventes finalisées de {y}, cotisations estimées avec ton taux. ✓ : période déclarée · ! : date limite dépassée.', { y: f.y })}</p>
+   <div class="ckey"><b>${eurR(ca)}</b><span>${t('à déclarer depuis janvier · {c} de cotisations', { c: eurR(cot) })}</span></div>
+   ${barsHTML(L.map(r => ({ a: r.ca, b: r.cot, l: mShort(r.m), tag: r.done ? '✓' : r.late ? '!' : '', tip: `${mShort(r.m)} · ${t('Chiffre d\'affaires')} ${eurR(r.ca)} · ${t('Cotisations')} ${eurR(r.cot)} · ${r.done ? t('déclaré') : r.late ? t('date limite dépassée') : t('pas encore déclaré')}` })), `<div class="lgd"><span>${t('Chiffre d\'affaires à déclarer')}</span><span class="p">${t('Cotisations')}</span></div>`)}
+   <p class="csay">${lateP.length ? t('À déclarer sans attendre : {p}. Marque la déclaration faite dans Rapports PDF, rapport fiscal.', { p: lateP.join(', ') }) : t('Aucune déclaration en retard.')} <button type="button" class="chip sm" data-tool="rapport">${t('Rapport fiscal')} ›</button></p></div>`;
+}
+/* F3 : ce qu'il te reste après cotisations : bénéfice des ventes du mois moins les cotisations estimées */
+function afterCotisCard(f) {
+  const L = yearRows(f), ben = L.reduce((s, r) => s + r.ben, 0), cot = L.reduce((s, r) => s + r.cotV, 0), rest = ben - cot;
+  return `<div class="card fzk"><h3>${t('Ce qu\'il te reste après cotisations')}</h3><p class="sub">${t('Bénéfice des ventes de chaque mois, puis ce qu\'il en reste une fois les cotisations estimées payées.')}</p>
+   <div class="ckey"><b>${eurR(rest)}</b><span>${t('te restent depuis janvier')}</span></div>
+   ${barsHTML(L.map(r => ({ a: Math.max(0, r.ben), b: Math.max(0, r.ben - r.cotV), l: mShort(r.m), tag: r.ben ? eurR(r.ben - r.cotV) : '', tip: `${mShort(r.m)} · ${t('Bénéfice net')} ${eurR(r.ben)} · ${t('Cotisations')} ${eurR(r.cotV)} · ${t('Il te reste')} ${eurR(r.ben - r.cotV)}` })), `<div class="lgd"><span>${t('Bénéfice net')}</span><span class="p">${t('Après cotisations')}</span></div>`)}
+   <p class="csay">${ben > 0 ? t('Les cotisations prennent {p} % de ton bénéfice cette année.', { p: Math.round(cot / ben * 100) }) : t('Pas encore de bénéfice cette année.')}</p></div>`;
+}
 /* vendeur particulier : pas de plafond, mais les plateformes déclarent les gros vendeurs à l'administration fiscale */
 function partHTML() {
   const y = new Date().getFullYear(), S = app.P.filter(p => sold(p) && ok(p.dv) && p.dv.startsWith(String(y)) && !p.ex), n = S.length, ca = S.reduce((a, p) => a + (p.pv || 0), 0), near = n >= RULES.dac7Ventes * .8 || ca >= RULES.dac7Ca * .8, over = n >= RULES.dac7Ventes || ca >= RULES.dac7Ca;

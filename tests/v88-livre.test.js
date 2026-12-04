@@ -36,6 +36,6 @@ describe('v88 : livre des recettes, onglet Fiscal allégé', () => {
   it('onglet Fiscal : plus de déclaration ni de réglages', () => {
     const f = document.querySelector('#dsh > .bfisc');
     expect(f.querySelector('.fzd, .fzr, #fs_p')).toBeNull();
-    expect(f.querySelectorAll(':scope > .card').length).toBe(2);
+    expect(f.querySelectorAll(':scope > .card').length).toBe(4);   /* v89 : + F1 et F3 */
   });
 });
