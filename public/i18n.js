@@ -3241,7 +3241,7 @@ K('Encore {n} {u} pour passer devant {p}','{n} more {u} to overtake {p}','Ancora
 K('Où serais-tu classé ?','Where would you rank?','Dove saresti in classifica?','¿En qué puesto estarías?','Auf welchem Platz wärst du?');
 K('Rejoins le classement pour voir ta place.','Join the ranking to see your place.','Unisciti alla classifica per vedere il tuo posto.','Únete a la clasificación para ver tu puesto.','Tritt der Rangliste bei, um deinen Platz zu sehen.');
 K('Couleur des colis','Parcel colour','Colore dei pacchi','Color de los paquetes','Paketfarbe');
-K('Âge du stock','Stock age','Età dello stock','Antigüedad del stock','Bestandsalter');
+K('Âge du stock','Time in stock','Tempo in magazzino','Tiempo en stock','Zeit im Bestand');
 K('Sans catégorie','No category','Senza categoria','Sin categoría','Ohne Kategorie');
 K('Moins de 15 jours','Under 15 days','Meno di 15 giorni','Menos de 15 días','Unter 15 Tagen');
 K('15 à 30 jours','15 to 30 days','Da 15 a 30 giorni','De 15 a 30 días','15 bis 30 Tage');
