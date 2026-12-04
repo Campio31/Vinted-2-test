@@ -104,7 +104,7 @@ export function renderComptes() {
 }
 app.renderComptes = renderComptes;
 const rc0 = renderComptes;
-app.renderComptes = function () { rc0.apply(this, arguments); if (app.renderFiscSettings) app.renderFiscSettings(); };
+app.renderComptes = function () { rc0.apply(this, arguments); if (app.renderFiscSettings) app.renderFiscSettings(); if (app.renderFactSettings) app.renderFactSettings(); };
 
 const card = $('cptc');
 if (card) {

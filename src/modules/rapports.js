@@ -6,6 +6,7 @@ import { lastDay, oldestDate, periodsList } from './fiscal.js';
 import { finDate, pendingSales } from './finalisation.js';
 import { copyText } from './listing.js';
 import { gauge, headHTML, kpis, pageCSS, table } from './report-kit.js';
+import './facturation.js';
 
 /* ---------- Rapports PDF : ventes du mois et rapport fiscal ---------- */
 /* Un seul outil, deux onglets. Le PDF se fait par la fenêtre d'impression du navigateur (« Enregistrer en PDF »).
@@ -72,7 +73,7 @@ app.fiscalReportHTML = fiscalReportHTML;
    Le pays n'est pas saisi sur les ventes : France par défaut. En PDF (A4 paysage) ou en CSV pour Excel. */
 const PAY = { 'TikTok Live': 'TikTok Shop' };
 export function livreRows(p) {
-  return fiscSales(p.start, p.end).inc.map(x => ({ d: finDate(x), ref: x.code || String(x.id || '').slice(0, 8), art: title(x), ach: x.acheteur || '', pays: x.pays || t('France'), m: x.pv || 0, pay: PAY[x.canal] || tv(x.canal || 'Vinted'), pf: (app.hasComptes() ? app.cptName(x) : '') || tv(x.canal || 'Vinted') }));
+  return fiscSales(p.start, p.end).inc.map(x => ({ d: finDate(x), ref: (x.fac && x.fac.n) || x.code || String(x.id || '').slice(0, 8), art: title(x), ach: x.acheteur || '', pays: x.pays || t('France'), m: x.pv || 0, pay: PAY[x.canal] || tv(x.canal || 'Vinted'), pf: (app.hasComptes() ? app.cptName(x) : '') || tv(x.canal || 'Vinted') }));
 }
 export function livreHTML(p) {
   const L = livreRows(p), tot = L.reduce((s, r) => s + r.m, 0);
