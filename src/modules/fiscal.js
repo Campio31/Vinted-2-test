@@ -1,12 +1,10 @@
 import { app } from '../state.js';
 import { $, LSg, LSs, addDays, days, esc, eur, eurR, fd, ok, pad, sold, today } from './core.js';
-import { copyText } from './listing.js';
-import { fN } from './settings-core.js';
 import { bigEur } from './goals.js';
 import { sheetHead, showSheet } from './tools-index.js';
 import { showCb } from './coach.js';
 import { MOIS } from './gamification.js';
-import { finDate, finJours, pendingSales } from './finalisation.js';
+import { finDate } from './finalisation.js';
 import { go } from './nav.js';
 import { closeSheet } from './piece-sheet.js';
 import { RULES, fiscMode, fiscSteps, prorata, syncFisc } from './fiscal-rules.js';
@@ -108,32 +106,19 @@ const rulesRows = () => {
 /* ---- écrans ---- */
 /* v86 : la ligne fiscale est un onglet du Bilan (« Fiscal ») ; le même contenu sert de fiche quand le Bilan n'a pas d'onglets.
    Le contenu est construit en HTML (fiscTabHTML), les boutons sont gérés par un seul écouteur sur les blocs .bfisc. */
-const fiscPk = per => { let pk = LSg('fsPk', ''); if (!per.some(p => p.key === pk)) pk = per.length > 1 ? per[1].key : per[0].key; return pk; };
-function declHTML(per, pk) {
-  const micro = fiscMode() === 'micro', dec = app.cfg.fiscDeclared || {};
-  const p = per.find(x => x.key === pk), r = caBetween(p.start, p.end), cot = r.ca * (+app.cfg.tauxSoc || 0) / 100, vl = r.ca * (+app.cfg.vl || 0) / 100, late = !dec[pk] && p.due < today();
-  const pe = pendingSales(), pt = pe.reduce((a, y) => a + (y.pv || 0), 0);
-  return `<div class="kv" style="grid-template-columns:auto 1fr;margin-bottom:10px"><dt>${t('Période')}</dt><dd>${t('{a} au {b}', { a: fd(p.start), b: fd(p.end) })}</dd><dt>${t('Ventes finalisées')}</dt><dd>${r.n}</dd></div><div class="kpis two" style="margin-bottom:10px"><div class="kpi"><b>${eur(r.ca)}</b><span>${t('chiffre d\'affaires à déclarer')}</span></div>${micro ? `<div class="kpi"><b>${eur(cot + vl)}</b><span>${t('cotisations estimées ({p} %)', { p: String((+app.cfg.tauxSoc || 0) + (+app.cfg.vl || 0)).replace('.', app.DS) })}</span></div>` : ''}</div>
-   ${micro ? `<div class="hint">${t('Base imposable avec l\'abattement de 71 % : {a} · à déclarer avant le {d}', { a: eur(r.ca * (1 - (+app.cfg.abat || 71) / 100)), d: '<b>' + fd(p.due) + '</b>' })}${late ? ' <span style="color:var(--red)">' + t('(date dépassée)') + '</span>' : ''}</div>` : ''}
-   ${pe.length ? `<div class="cl cl-o"><i></i><div><b>${t(pe.length > 1 ? '{n} ventes pas encore finalisées' : '{n} vente pas encore finalisée', { n: pe.length })} · ${eur(pt)}</b><span>${t('Elles seront comptées dans la période où elles seront finalisées : quand tu les valides, ou automatiquement {n} jours après la vente.', { n: finJours() })}</span></div></div><button type="button" class="btn sec" id="fs_pend" style="margin-bottom:10px">${t('Voir les ventes à finaliser')}</button>` : `<div class="hint">${t('Aucune vente en attente de finalisation.')}</div>`}
-   <div class="acts two"><button type="button" class="btn sec" id="fs_cp">${t('Copier le récapitulatif')}</button>${micro ? `<button type="button" class="btn${dec[pk] ? ' sec' : ''}" id="fs_ok">${dec[pk] ? t('Déclaré ✓ (annuler)') : t('Marquer déclaré')}</button>` : ''}</div>
-   <div class="acts"><button type="button" class="btn sec" id="fs_pdf">${t('Rapport fiscal en PDF')}</button></div>`;
-}
 /** Contenu de la ligne fiscale (onglet « Fiscal » du Bilan, ou fiche). */
 export function fiscTabHTML() {
   if (!app.cfg.fiscQ) return `<div class="card fzq"><h3>${t('Réglons ta situation')}</h3><p class="sub" style="margin:0 0 12px">${t('Quelques questions pour que Syno applique les bonnes règles (plafond, TVA, cotisations). Tu peux les refaire à tout moment.')}</p><div class="acts"><button type="button" class="btn" id="fs_q">${t('Répondre aux questions')}</button></div></div>`;
   syncFisc();
   if (fiscMode() === 'part') return partHTML();
-  const f = fiscStatus(), per = periodsList(), pk = fiscPk(per);
+  const f = fiscStatus();
   const alert = f.pct >= 1 ? { c: 'r', t: t('Plafond dépassé'), x: t('Tu as dépassé le plafond de {p}. Vérifie sans attendre les règles sur autoentrepreneur.urssaf.fr.', { p: eurR(f.pl) }) }
     : f.pct >= .9 ? { c: 'r', t: t('À moins de 10 % du plafond'), x: t('Il te reste {r}. Ralentis ou prépare un changement de régime.', { r: eur(f.reste) }) }
       : f.pct >= .75 ? { c: 'o', t: t('Tu approches du plafond'), x: f.cross ? t('Il te reste {r} : à ce rythme tu le dépasses vers le {d}.', { r: eur(f.reste), d: fd(f.cross) }) : t('Il te reste {r}.', { r: eur(f.reste) }) } : null;
   const head = f.pl ? `<div class="card fzh"><h3>${t('Plafond de chiffre d\'affaires {y}', { y: f.y })}</h3><div class="gbig cd">${bigEur(f.ca)}</div>${fiscRuler(f.pct, f.ca, f.pl, 'plafond micro-entrepreneur')}${f.tva ? fiscRuler(f.ca / f.tva, f.ca, f.tva, 'franchise en base de TVA') : ''}${alert ? `<div class="cl cl-${alert.c}" style="margin:12px 0 0"><i></i><div><b>${esc(alert.t)}</b><span>${esc(alert.x)}</span></div></div>` : ''}</div>
     <div class="card fzc"><h3>${t('Ton année en un coup d\'œil')}</h3>${fiscChart(f)}<div class="gl2" style="margin-top:6px">${projTxt(f)}</div></div>`
     : `<div class="card fzh"><h3>${t('Chiffre d\'affaires finalisé {y}', { y: f.y })}</h3><div class="gbig cd">${bigEur(f.ca)}</div></div>`;
-  return head
-    + `<div class="card fzd"><h3>${t('Déclaration URSSAF')}</h3><p class="sub">${t('Chiffre d\'affaires des ventes finalisées pendant la période : une vente compte quand l\'argent est reçu, pas le jour où tu l\'as faite. Les pièces retournées sont déjà retirées. Cotisations estimées avec ton taux.')}</p>${app.hasComptes() ? `<div class="hint" style="margin:-4px 0 10px">${t('Comptes pris en compte : {a}.', { a: esc(app.comptes().filter(c => c.fiscal !== false).map(c => c.n).join(', ') || '—') })}${app.comptes().some(c => c.fiscal === false) ? ' ' + t('Non pris en compte : {a}.', { a: esc(app.comptes().filter(c => c.fiscal === false).map(c => c.n).join(', ')) }) : ''} ${t('Change-le dans Réglages, Comptes de vente.')}</div>` : ''}<div class="chips fsp" id="fs_p" style="margin-bottom:12px">${per.map(p => `<button type="button" class="chip sm${p.key === pk ? ' on' : ''}" data-pk="${p.key}">${esc(p.label)}</button>`).join('')}</div><div id="fs_d">${declHTML(per, pk)}</div></div>
-  <div class="card fzr"><h3>${t('Tes réglages fiscaux')}</h3>${rulesRows()}<div class="hint">${t('Réglés d\'après tes réponses : tu ne les modifies pas à la main. Pour les changer, refais le questionnaire.')} ${t('Chiffres 2026 pour la vente de marchandises : vérifie-les sur autoentrepreneur.urssaf.fr. Ces calculs sont des estimations, pas un conseil fiscal.')}</div><div class="acts"><button type="button" class="btn sec" id="fs_q">${t('Refaire le questionnaire')}</button></div></div>`;
+  return head;
 }
 app.fiscTabHTML = fiscTabHTML;
 /* vendeur particulier : pas de plafond, mais les plateformes déclarent les gros vendeurs à l'administration fiscale */
@@ -141,8 +126,7 @@ function partHTML() {
   const y = new Date().getFullYear(), S = app.P.filter(p => sold(p) && ok(p.dv) && p.dv.startsWith(String(y)) && !p.ex), n = S.length, ca = S.reduce((a, p) => a + (p.pv || 0), 0), near = n >= RULES.dac7Ventes * .8 || ca >= RULES.dac7Ca * .8, over = n >= RULES.dac7Ventes || ca >= RULES.dac7Ca;
   return `<div class="card fzh"><h3>${t('Tes ventes {y}', { y })}</h3><div class="gbig cd">${bigEur(ca)}</div><div class="gl2">${tn(n, 'vente', 'ventes')}</div>
    <div class="cl cl-${over ? 'r' : near ? 'o' : 'g'}" style="margin:12px 0 0"><i></i><div><b>${over ? t('Ta plateforme déclare tes ventes') : near ? t('Tu approches du seuil de déclaration') : t('En dessous du seuil de déclaration')}</b><span>${t('Les plateformes transmettent à l\'administration fiscale les vendeurs qui atteignent {a} ventes ou {b} dans l\'année.', { a: RULES.dac7Ventes, b: eur(RULES.dac7Ca) })}</span></div></div></div>
-   <div class="card fzc"><p class="sub" style="margin:0">${t('Revendre ses propres affaires n\'est en général pas imposable. Acheter pour revendre de façon régulière, avec un but lucratif, peut relever d\'une activité professionnelle : dans ce cas, il faut un statut (par exemple micro-entrepreneur). Vérifie ta situation sur impots.gouv.fr ou auprès d\'un comptable.')}</p></div>
-   <div class="card fzr"><h3>${t('Tes réglages fiscaux')}</h3>${rulesRows()}<div class="acts"><button type="button" class="btn sec" id="fs_q">${t('Refaire le questionnaire')}</button></div></div>`;
+   <div class="card fzc"><p class="sub" style="margin:0">${t('Revendre ses propres affaires n\'est en général pas imposable. Acheter pour revendre de façon régulière, avec un but lucratif, peut relever d\'une activité professionnelle : dans ce cas, il faut un statut (par exemple micro-entrepreneur). Vérifie ta situation sur impots.gouv.fr ou auprès d\'un comptable.')}</p></div>`;
 }
 /** Ouvre la ligne fiscale : l'onglet « Fiscal » du Bilan, ou une fiche si le Bilan n'a pas d'onglets (aucune pièce). */
 function openFisc() {
@@ -150,17 +134,16 @@ function openFisc() {
   if (app.setBilTab && document.querySelector('#dsh > .bfisc')) { app.setBilTab('f'); if (typeof scrollTo === 'function') try { scrollTo(0, 0); } catch (e) { /* jsdom */ } return; }
   showSheet(sheetHead(t('Ligne fiscale')) + `<div class="bfisc">${fiscTabHTML()}</div>`);
 }
-const PKEY = () => fiscPk(periodsList());
+/* v88 : Réglages, carte « Réglages fiscaux » (juste après « Comptes de vente ») */
+export function renderFiscSettings() {
+  const cc = $('cptc'); if (!cc) return;
+  let c = $('fiscc'); if (!c) { cc.insertAdjacentHTML('afterend', '<div class="card" id="fiscc"></div>'); c = $('fiscc'); }
+  c.innerHTML = `<h3>${t('Réglages fiscaux')}</h3>${app.cfg.fiscQ ? rulesRows() + `<div class="hint">${t('Réglés d\'après tes réponses : tu ne les modifies pas à la main. Pour les changer, refais le questionnaire.')} ${t('Chiffres 2026 pour la vente de marchandises : vérifie-les sur autoentrepreneur.urssaf.fr. Ces calculs sont des estimations, pas un conseil fiscal.')}</div>` : `<p class="sub">${t('Quelques questions pour que Syno applique les bonnes règles (plafond, TVA, cotisations). Tu peux les refaire à tout moment.')}</p>`}<div class="acts"><button type="button" class="btn sec" data-fsq="1">${t(app.cfg.fiscQ ? 'Refaire le questionnaire' : 'Répondre aux questions')}</button></div>`;
+}
+app.renderFiscSettings = renderFiscSettings;
 if (typeof document !== 'undefined') document.addEventListener('click', e => {
-  const root = e.target && e.target.closest ? e.target.closest('.bfisc') : null; if (!root) return;
-  const b = e.target.closest('button'); if (!b || !root.contains(b)) return;
-  const redraw = () => { const per = periodsList(), d = root.querySelector('#fs_d'); if (d) d.innerHTML = declHTML(per, fiscPk(per)); };
-  if (b.id === 'fs_q') return openFiscQ();
-  if (b.dataset.pk) { LSs('fsPk', b.dataset.pk); root.querySelectorAll('#fs_p .chip').forEach(c => c.classList.toggle('on', c === b)); return redraw(); }
-  if (b.id === 'fs_pdf') return app.openRapports('fisc');
-  if (b.id === 'fs_pend') { closeSheet(); app.salesFilter('fin'); return go('sales'); }
-  const pk = PKEY(), p = periodsList().find(x => x.key === pk); if (!p) return;
-  if (b.id === 'fs_cp') { const r = caBetween(p.start, p.end), micro = fiscMode() === 'micro', cot = r.ca * ((+app.cfg.tauxSoc || 0) + (+app.cfg.vl || 0)) / 100; return copyText(t('Déclaration URSSAF') + ' · ' + p.label + '\n' + t('Chiffre d\'affaires') + ' : ' + fN(r.ca) + ' €\n' + (micro ? t('Cotisations estimées') + ' : ' + fN(cot) + ' €\n' + t('À déclarer avant le {d}', { d: fd(p.due) }) : ''), t('Récapitulatif')); }
-  if (b.id === 'fs_ok') { const d = Object.assign({}, app.cfg.fiscDeclared || {}); if (d[pk]) delete d[pk]; else d[pk] = today(); app.setCfg({ fiscDeclared: d }); redraw(); }
+  const b = e.target && e.target.closest ? e.target.closest('.bfisc #fs_q, #fiscc [data-fsq]') : null; if (!b) return;
+  if (b.closest('#fiscc')) return openFiscQ(() => { closeSheet(); renderFiscSettings(); });
+  openFiscQ();
 });
 export function checkFiscAlert() { const f = fiscStatus(); if (!f.pl || f.pct < .75 || !$('cb').hidden) return; const lv = f.pct >= 1 ? 3 : f.pct >= .9 ? 2 : 1, k = f.y + ':' + lv; if (LSg('fiscSeen', '') === k) return; LSs('fiscSeen', k); showCb(f.pct >= 1 ? t('Plafond micro dépassé') : f.pct >= .9 ? t('À moins de 10 % du plafond micro') : t('Tu approches du plafond micro ({p} %)', { p: Math.round(f.pct * 100) }), t('Voir'), openFisc); }

@@ -57,7 +57,8 @@ describe('ventes finalisées : chiffre d\'affaires à déclarer', () => {
     expect(fin.pendingSales().map(x => x.id)).toContain('v29-f');
     const ouvre = async () => { await app.openTool('fisc'); await tick(20); };
     await ouvre();
-    expect(document.querySelector('.bfisc').textContent).toMatch(/pas encore finalis|not finalized yet/i);
+    app.openRapports('fisc'); await tick(20);
+    expect($('shc').textContent).toMatch(/pas encore finalis|not finalized yet/i);
     $('sheet').hidden = true;
     app.finalize([p]);
     expect(fin.isFinal(app.P.find(x => x.id === 'v29-f'))).toBe(true);

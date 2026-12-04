@@ -103,6 +103,8 @@ export function renderComptes() {
    <div class="hint">${t('Les ventes faites depuis un compte non coché ne comptent ni dans le chiffre d\'affaires à déclarer ni dans le plafond. Vérifie ce qui s\'applique à ton cas sur autoentrepreneur.urssaf.fr : revendre des pièces achetées pour la revente peut relever d\'une activité professionnelle, même depuis un compte particulier.')}</div>`;
 }
 app.renderComptes = renderComptes;
+const rc0 = renderComptes;
+app.renderComptes = function () { rc0.apply(this, arguments); if (app.renderFiscSettings) app.renderFiscSettings(); };
 
 const card = $('cptc');
 if (card) {

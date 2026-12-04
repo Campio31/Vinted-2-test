@@ -177,11 +177,14 @@ describe('Rapports PDF : ventes du mois et rapport fiscal', () => {
     app.P = app.P.filter(p => !p.id.startsWith('v31-'));
   });
 
-  it('Ligne fiscale propose le rapport en PDF', async () => {
-    await app.openTool('fisc'); await tick(20);
-    expect($('fs_pdf')).toBeTruthy();
-    $('fs_pdf').click(); await tick(20);
+  it('le rapport fiscal sert aussi à marquer la période déclarée (v88)', async () => {
+    app.openRapports('fisc'); await tick(20);
     expect($('rp_pdf_f')).toBeTruthy();
+    const k0 = Object.keys(app.cfg.fiscDeclared || {}).length;
+    $('rp_dec').click(); await tick(20);
+    expect(Object.keys(app.cfg.fiscDeclared || {}).length).toBe(k0 + 1);
+    $('rp_dec').click(); await tick(20);
+    expect(Object.keys(app.cfg.fiscDeclared || {}).length).toBe(k0);
   });
 });
 
@@ -246,7 +249,7 @@ describe('Commande vocale : tout faire à la voix', () => {
   it('ouvre un outil et le rapport fiscal', async () => {
     $('mic').click(); await tick(20);
     await dire('ouvre la ligne fiscale'); await tick(20);
-    expect($('fs_p')).toBeTruthy();
+    expect(document.getElementById('dsh').dataset.bt).toBe('f');
     $('mic').click(); await tick(20);
     await dire('rapport fiscal'); await tick(20);
     expect($('rp_pdf_f')).toBeTruthy();

@@ -4,6 +4,7 @@ import { TI, TOOLS, sheetHead, showSheet } from './tools-index.js';
 import { MOIS } from './gamification.js';
 import { lastDay, oldestDate, periodsList } from './fiscal.js';
 import { finDate, pendingSales } from './finalisation.js';
+import { copyText } from './listing.js';
 import { gauge, headHTML, kpis, pageCSS, table } from './report-kit.js';
 
 /* ---------- Rapports PDF : ventes du mois et rapport fiscal ---------- */
@@ -66,6 +67,28 @@ export function fiscalReportHTML(p) {
 }
 app.fiscalReportHTML = fiscalReportHTML;
 
+/* v88 : livre des recettes : une ligne par recette encaissée (vente finalisée des comptes pris en compte), dans l'ordre des encaissements.
+   Colonnes du modèle : date d'encaissement, référence, article, acheteur, pays, montant, mode de paiement, plateforme.
+   Le pays n'est pas saisi sur les ventes : France par défaut. En PDF (A4 paysage) ou en CSV pour Excel. */
+const PAY = { 'TikTok Live': 'TikTok Shop' };
+export function livreRows(p) {
+  return fiscSales(p.start, p.end).inc.map(x => ({ d: finDate(x), ref: x.code || String(x.id || '').slice(0, 8), art: title(x), ach: x.acheteur || '', pays: x.pays || t('France'), m: x.pv || 0, pay: PAY[x.canal] || tv(x.canal || 'Vinted'), pf: (app.hasComptes() ? app.cptName(x) : '') || tv(x.canal || 'Vinted') }));
+}
+export function livreHTML(p) {
+  const L = livreRows(p), tot = L.reduce((s, r) => s + r.m, 0);
+  return `${pageCSS(true)}<div class="rp">${headHTML(t('Livre des recettes'), p.label)}
+ <p class="rpf" style="margin:0 0 10px">${t('Recettes encaissées du {a} au {b} : ventes finalisées des comptes pris en compte dans le chiffre d\'affaires à déclarer, dans l\'ordre des encaissements.', { a: fd(p.start), b: fd(p.end) })}</p>
+ ${L.length ? table('rlv', [t('Date d\'encaissement'), t('N° de référence'), t('Article vendu'), t('Acheteur'), t('Pays du client'), t('Montant encaissé'), t('Mode de paiement'), t('Plateforme')], L.map(r => `<tr><td>${fd(r.d)}</td><td>${esc(r.ref)}</td><td>${esc(r.art)}</td><td>${esc(r.ach || '—')}</td><td>${esc(r.pays)}</td><td>${eur(r.m)}</td><td>${esc(r.pay)}</td><td>${esc(r.pf)}</td></tr>`).join(''), `<tr class="tt"><td colspan="5">${t('Total')} · ${tn(L.length, 'recette', 'recettes')}</td><td>${eur(tot)}</td><td colspan="2"></td></tr>`) : '<p>' + t('Aucune recette encaissée sur cette période.') + '</p>'}
+ <p class="rpf">${t('Livre des recettes tenu par Syno à partir des données saisies. Vérifie-le et conserve-le avec tes justificatifs (factures, relevés de la plateforme).')}</p></div>`;
+}
+/** Le même livre en CSV pour Excel (séparateur point-virgule, virgule décimale). */
+export function livreCSV(p) {
+  const q = v => { const s = String(v == null ? '' : v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const H = [t('Date d\'encaissement'), t('N° de référence'), t('Article vendu'), t('Acheteur'), t('Pays du client'), t('Montant encaissé'), t('Mode de paiement'), t('Plateforme')];
+  return '\ufeff' + [H].concat(livreRows(p).map(r => [fd(r.d), r.ref, r.art, r.ach, r.pays, r.m.toFixed(2).replace('.', ','), r.pay, r.pf])).map(l => l.map(q).join(';')).join('\r\n');
+}
+function saveCSV(name, text) { try { const u = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); } catch (e) { app.toast(t('Export impossible sur cet appareil')); } }
+
 function printNow(html) {
   let el = $('rpt'); if (!el) { el = document.createElement('div'); el.id = 'rpt'; document.body.appendChild(el); }
   el.innerHTML = html;
@@ -79,28 +102,37 @@ function printNow(html) {
 export function openRapports(tab) {
   const last = new Date(); last.setDate(1); last.setMonth(last.getMonth() - 1);
   const lastM = last.getFullYear() + '-' + pad(last.getMonth() + 1, 2);
-  let cur = tab === 'fisc' || tab === 'ventes' ? tab : LSg('rpTab', 'ventes'), m = LSg('rpM', '') || lastM, kind = LSg('rpK', app.cfg.periode === 'T' ? 'T' : 'M'), pk = '';
+  let cur = ['fisc', 'ventes', 'livre'].includes(tab) ? tab : LSg('rpTab', 'ventes'), m = LSg('rpM', '') || lastM, kind = LSg('rpK', app.cfg.periode === 'T' ? 'T' : 'M'), pk = '';
   const months = []; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); months.push(d.getFullYear() + '-' + pad(d.getMonth() + 1, 2)); }
   if (!months.includes(m)) m = months[1];
   const draw = () => {
     LSs('rpTab', cur);
     let body, btn;
-    if (cur === 'fisc') {
+    if (cur === 'fisc' || cur === 'livre') {
       const per = fiscPeriods(kind); if (!per.some(x => x.key === pk)) pk = (per[1] || per[0]).key;
       const P = per.find(x => x.key === pk);
       body = `<div class="chips" style="margin-bottom:8px">${[['M', 'Mois'], ['T', 'Trimestre'], ['Y', 'Année']].map(([k, l]) => `<button type="button" class="chip sm${kind === k ? ' on' : ''}" data-rk="${k}">${t(l)}</button>`).join('')}</div><div class="chips" style="margin-bottom:12px">${per.map(x => `<button type="button" class="chip sm${x.key === pk ? ' on' : ''}" data-rp="${esc(x.key)}">${esc(x.label)}</button>`).join('')}</div>`;
+      if (cur === 'livre') {
+        body += `<div class="acts two" style="margin:0 0 12px"><button type="button" class="btn mint" id="rp_pdf_l">${t('Enregistrer en PDF')}</button><button type="button" class="btn sec" id="rp_csv_l">${t('Exporter pour Excel (CSV)')}</button></div><div class="rpv">${livreHTML(P)}</div>`;
+      } else {
       btn = 'rp_pdf_f';
-      body += `<div class="acts" style="margin:0 0 12px"><button type="button" class="btn mint" id="${btn}">${t('Enregistrer en PDF')}</button></div><div class="hint" style="margin:0 0 12px">${t('Dans la fenêtre d\'impression, choisis « Enregistrer en PDF » (sur téléphone : Partager, puis Imprimer, puis pince pour agrandir et enregistrer).')}</div><div class="rpv">${fiscalReportHTML(P)}</div>`;
+      const dec = (app.cfg.fiscDeclared || {})[pk], canDec = kind !== 'Y';
+      body += `<div class="acts${canDec ? ' two' : ''}" style="margin:0 0 8px"><button type="button" class="btn mint" id="${btn}">${t('Enregistrer en PDF')}</button>${canDec ? `<button type="button" class="btn${dec ? ' sec' : ''}" id="rp_dec">${dec ? t('Déclaré ✓ (annuler)') : t('Marquer déclaré')}</button>` : ''}</div>${canDec ? `<div class="acts" style="margin:0 0 12px"><button type="button" class="btn sec" id="rp_cp">${t('Copier le récapitulatif')}</button></div>` : ''}<div class="hint" style="margin:0 0 12px">${t('Dans la fenêtre d\'impression, choisis « Enregistrer en PDF » (sur téléphone : Partager, puis Imprimer, puis pince pour agrandir et enregistrer).')}</div><div class="rpv">${fiscalReportHTML(P)}</div>`;
+      }
     } else {
       body = `<div class="chips" style="margin-bottom:12px">${months.map(x => `<button type="button" class="chip sm${x === m ? ' on' : ''}" data-rm="${x}">${new Date(2000, +x.slice(5) - 1, 15).toLocaleDateString(app.LOC, { month: 'short' })} ${x.slice(0, 4)}</button>`).join('')}</div><div class="acts" style="margin:0 0 12px"><button type="button" class="btn mint" id="rp_pdf">${t('Enregistrer en PDF')}</button></div><div class="hint" style="margin:0 0 12px">${t('Dans la fenêtre d\'impression, choisis « Enregistrer en PDF » (sur téléphone : Partager, puis Imprimer, puis pince pour agrandir et enregistrer).')}</div><div class="rpv">${app.reportHTML(m)}</div>`;
     }
-    showSheet(sheetHead(t('Rapports PDF')) + `<div class="chips" style="margin-bottom:12px">${[['ventes', 'Ventes du mois'], ['fisc', 'Rapport fiscal']].map(([k, l]) => `<button type="button" class="chip${cur === k ? ' on' : ''}" data-rt="${k}">${t(l)}</button>`).join('')}</div>` + body);
+    showSheet(sheetHead(t('Rapports PDF')) + `<div class="chips" style="margin-bottom:12px">${[['ventes', 'Ventes du mois'], ['fisc', 'Rapport fiscal'], ['livre', 'Livre des recettes']].map(([k, l]) => `<button type="button" class="chip${cur === k ? ' on' : ''}" data-rt="${k}">${t(l)}</button>`).join('')}</div>` + body);
     $('shc').onclick = e => {
       const a = e.target.closest('[data-rt]'); if (a) { cur = a.dataset.rt; return draw(); }
       const b = e.target.closest('[data-rm]'); if (b) { m = b.dataset.rm; LSs('rpM', m); return draw(); }
       const k = e.target.closest('[data-rk]'); if (k) { kind = k.dataset.rk; LSs('rpK', kind); pk = ''; return draw(); }
       const q = e.target.closest('[data-rp]'); if (q) { pk = q.dataset.rp; return draw(); }
       if (e.target.closest('#rp_pdf')) return app.printHTML ? app.printHTML(app.reportHTML(m)) : printNow(app.reportHTML(m));
+      if (e.target.closest('#rp_pdf_l')) return app.printHTML(livreHTML(fiscPeriods(kind).find(x => x.key === pk)));
+      if (e.target.closest('#rp_csv_l')) { const P = fiscPeriods(kind).find(x => x.key === pk); return saveCSV('livre-des-recettes-' + P.key + '.csv', livreCSV(P)); }
+      if (e.target.closest('#rp_dec')) { const d = Object.assign({}, app.cfg.fiscDeclared || {}); if (d[pk]) delete d[pk]; else d[pk] = today(); app.setCfg({ fiscDeclared: d }); return draw(); }
+      if (e.target.closest('#rp_cp')) { const P = fiscPeriods(kind).find(x => x.key === pk), ca = fiscSales(P.start, P.end).inc.reduce((s, x) => s + (x.pv || 0), 0), tx = (+app.cfg.tauxSoc || 0) + (+app.cfg.vl || 0); return copyText(t('Déclaration URSSAF') + ' · ' + P.label + '\n' + t('Chiffre d\'affaires') + ' : ' + eur(ca) + '\n' + t('Cotisations estimées') + ' : ' + eur(ca * tx / 100) + (P.due ? '\n' + t('À déclarer avant le {d}', { d: fd(P.due) }) : ''), t('Récapitulatif')); }
       if (e.target.closest('#rp_pdf_f')) return app.printHTML(fiscalReportHTML(fiscPeriods(kind).find(x => x.key === pk)));
     };
   };

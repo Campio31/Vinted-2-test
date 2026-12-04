@@ -3142,3 +3142,17 @@ K('vendue en {n} j','sold in {n} d','venduto in {n} g','vendida en {n} d','verka
 K('Chiffre d\'affaires par semaine','Revenue by week','Fatturato per settimana','Facturación por semana','Umsatz pro Woche');
 K('Page','Page','Pagina','Página','Seite');
 K('Tes meilleures pièces','Your best items','I tuoi capi migliori','Tus mejores prendas','Deine besten Teile');
+K('Livre des recettes','Receipts ledger','Registro degli incassi','Libro de ingresos','Einnahmenbuch');
+K('Date d\'encaissement','Date received','Data di incasso','Fecha de cobro','Zahlungseingang');
+K('N° de référence','Reference no.','N. di riferimento','N.º de referencia','Referenz-Nr.');
+K('Article vendu','Item sold','Articolo venduto','Artículo vendido','Verkaufter Artikel');
+K('Pays du client','Customer\'s country','Paese del cliente','País del cliente','Land des Kunden');
+K('Montant encaissé','Amount received','Importo incassato','Importe cobrado','Eingenommener Betrag');
+K('Mode de paiement','Payment method','Metodo di pagamento','Forma de pago','Zahlungsart');
+K('France','France','Francia','Francia','Frankreich');
+K('recette','receipt','incasso','ingreso','Einnahme');
+K('recettes','receipts','incassi','ingresos','Einnahmen');
+K('Aucune recette encaissée sur cette période.','No receipts over this period.','Nessun incasso in questo periodo.','Ningún ingreso en este periodo.','Keine Einnahmen in diesem Zeitraum.');
+K('Recettes encaissées du {a} au {b} : ventes finalisées des comptes pris en compte dans le chiffre d\'affaires à déclarer, dans l\'ordre des encaissements.','Receipts from {a} to {b}: finalized sales from the accounts counted in your declared revenue, in order of receipt.','Incassi dal {a} al {b}: vendite finalizzate dei conti inclusi nel fatturato da dichiarare, in ordine di incasso.','Ingresos del {a} al {b}: ventas finalizadas de las cuentas incluidas en la facturación a declarar, por orden de cobro.','Einnahmen vom {a} bis {b}: abgeschlossene Verkäufe der Konten, die im zu meldenden Umsatz zählen, in der Reihenfolge des Eingangs.');
+K('Livre des recettes tenu par Syno à partir des données saisies. Vérifie-le et conserve-le avec tes justificatifs (factures, relevés de la plateforme).','Receipts ledger kept by Syno from the data you entered. Check it and keep it with your supporting documents (invoices, platform statements).','Registro degli incassi tenuto da Syno dai dati inseriti. Controllalo e conservalo con i giustificativi (fatture, estratti della piattaforma).','Libro de ingresos llevado por Syno a partir de los datos introducidos. Revísalo y guárdalo con tus justificantes (facturas, extractos de la plataforma).','Einnahmenbuch, von Syno aus deinen Eingaben geführt. Prüfe es und bewahre es mit deinen Belegen auf (Rechnungen, Plattform-Auszüge).');
+K('Exporter pour Excel (CSV)','Export for Excel (CSV)','Esporta per Excel (CSV)','Exportar para Excel (CSV)','Für Excel exportieren (CSV)');

@@ -7,7 +7,7 @@ import { esc, eur, fd, today } from './core.js';
 export const MARK = '<svg viewBox="0 0 104 104" width="34" height="34"><rect width="104" height="104" rx="22" fill="#111"/><rect x="12" y="68" width="80" height="18" rx="3" fill="#F1F2F4"/><rect x="18" y="46" width="68" height="18" rx="3" fill="#C9CBD0"/><rect x="32" y="14" width="58" height="18" rx="3" fill="#FF4A1C" transform="rotate(-12 62 24)"/></svg>';
 
 /** Styles d'impression : format A4 et numéro de page en bas à droite. */
-export const pageCSS = () => `<style>@page{size:A4;margin:14mm 12mm 16mm;@bottom-right{content:"${t('Page')} " counter(page) " / " counter(pages);font-size:9px;color:#888}@bottom-left{content:"Syno";font-size:9px;color:#888}}</style>`;
+export const pageCSS = land => `<style>@page{size:A4${land ? ' landscape' : ''};margin:14mm 12mm 16mm;@bottom-right{content:"${t('Page')} " counter(page) " / " counter(pages);font-size:9px;color:#888}@bottom-left{content:"Syno";font-size:9px;color:#888}}</style>`;
 
 /** En-tête : logo, nom du rapport, période et date d'édition. */
 export const headHTML = (kind, label) => `<div class="rph">${MARK}<div><b>syno</b><span>${esc(kind)}</span></div><div class="rpm"><b>${esc(label)}</b><span>${t('édité le {d}', { d: fd(today()) })}</span></div></div>`;

@@ -117,8 +117,9 @@ describe('comptes de vente : déclaration URSSAF', () => {
     await app.openTool('fisc'); await tick(30);
     /* le gros chiffre est affiché en deux morceaux (euros, centimes) : on compare les chiffres seuls, en centimes */
     expect(document.querySelector('.bfisc .gbig').textContent.replace(/\D/g, '')).toBe(String(Math.round(attendu * 100)));
-    expect(document.querySelector('.bfisc').textContent).toMatch(/Vinted pro/);
-    expect(document.querySelector('.bfisc').textContent).toMatch(/Vinted perso/);
+    app.openRapports('fisc'); await tick(20);
+    expect($('shc').textContent).toMatch(/Vinted pro/);
+    expect($('shc').textContent).toMatch(/Vinted perso/);
   });
 });
 

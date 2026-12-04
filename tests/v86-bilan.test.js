@@ -43,12 +43,10 @@ describe('v86 : Bilan', () => {
     const ids = [...$('per').querySelectorAll('.btabs [data-bt]')].map(b => b.dataset.bt);
     expect(ids).toEqual(['g', 'm', 'a', 's', 'v', 't', 'f', 'c']);
     const f = document.querySelector('#dsh > .bfisc.bt-f'); expect(f).toBeTruthy();
-    expect(f.querySelector('svg.fcg')).toBeTruthy(); expect(f.querySelector('#fs_p .chip')).toBeTruthy();
+    expect(f.querySelector('svg.fcg')).toBeTruthy();
     expect(document.querySelector('#dsh [data-tool="fisc"]')).toBeNull();
     await app.openTool('fisc'); await tick(20);
     expect($('dsh').dataset.bt).toBe('f');
-    /* changer de période redessine la déclaration sans redessiner le Bilan */
-    const chips = document.querySelector('#dsh > .bfisc').querySelectorAll('#fs_p .chip'); if (chips.length > 1) { chips[0].click(); expect(chips[0].classList.contains('on')).toBe(true); }
     localStorage.removeItem('fsPk');
   });
 });

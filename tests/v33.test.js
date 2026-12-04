@@ -48,8 +48,11 @@ describe('Ligne fiscale : règles déduites du questionnaire', () => {
   it('les réglages ne se tapent plus à la main', async () => {
     await app.openTool('fisc'); await tick(20);
     for (const id of ['f_pl', 'f_tx', 'f_tv', 'f_fj']) expect($(id), id).toBeNull();
-    expect($('fs_q')).toBeTruthy();
-    expect(document.querySelector('.bfisc').textContent).toContain(t('Tes réglages fiscaux'));
+    /* v88 : les réglages fiscaux sont dans Réglages */
+    app.renderComptes();
+    expect($('fiscc').textContent).toContain(t('Réglages fiscaux'));
+    expect($('fiscc').querySelector('[data-fsq]')).toBeTruthy();
+    expect(document.querySelector('.bfisc').querySelector('.fzd, .fzr')).toBeNull();
   });
   it('sans réponse, Ligne fiscale pose les questions ; un particulier a son propre écran', async () => {
     app.setCfg({ fiscQ: null }, true);
