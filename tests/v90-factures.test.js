@@ -44,6 +44,7 @@ describe('v90 : factures', () => {
     const q = Object.assign({}, p, { statut: 'Disponible' }); ['pv', 'dv', 'canal'].forEach(k => delete q[k]);
     app.save(q);
     const r = app.P.find(x => x.id === p.id); expect(r.fac).toBeFalsy(); expect(r.facA.map(f => f.n)).toContain(n);
+    expect(r.facA[r.facA.length - 1].av.n).toMatch(/^AV-\d{4}-\d{4}$/);
     app.save(Object.assign({}, r, { statut: 'Vendu', pv: 18, dv: today(), canal: 'Vinted' }));
     expect(app.P.find(x => x.id === p.id).fac.n).not.toBe(n);
   });
@@ -76,5 +77,45 @@ describe('v90 : factures', () => {
   it('Réglages : carte Factures', async () => {
     const nav = await import('../src/modules/nav.js'); nav.go('set'); app.renderComptes && app.renderComptes(); await tick(10);
     expect($('factc')).toBeTruthy(); expect($('fc_on').checked).toBe(true); expect($('fc_nom').value).toBe('Boutique test');
+  });
+});
+
+describe('v91 : avoirs et coordonnées des acheteurs Pro', () => {
+  it('avoir : numérotation à part, sans trou', () => {
+    const L = app.P.filter(x => x.fac).slice(0, 2);
+    L.forEach(p => { const q = Object.assign({}, p, { fac: Object.assign({}, p.fac, { sh: 1 }) }); app.save(q); });
+    L.forEach(p => { const q = Object.assign({}, app.P.find(x => x.id === p.id), { statut: 'Disponible' }); delete q.pv; delete q.dv; app.save(q); });
+    const av = L.map(p => { const A = app.P.find(x => x.id === p.id).facA; return +A[A.length - 1].av.n.split('-')[2]; });
+    expect(av[1]).toBe(av[0] + 1);
+  });
+  it('l\'avoir : montants négatifs, annule la facture d\'origine', () => {
+    const p = app.P.find(x => (x.facA || []).some(f => f.av)), i = p.facA.findIndex(f => f.av), f = p.facA[i];
+    const d = document.createElement('div'); d.innerHTML = fa.factureHTML(p, null, f);
+    expect(d.textContent).toContain(f.av.n); expect(d.textContent).toContain(f.n); expect(d.textContent).toMatch(/-\s?\d/);
+    expect(fa.factButtons(p)).toContain('data-fav');
+  });
+  it('facture du jour jamais partagée et dernière émise : retirée sans avoir, pas de trou', () => {
+    const p = app.P.find(x => x.statut === 'Disponible' && !(x.facA || []).length);
+    app.save(Object.assign({}, p, { statut: 'Vendu', pv: 10, dv: today(), canal: 'Vinted' }));
+    const n = app.P.find(x => x.id === p.id).fac.n;
+    const q = Object.assign({}, app.P.find(x => x.id === p.id), { statut: 'Disponible' }); delete q.pv; delete q.dv; app.save(q);
+    const r = app.P.find(x => x.id === p.id); expect(r.fac).toBeFalsy(); expect(r.facA || []).toHaveLength(0);
+    expect(fa.nextNum(Y())).toBe(n);
+  });
+  it('vendeur Pro : nom, adresse et e-mail de Vinted préremplis, jamais copiés sur la pièce', async () => {
+    const p = app.P.find(x => x.fac); const i = app.P.indexOf(p); app.P[i] = Object.assign({}, p, { acheteur: 'pseudo_pro', fac: Object.assign({}, p.fac, { a: 'pseudo_pro' }) });
+    fa._setContacts([{ pseudo: 'pseudo_pro', nom: 'Marie Exemple', adresse: '1 rue Fictive, 1000 Bruxelles', email: 'marie@exemple.com' }]);
+    fa.openFacture(p.id); await tick(10);
+    expect($('fa_n').value).toBe('Marie Exemple'); expect($('fa_a').value).toContain('rue Fictive');
+    expect($('fa_m').hidden).toBe(false); expect($('fa_v').textContent).toContain('Marie Exemple');
+    expect(JSON.stringify(app.P)).not.toContain('Marie Exemple');
+    $('sheet').hidden = true;
+  });
+  it('livre des recettes : nom réel de l\'acheteur quand Vinted l\'a envoyé', () => {
+    const per = rap.fiscPeriods('Y')[0], ids = new Set(rap.livreRows(per).map(r => r.ref));
+    const old = app.P.find(x => x.statut === 'Vendu' && ids.has((x.fac && x.fac.n) || x.code || String(x.id || '').slice(0, 8)));
+    const i = app.P.indexOf(old); app.P[i] = Object.assign({}, old, { acheteur: 'pseudo_pro' });
+    expect(rap.livreRows(per).map(r => r.ach)).toContain('Marie Exemple');
+    app.P[i] = old; fa._setContacts([]);
   });
 });

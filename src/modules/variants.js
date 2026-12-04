@@ -16,6 +16,6 @@ export function openVariant(id,done){const p=app.P.find(x=>x.id===id);if(!p)retu
   $('shc').onclick=e=>{const f=e.target.closest('[data-vf]');if(f){fld=f.dataset.vf;return draw()}const c=e.target.closest('[data-vc]');if(c){c.classList.toggle('on');return}const li=e.target.closest('.li[data-id]');if(li)return app.openSheet(li.dataset.id)};
   $('va_go').onclick=()=>{let vals=[];if(fld==='coul'||fld==='grade')vals=[...document.querySelectorAll('#va_c .on')].map(x=>x.dataset.vc);else if(fld==='achat'){const v=num($('va_v').value);if(!isNaN(v)&&v>=0)vals=[v]}else vals=$('va_v').value.split(',').map(s=>s.trim()).filter(Boolean);
    if(!vals.length)return app.toast(t('Indique la nouvelle valeur'));
-   vals.forEach(v=>{const q=Object.assign({},p,{id:nextId(),statut:'Disponible',entree:today(),cree:Date.now()});['pub','pvise','pv','dv','canal','frais','vt','acheteur','exp','lot','lotn','fo','h','pr','retours','code','ex','dispo'].forEach(k=>delete q[k]);
+   vals.forEach(v=>{const q=Object.assign({},p,{id:nextId(),statut:'Disponible',entree:today(),cree:Date.now()});['pub','pvise','pv','dv','fac','facA','canal','frais','vt','acheteur','exp','lot','lotn','fo','h','pr','retours','code','ex','dispo'].forEach(k=>delete q[k]);
     if(fld==='coul'){q.coul=[v];delete q.photo}else q[fld]=v;const cd=genCode(q);if(cd)q.code=cd;q.h=[{t:Date.now(),e:'Variante de '+(p.code||title(p))}];app.save(q);made.push(q)});
    app.toast(tn(vals.length,'fiche créée','fiches créées'));draw()}};draw()}

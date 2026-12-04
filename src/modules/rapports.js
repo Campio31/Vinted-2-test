@@ -73,7 +73,7 @@ app.fiscalReportHTML = fiscalReportHTML;
    Le pays n'est pas saisi sur les ventes : France par défaut. En PDF (A4 paysage) ou en CSV pour Excel. */
 const PAY = { 'TikTok Live': 'TikTok Shop' };
 export function livreRows(p) {
-  return fiscSales(p.start, p.end).inc.map(x => ({ d: finDate(x), ref: (x.fac && x.fac.n) || x.code || String(x.id || '').slice(0, 8), art: title(x), ach: x.acheteur || '', pays: x.pays || t('France'), m: x.pv || 0, pay: PAY[x.canal] || tv(x.canal || 'Vinted'), pf: (app.hasComptes() ? app.cptName(x) : '') || tv(x.canal || 'Vinted') }));
+  return fiscSales(p.start, p.end).inc.map(x => ({ d: finDate(x), ref: (x.fac && x.fac.n) || x.code || String(x.id || '').slice(0, 8), art: title(x), ach: ((app.buyerContact && app.buyerContact(x.acheteur)) || {}).nom || x.acheteur || '', pays: x.pays || t('France'), m: x.pv || 0, pay: PAY[x.canal] || tv(x.canal || 'Vinted'), pf: (app.hasComptes() ? app.cptName(x) : '') || tv(x.canal || 'Vinted') }));
 }
 export function livreHTML(p) {
   const L = livreRows(p), tot = L.reduce((s, r) => s + r.m, 0);
@@ -136,6 +136,8 @@ export function openRapports(tab) {
       if (e.target.closest('#rp_cp')) { const P = fiscPeriods(kind).find(x => x.key === pk), ca = fiscSales(P.start, P.end).inc.reduce((s, x) => s + (x.pv || 0), 0), tx = (+app.cfg.tauxSoc || 0) + (+app.cfg.vl || 0); return copyText(t('Déclaration URSSAF') + ' · ' + P.label + '\n' + t('Chiffre d\'affaires') + ' : ' + eur(ca) + '\n' + t('Cotisations estimées') + ' : ' + eur(ca * tx / 100) + (P.due ? '\n' + t('À déclarer avant le {d}', { d: fd(P.due) }) : ''), t('Récapitulatif')); }
       if (e.target.closest('#rp_pdf_f')) return app.printHTML(fiscalReportHTML(fiscPeriods(kind).find(x => x.key === pk)));
     };
+    /* livre des recettes : nom réel des acheteurs quand Vinted l'a envoyé (vendeurs Pro) */
+    if (cur === 'livre' && app.loadContacts) app.loadContacts().then(got => { if (got && cur === 'livre' && $('rp_pdf_l')) draw(); });
   };
   draw();
 }
