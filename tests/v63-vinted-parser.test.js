@@ -21,6 +21,13 @@ N'hésite pas à contacter acheteuse42`));
   expect(e.buyerContact.name).toBe('Marie Exemple'); expect(e.buyerContact.address).toBe('1 rue Fictive, Bruxelles, 1000, Belgique'); expect(e.buyerContact.email).toBe('marie@exemple.com');
 });
 
+test('article vendu, vendeur Pro : mise en page réelle (lignes vides, double espace avant « : »)', () => {
+  /* structure relevée sur un vrai e-mail Vinted Pro de décembre 2026, données remplacées par des valeurs fictives */
+  const e = parseVintedEmail(mail("Ton article s'est vendu !", `Bonjour vendeur_test,\n\r\n pseudo_fictif a acheté\n\r\n Pull Fictif – M\n\r\n 20,00 €\n\r\n Expédie cette commande au cours des 5 prochains jours.\n\r\n  Coordonnées de l'acheteur \n\r\n \r\n \r\n Adresse :\n\r\n Jeanne Fictive, 12 avenue de Exemple, Villeneuve-sur-Fiction, 99999, France\n\r\n\n\r\n \r\n  Adresse e-mail  :\n\r\n jeanne.fictive@exemple.com\n\r\n\n\r\n N'hésite pas à contacter pseudo_fictif`));
+  expect(e.buyer).toBe('pseudo_fictif'); expect(e.price).toBe(20);
+  expect(e.buyerContact).toEqual({ name: 'Jeanne Fictive', address: '12 avenue de Exemple, Villeneuve-sur-Fiction, 99999, France', email: 'jeanne.fictive@exemple.com' });
+});
+
 test("bordereau d'envoi pour un lot de 2 articles", () => {
   const e = parseVintedEmail(mail(
     "Bordereau d'envoi Vinted - à utiliser avant le 02/12/2026 21 h 30 pour Tommy Hilfiger – Gilet zippé – Bleu marine – 100 % coton – Taille M, Gilet zippé Tommy Hilfiger gris anthracite – Taille M – Premium Cotton",

@@ -111,6 +111,10 @@ describe('v91 : avoirs et coordonnées des acheteurs Pro', () => {
     expect(JSON.stringify(app.P)).not.toContain('Marie Exemple');
     $('sheet').hidden = true;
   });
+  it('adresse Vinted remise en forme pour la facture', () => {
+    expect(fa.fmtAdr('12 avenue de Exemple, Villeneuve-sur-Fiction, 99999, France')).toBe('12 avenue de Exemple\n99999 Villeneuve-sur-Fiction\nFrance');
+    expect(fa.fmtAdr('1 rue Fictive, Bruxelles')).toBe('1 rue Fictive\nBruxelles');
+  });
   it('livre des recettes : nom réel de l\'acheteur quand Vinted l\'a envoyé', () => {
     const per = rap.fiscPeriods('Y')[0], ids = new Set(rap.livreRows(per).map(r => r.ref));
     const old = app.P.find(x => x.statut === 'Vendu' && ids.has((x.fac && x.fac.n) || x.code || String(x.id || '').slice(0, 8)));

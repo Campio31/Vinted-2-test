@@ -69,6 +69,8 @@ export function loadContacts() {
     .then(r => { if (r && r.error) return false; contacts = {}; at = Date.now(); ((r && r.data) || []).forEach(c => { contacts[key(c.pseudo)] = c; }); return true; }, () => false)
     .finally(() => { loading = null; }));
 }
+/** Adresse Vinted « rue, ville, code postal, pays » → « rue / code postal ville / pays » pour la facture. */
+export const fmtAdr = s => { const L = String(s || '').split(/\s*,\s*/).filter(Boolean); return L.length === 4 && /^\d[\d\s-]{2,}$/.test(L[2]) ? [L[0], L[2] + ' ' + L[1], L[3]].join('\n') : L.join('\n'); };
 export const contactOf = ps => (contacts && ps ? contacts[key(ps)] || null : null);
 export const _setContacts = L => { contacts = {}; at = Date.now(); (L || []).forEach(c => { contacts[key(c.pseudo)] = c; }); };   /* tests */
 app.loadContacts = loadContacts; app.buyerContact = contactOf;
@@ -111,7 +113,7 @@ export function openFacture(id, idx) {
      <div class="hint" style="margin:0 0 12px">${t('Enregistre la facture en PDF, puis joins-la à ton message sur la plateforme ou envoie-la par e-mail.')}</div><div class="rpv" id="fa_v"></div>`);
   draw();
   /* vendeur Pro : Vinted a envoyé le nom, l'adresse et l'e-mail de l'acheteur */
-  const fill = () => { const c = contactOf(ps); if (!c || touched || !$('fa_n')) return; cl.nom = c.nom || cl.nom; cl.adr = c.adresse || ''; cl.mail = c.email || ''; $('fa_n').value = cl.nom; $('fa_a').value = cl.adr; $('fa_h').textContent = t('Coordonnées envoyées par Vinted pour cette vente. Syno ne les copie pas sur la pièce.'); draw(); };
+  const fill = () => { const c = contactOf(ps); if (!c || touched || !$('fa_n')) return; cl.nom = c.nom || cl.nom; cl.adr = fmtAdr(c.adresse); cl.mail = c.email || ''; $('fa_n').value = cl.nom; $('fa_a').value = cl.adr; $('fa_h').textContent = t('Coordonnées envoyées par Vinted pour cette vente. Syno ne les copie pas sur la pièce.'); draw(); };
   fill(); loadContacts().then(fill);
   const shared = () => { const f = getF(); if (f.sh) return; const q = Object.assign({}, p); if (isAv) { q.facA = q.facA.map((x, i) => (i === +idx ? Object.assign({}, x, { av: Object.assign({}, x.av, { sh: 1 }) }) : x)); } else q.fac = Object.assign({}, f, { sh: 1 }); app.save(q); p = app.P.find(x => x.id === id) || q; };
   const msg = () => (isAv ? t('Bonjour, voici l\'avoir n° {n} qui annule la facture n° {f} pour « {a} » ({m}).', { n: num, f: f0.n, a: f0.t, m: eur(f0.pv) }) : t('Bonjour, voici ta facture n° {n} pour « {a} » ({m}). Merci pour ton achat !', { n: num, a: f0.t, m: eur(f0.pv) }));
