@@ -36,7 +36,7 @@ async function load() {
     sb.from('vinted_achats').select('*').eq('retire', false).order('pickup_before', { ascending: true }).limit(200)]);
   const bad = [c, a, e, h].find(r => r.error); if (bad) throw bad.error;
   cache = { con: c.data, ann: a.data || [], ev: e.data || [], ach: h.data || [], stats: null, pm: null, at: Date.now() };
-  setPieceStats(cache.ann);
+  setPieceStats(cache.ann); rangeStock(cache.ann);
 }
 
 export async function openVinted(t) {
@@ -412,10 +412,16 @@ let pstats = {}, pstatsSig = '';
 function setPieceStats(anns) { const s = V.statsByPiece(anns), sig = JSON.stringify(s); if (sig === pstatsSig) return false; pstats = s; pstatsSig = sig; return true; }
 async function loadPieceStats() {
   if (!ready()) return;
-  const r = await app.sb.from('vinted_annonces').select('vinted_id, piece_id, views, favourites, offers_count, last_offer, messages_count, sale_status, is_sold, missing, ignoree').not('piece_id', 'is', null).limit(5000);
+  const cols = 'vinted_id, piece_id, views, favourites, offers_count, last_offer, messages_count, sale_status, is_sold, missing, ignoree';
+  let r = await app.sb.from('vinted_annonces').select(cols + ', vinted_user_id').not('piece_id', 'is', null).limit(5000);
+  if (r && r.error) r = await app.sb.from('vinted_annonces').select(cols).not('piece_id', 'is', null).limit(5000);   // base pas encore à jour : sans le dressing
   if (!r || r.error || !r.data) return;
+  rangeStock(r.data);
   if (setPieceStats(r.data) && app.renderList) app.renderList();
 }
+/* v94 : chaque pièce liée et jamais rangée va dans le compte de son dressing (annonces encore en ligne seulement) */
+export const stockLinks = anns => (anns || []).filter(a => a.piece_id && !a.missing && !a.ignoree && !a.is_sold).map(a => ({ id: a.piece_id, src: 'vinted', dress: a.vinted_user_id }));
+function rangeStock(anns) { try { if (app.autoStk) app.autoStk(stockLinks(anns)); } catch (e) { /* le rangement ne doit jamais bloquer la synchro */ } }
 const ICO = { v: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', f: '<path d="M12 20s-7.5-4.6-9.3-9.2A5 5 0 0 1 12 6.6a5 5 0 0 1 9.3 4.2C19.5 15.4 12 20 12 20z"/>', o: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.4"/>' };
 /** Ligne compacte « vues · favoris · offres » d'une carte du stock. */
 export function statsLineHTML(s) {

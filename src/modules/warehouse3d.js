@@ -1,5 +1,5 @@
 import { app } from '../state.js';
-import { $, LSg, LSs, esc, eur, sold, title } from './core.js';
+import { $, LSg, LSs, days, esc, eur, sold, title, today } from './core.js';
 import { contacts, expired, inPipeline, moveTo, slowParcel, stageOf, stages } from './crm.js';
 import { go } from './nav.js';
 import { phBlob } from './photos.js';
@@ -35,7 +35,37 @@ export function layoutTown(C, o = {}) {
 let glOk = null;
 export const canGL = () => { if (glOk === null) { try { const c = document.createElement('canvas'); glOk = !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (e) { glOk = false; } } return glOk; };
 const coarse = () => { try { return matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } };
-const FS = { m: '', c: '', b: '', al: true, fo: false, so: false, view: LSg('whView', 'wh'), edit: false, sel: '', full: false, q: LSg('whQ', coarse() ? 'low' : 'high') };
+const FS = { m: '', c: '', b: '', al: true, fo: false, so: false, view: LSg('whView', 'wh'), edit: false, sel: '', full: false, q: LSg('whQ', coarse() ? 'low' : 'high'), col: LSg('whCol', 'stage') };
+
+/* v94 : couleur des colis selon l'étape, le compte, l'âge (carte de chaleur : le stock qui dort rougeoie) ou la catégorie, avec sa légende */
+const STG_COL = { brouillon: 0xcdbf9f, ligne: 0xb57b3a, offre: 0xe8a33d, envoyer: 0x3b82c4, expedie: 0x7a6fc4, finalise: 0x4aa56a };
+const CPT_PAL = [0x2f6fde, 0xe07b12, 0x1b7a46, 0xc2417a, 0x7b5bd6, 0x0e8c8c, 0xa3a35c, 0x6b7280];
+const CAT_PAL = [0xc98a4b, 0x6b9bd1, 0x8dbb6a, 0xd17b8f, 0xb08bd1, 0xe0b04a, 0x5fb3a8, 0xd9825b, 0x8f9aa8, 0xa3a35c];
+const catCol = cat => { let h = 0; String(cat || '').split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return CAT_PAL[h % CAT_PAL.length]; };
+export const AGE_BINS = [[15, 0x4aa56a, 'Moins de 15 jours'], [30, 0xe0c24a, '15 à 30 jours'], [60, 0xe8833d, '30 à 60 jours'], [Infinity, 0xd23a3a, 'Plus de 60 jours : stock qui dort']];
+const ageOf = p => { const d = p.entree || p.pub; return d ? Math.max(0, days(d, today())) : 0; };
+const COLMODES = [['stage', 'Étape'], ['cpt', 'Compte'], ['age', 'Âge du stock'], ['cat', 'Catégorie']];
+/** Couleur imposée d'une pièce (null = couleurs d'origine : étape sur le dessus, catégorie sur les côtés) et « stock qui dort ». */
+export function colorFor(p, mode) {
+  if (mode === 'cpt' && app.hasComptes && app.hasComptes()) { const L = app.comptes(), i = L.findIndex(c => c.id === p.stk); return { col: p.stk === '*' ? 0x8f9aa8 : i >= 0 ? CPT_PAL[i % CPT_PAL.length] : 0xd5d8dc }; }
+  if (mode === 'age') { if (sold(p)) return { col: 0xc9cdd1 }; const a = ageOf(p), k = AGE_BINS.findIndex(b => a < b[0]); return { col: AGE_BINS[k][1], hot: k === AGE_BINS.length - 1 }; }
+  if (mode === 'cat') return { col: catCol(p.cat) };
+  return {};
+}
+/** Légende de la couleur choisie : [couleur, libellé, nombre]. */
+export function legendOf(mode, L) {
+  const hx = n => '#' + n.toString(16).padStart(6, '0');
+  if (mode === 'cpt' && app.hasComptes && app.hasComptes()) { const C = app.comptes(); return [...C.map((c, i) => [hx(CPT_PAL[i % CPT_PAL.length]), c.n, L.filter(p => p.stk === c.id).length]), [hx(0x8f9aa8), t('Tous les comptes'), L.filter(p => p.stk === '*').length], [hx(0xd5d8dc), t('Sans compte'), L.filter(p => !C.some(c => c.id === p.stk) && p.stk !== '*').length]].filter(x => x[2]); }
+  if (mode === 'age') { const S = L.filter(p => !sold(p)); return AGE_BINS.map((b, k) => [hx(b[1]), t(b[2]), S.filter(p => AGE_BINS.findIndex(x => ageOf(p) < x[0]) === k).length]); }
+  if (mode === 'cat') { const m = new Map(); L.forEach(p => m.set(p.cat || '', (m.get(p.cat || '') || 0) + 1)); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c, n]) => [hx(catCol(c)), c ? tv(c) : t('Sans catégorie'), n]); }
+  return stages().map(s => [hx(STG_COL[s[0]] || 0x888888), s[1], L.filter(p => stageOf(p) === s[0]).length]).filter(x => x[2]);
+}
+function legendHTML() {
+  const modes = COLMODES.filter(([k]) => k !== 'cpt' || (app.hasComptes && app.hasComptes())), L = app.P.filter(inPipeline).filter(keepP), cur = modes.some(m => m[0] === FS.col) ? FS.col : 'stage';
+  return `<div class="whlg"><label class="l" for="wh_col">${t('Couleur des colis')}</label><select id="wh_col">${modes.map(([k, n]) => `<option value="${k}"${cur === k ? ' selected' : ''}>${esc(t(n))}</option>`).join('')}</select>
+   <ul>${legendOf(cur, L).map(([c, n, k]) => `<li><i style="background:${c}"></i><span>${esc(n)}</span><b>${k}</b></li>`).join('')}</ul></div>`;
+}
+const renderLegend = () => { const e = document.querySelector('#wh_wrap .whlg'); if (e && FS.view === 'wh') e.outerHTML = legendHTML(); };
 const S = { host: null, sc: null, loading: false, failed: false, sig: '' };
 const crmCfg = () => app.cfg.crm || {};
 const saveCrm = patch => app.setCfg({ crm: Object.assign({}, crmCfg(), patch) });
@@ -58,7 +88,7 @@ function currentPlan() {
 const keepP = p => { const q = FS.b.toLowerCase().replace(/^@/, ''); return (!FS.m || p.marque === FS.m) && (!FS.c || p.cat === FS.c) && (!q || [title(p), p.code, p.acheteur, (p.offre || {}).a, p.marque, p.cat, p.cat ? tv(p.cat) : ''].join(' ').toLowerCase().includes(q)); };
 const keepC = c => !FS.b || c.nom.toLowerCase().includes(FS.b.toLowerCase().replace(/^@/, ''));
 const planSig = () => JSON.stringify(crmCfg().plans || {}).length + '|' + placeNow() + '|' + FS.edit;
-const sigNow = () => signature(app.P) + '|' + FS.view + FS.m + FS.c + FS.b + FS.al + '|' + planSig() + (FS.view === 'town' ? JSON.stringify(crmCfg().c || {}).length : '');
+const sigNow = () => signature(app.P) + '|' + FS.view + FS.m + FS.c + FS.b + FS.al + FS.col + '|' + planSig() + (FS.view === 'town' ? JSON.stringify(crmCfg().c || {}).length : '');
 export const signature = P => P.filter(inPipeline).map(p => p.id + ':' + stageOf(p) + ':' + (p.bac || p.ballot || '') + (expired(p) ? '!' : '')).join('|');
 
 /* v67 : une seule rangée (Stock | Acheteurs, recherche, Filtres, ⚙) ; Recentrer et Plein écran en icônes sur la vue ;
@@ -80,7 +110,7 @@ export function whPanel() {
     <label class="whtg"><span>${t('Graphismes élevés')}</span><input type="checkbox" id="wh_q" data-q="${FS.q}"${FS.q === 'high' ? ' checked' : ''}></label>
     ${wh ? `<label class="whtg"><span>${t('Alertes (pins rouges)')}</span><input type="checkbox" id="wh_al"${FS.al ? ' checked' : ''}></label>` : ''}
    </div>
-   <div class="whstage"><div id="wh_slot" class="wh3d"></div><div class="whov"><button type="button" class="whi" id="wh_rc" aria-label="${esc(t('Recentrer'))}" title="${esc(t('Recentrer'))}">${ICO_RC}</button><button type="button" class="whi" id="wh_fs" aria-label="${esc(t(FS.full ? 'Quitter le plein écran' : 'Plein écran'))}" title="${esc(t(FS.full ? 'Quitter le plein écran' : 'Plein écran'))}">${ICO_FS(FS.full)}</button></div></div><div id="wh_m2" class="hint"></div>
+   <div class="whstage"><div id="wh_slot" class="wh3d"></div>${wh ? legendHTML() : ''}<div class="whov"><button type="button" class="whi" id="wh_rc" aria-label="${esc(t('Recentrer'))}" title="${esc(t('Recentrer'))}">${ICO_RC}</button><button type="button" class="whi" id="wh_fs" aria-label="${esc(t(FS.full ? 'Quitter le plein écran' : 'Plein écran'))}" title="${esc(t(FS.full ? 'Quitter le plein écran' : 'Plein écran'))}">${ICO_FS(FS.full)}</button></div></div><div id="wh_m2" class="hint"></div>
    <div id="wh_edit">${wh ? editHTML() : ''}</div>
    <p class="hint">${t(wh ? (FS.edit ? 'Glisse un meuble pour le déplacer : il se cale sur la grille de 50 cm et refuse de passer à travers un autre meuble ou un mur.' : 'Touche un colis pour voir son nom, un second toucher ouvre la fiche. Maintiens un colis et glisse-le vers une zone ou un meuble pour le faire avancer : un personnage le porte.') : 'Un immeuble par acheteur : plus il achète, plus il est haut. Touche un immeuble pour ouvrir sa fiche.')}</p></div>`;
 }
@@ -102,7 +132,7 @@ const renderEdit = () => { const e = $('wh_edit'); if (e) e.innerHTML = FS.view 
 
 const infoOf = id => {
   const p = app.P.find(x => x.id === id); if (!p) return null; const st = stageOf(p), pr = sold(p) ? p.pv : p.pvise || (p.offre || {}).m || 0;
-  return { title: title(p), size: p.taille ? t('Taille {s}', { s: p.taille }) : '', price: pr ? eur(pr) : '', stageLabel: stageName(st), code: p.code || '', cat: p.cat, catLabel: tv(p.cat), openLabel: t('Ouvrir la fiche') };
+  return Object.assign({ title: title(p), size: p.taille ? t('Taille {s}', { s: p.taille }) : '', price: pr ? eur(pr) : '', val: pr || 0, stageLabel: stageName(st), code: p.code || '', cat: p.cat, catLabel: tv(p.cat), openLabel: t('Ouvrir la fiche') }, colorFor(p, FS.col));
 };
 const loadImg = blob => new Promise((res, rej) => { const u = URL.createObjectURL(blob), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = rej; im.src = u; });
 const photoFor = id => { const p = app.P.find(x => x.id === id); return p && p.photo ? phBlob(p.photo).then(loadImg).catch(() => null) : Promise.resolve(null); };
@@ -113,7 +143,8 @@ function refresh() {
   const place = placeNow(), plan = currentPlan(), tpl = template(place, plan), quiet = !!S.quiet; S.quiet = false;
   const placed = placePieces(app.P, plan, { inPipeline, stageOf, expired, slowParcel, title, keep: keepP });
   if (!FS.al) placed.pins = placed.pins.filter(p => p.kind !== 'alert');
-  S.sc.setPlace({ tpl, plan, placed, stageNames: Object.fromEntries(stages().map(s => [s[0], s[1]])), quiet });
+  S.sc.setPlace({ tpl, plan, placed, stageNames: Object.fromEntries(stages().map(s => [s[0], s[1]])), quiet, beam: !!FS.b && placed.boxes.some(b => !b.dim) && placed.boxes.some(b => b.dim) });
+  renderLegend();
   const a = app.P.filter(p => expired(p) || slowParcel(p)).length, m = $('wh_m2'), bits = [];
   if (placed.unplaced.length) bits.push(t('{n} pièce(s) sans emplacement : ajoute un meuble ou une zone pour elles.', { n: placed.unplaced.length }));
   if (placed.misplaced.length) bits.push(t('{n} pièce(s) rangées faute de meuble pour leur bac.', { n: placed.misplaced.length }));
@@ -135,7 +166,8 @@ export async function whMount(slot) {
   const cur = $('wh_slot'); if (!cur) { S.loading = false; return; } cur.innerHTML = ''; cur.appendChild(S.host);
   try {
     S.sc = createScene(T, OC, S.host, {
-      info: infoOf, photoFor,
+      info: infoOf, photoFor, soldLabel: t('Vendu !'),
+      countLabel: (n, v) => (v ? t('{n} pièces · {v}', { n, v: eur(v) }) : t('{n} pièces', { n })),
       onSelect: id => { FS.sel = id; renderEdit(); },
       onPlan: commitPlan,
       onPick: h => { if (h.box) return app.openSheet(h.box.id); if (h.building) return app.openContact(h.building); if (h.pin.pieceId) return app.openSheet(h.pin.pieceId); if (h.pin.buyerKey) return app.openContact(h.pin.buyerKey); if (h.pin.zoneId) app.toast(t('{n} pièce(s) : {z}', { n: h.pin.text, z: h.pin.label })); },
@@ -187,6 +219,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'wh_m' || e.target.id === 'wh_c') { FS[e.target.id === 'wh_m' ? 'm' : 'c'] = e.target.value; return app.crmSub && app.crmSub('3d'); }
   else if (e.target.id === 'wh_q') { FS.q = e.target.checked ? 'high' : 'low'; LSs('whQ', FS.q); if (S.sc) S.sc.setQuality(FS.q); }
   else if (e.target.id === 'wh_al') { FS.al = e.target.checked; refresh(); }
+  else if (e.target.id === 'wh_col') { FS.col = e.target.value; LSs('whCol', FS.col); refresh(); }
   else if (e.target.id === 'wh_stg' && FS.sel) commitPlan(setProps(currentPlanSilent(), FS.sel, { stage: e.target.value }));
   else if (e.target.id === 'wh_bacin' && FS.sel) { const v = e.target.value.trim(), q = {}; q.bac = v === '' ? undefined : v === t('Sans bac') ? '' : v; commitPlan(setProps(currentPlanSilent(), FS.sel, q)); }
 });

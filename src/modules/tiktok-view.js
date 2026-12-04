@@ -23,6 +23,7 @@ const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSO
 async function load() {
   const r = await app.sb.from('tiktok_produits').select('*').order('last_seen_at', { ascending: false }).limit(5000);
   if (r.error) throw r.error; rows = r.data || []; at = Date.now();
+  try { if (app.autoStk) app.autoStk(rows.filter(x => x.piece_id).map(x => ({ id: x.piece_id, src: 'tiktok' }))); } catch (e) { /* jamais bloquant */ }
 }
 /** Empreintes des photos des pièces libres (gardées sur l'appareil, partagées avec la synchro Vinted) : au plus 60 calculées par ouverture. */
 async function suggestions() {

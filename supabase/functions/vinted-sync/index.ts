@@ -78,20 +78,21 @@ Deno.serve(async (req) => {
   const { vintedUserId, syncedAt, items } = v.data;
   const now = new Date().toISOString();
 
-  // Annonces déjà connues (pour compter créées / mises à jour / disparues)
-  const known = new Map<string, boolean>(); for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from("vinted_annonces").select("vinted_id, missing").eq("user_id", uid).range(from, from + 999);
-    if (error) return json(req, { error: "base indisponible" }, 500); (data || []).forEach((r) => known.set(r.vinted_id, r.missing)); if (!data || data.length < 1000) break;
+  // Annonces déjà connues (pour compter créées / mises à jour / disparues), avec le dressing qui les a envoyées (v94)
+  const known = new Map<string, boolean>(), dressOf = new Map<string, string | null>(); for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("vinted_annonces").select("vinted_id, missing, vinted_user_id").eq("user_id", uid).range(from, from + 999);
+    if (error) return json(req, { error: "base indisponible" }, 500); (data || []).forEach((r) => { known.set(r.vinted_id, r.missing); dressOf.set(r.vinted_id, r.vinted_user_id ?? null); }); if (!data || data.length < 1000) break;
   }
   const seen = new Set<string>(); let created = 0, updated = 0;
   const rows = items.map((it: Record<string, unknown>) => { const id = it.vintedId as string; seen.add(id); if (known.has(id)) updated++; else created++;
-    return { user_id: uid, ...toDb(it), missing: false, last_seen_at: syncedAt || now, ...(known.has(id) ? {} : { first_seen_at: syncedAt || now }) }; });
+    return { user_id: uid, ...toDb(it), vinted_user_id: vintedUserId, missing: false, last_seen_at: syncedAt || now, ...(known.has(id) ? {} : { first_seen_at: syncedAt || now }) }; });
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await db.from("vinted_annonces").upsert(rows.slice(i, i + 500), { onConflict: "user_id,vinted_id" });   // les colonnes de vente (e-mails) ne sont pas dans le payload : conservées
     if (error) return json(req, { error: "enregistrement impossible" }, 500);
   }
   // Annonces connues absentes du dressing : vendues ou supprimées (les e-mails trancheront).
-  const gone = [...known.entries()].filter(([id, miss]) => !seen.has(id) && !miss).map(([id]) => id);
+  // Seulement celles de ce dressing (ou d'avant v94, sans dressing) : la synchro d'un 2e dressing ne fait pas disparaître celles du 1er.
+  const gone = [...known.entries()].filter(([id, miss]) => !seen.has(id) && !miss && (dressOf.get(id) == null || dressOf.get(id) === vintedUserId)).map(([id]) => id);
   for (let i = 0; i < gone.length; i += 500) { const { error } = await db.from("vinted_annonces").update({ missing: true }).eq("user_id", uid).in("vinted_id", gone.slice(i, i + 500)); if (error) return json(req, { error: "enregistrement impossible" }, 500); }
   // Statistiques dans le temps : une mesure par annonce et par jour. Un échec ici n'empêche pas la synchro.
   const st = statsRows(items, syncedAt || now).map((r) => ({ user_id: uid, ...r }));

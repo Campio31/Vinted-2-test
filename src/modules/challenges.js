@@ -1,6 +1,7 @@
 import { app } from '../state.js';
 import { addDays, eurR, esc, ok, sold, today } from './core.js';
 import { grantPack } from './cartes.js';
+import { confetti } from './fx.js';
 
 app.defiCardHTML = defiCardHTML;
 
@@ -102,6 +103,7 @@ export function ensureDefis() {
     return d;
   });
   if (changed) app.setCfg({ defis: D });
+  if (got.length) try { confetti(); } catch (e) { /* effet facultatif */ }
   got.forEach(d => { grantPack(d.scope === 'month' ? 'p' : 's', d.id); app.toast(t('Défi réussi : {d}', { d: defiTxt(d) }) + ' · ' + t('un pack de cartes t\'attend'), null, 6000); });
   return got;
 }

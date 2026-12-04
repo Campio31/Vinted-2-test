@@ -4,6 +4,7 @@ import { cloud, errMsg } from './sync.js';
 import { sheetHead, showSheet } from './tools-index.js';
 import { MOIS } from './gamification.js';
 import { defiProg } from './challenges.js';
+import { rankListHTML } from './rang.js';
 
 app.amisPublish = amisPublish;
 app.amisInit = amisInit;
@@ -39,10 +40,10 @@ async function openClassement(g){const m=today().slice(0,7);
  $('shc').onclick=e=>{if(e.target.closest('[data-am]'))amisClick(e)};
  try{await amisPublish(true).catch(()=>{});
   const[c,i]=await Promise.all([app.sb.rpc('classement',{p_groupe:g,p_mois:m}),app.sb.from('amis_groupes').select('nom,code').eq('id',g).single()]);if(c.error)throw c.error;if(i.error)throw i.error;
-  const R=[...c.data].sort((a,b)=>(b[amisSort]-a[amisSort])||(b.ventes+b.pubs-a.ventes-a.pubs)),med=['🥇','🥈','🥉'];
+  const R=[...c.data].sort((a,b)=>(b[amisSort]-a[amisSort])||(b.ventes+b.pubs-a.ventes-a.pubs)),unit=amisSort==='ventes'?t('ventes'):t('publiées'),RL=R.map((r,k)=>({pseudo:r.pseudo,pts:r[amisSort],moi:r.moi,rang:k+1,sub:tn(r.ventes,'vente','ventes')+' · '+tn(r.pubs,'publiée','publiées')}));
   showSheet(sheetHead(esc(i.data.nom))+`<p class="sub">${MOIS[+m.slice(5)-1]} ${m.slice(0,4)}</p>
    <div class="chips"><button type="button" class="chip sm${amisSort==='ventes'?' on':''}" data-am="sort" data-s="ventes" data-g="${esc(g)}">${t('Ventes')}</button><button type="button" class="chip sm${amisSort==='pubs'?' on':''}" data-am="sort" data-s="pubs" data-g="${esc(g)}">${t('Pièces publiées')}</button></div>
-   <div class="card">${R.map((r,k)=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;${k?'border-top:1px solid var(--line,#ddd);':''}${r.moi?'font-weight:700':''}"><span style="width:28px;text-align:center">${med[k]||(k+1)}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(r.pseudo)}${r.moi?' '+t('(toi)'):''}</span><span>${tn(r.ventes,'vente','ventes')} · ${tn(r.pubs,'publiée','publiées')}</span></div>`).join('')}</div>
+   ${rankListHTML(RL,unit)}
    <div class="card"><div class="hint" style="margin:0 0 8px">${t('Pour inviter un ami : donne-lui ce code, à saisir dans Défis du mois → Rejoindre.')}</div><div class="row2" style="align-items:center"><b style="font-size:22px;letter-spacing:3px">${esc(i.data.code)}</b><button type="button" class="btn sm sec" data-am="copy" data-t="${esc(i.data.code)}">${t('Copier le code')}</button></div></div>
    <div class="acts"><button type="button" class="btn sec" data-am="back">← ${t('Défis')}</button><button type="button" class="btn sec" data-am="leave" data-g="${esc(g)}">${t('Quitter le groupe')}</button></div>
    <div class="hint">${t('Les chiffres des amis se mettent à jour quand ils ouvrent l\'appli.')}</div>`)}

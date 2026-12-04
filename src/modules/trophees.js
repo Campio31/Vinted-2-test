@@ -2,6 +2,7 @@ import { app } from '../state.js';
 import { LSg, LSs, eurR, ok, profit, sold } from './core.js';
 import { streakInfo } from './gamification.js';
 import { grantPack, owned } from './cartes.js';
+import { tierFx } from './fx.js';
 
 /* ---------- trophées à paliers ---------- */
 /* Une catégorie = un compteur et cinq paliers : Bronze, Argent, Or, Platine, Diamant.
@@ -22,6 +23,20 @@ export const CATS = [
   { k: 'cartes', t: 'Collection', d: 'Cartes différentes', th: [5, 12, 22, 32, 43], f: 'n', v: () => owned() },
 ];
 
+/* v94 : une icône par catégorie, pour la vitrine des médailles */
+const sv = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+export const TICO = {
+  ventes: sv('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.4"/>'),
+  ca: sv('<circle cx="9" cy="9" r="5"/><path d="M15.5 9.5a5 5 0 1 1-6 6"/>'),
+  benef: sv('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'),
+  pubs: sv('<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l2-3h4l2 3"/>'),
+  serie: sv('<path d="M12 3c1 3-2 4-2 7a2 2 0 0 0 4 0c3 2 5 4 5 7a7 7 0 0 1-14 0c0-4 3-5 3-8 1 1 2 1 4-6z"/>'),
+  colis: sv('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>'),
+  acheteurs: sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/>'),
+  ecoul: sv('<path d="M6 3h12M6 21h12M7 3c0 5 10 7 10 18M17 3c0 5-10 7-10 18"/>'),
+  defis: sv('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>'),
+  cartes: sv('<rect x="4" y="5" width="11" height="15" rx="2"/><path d="M15 7.5l4.5 1.5-4 12"/>'),
+};
 export function trophyData() {
   return CATS.map(c => {
     const v = c.v(), tier = c.th.filter(x => v >= x).length, next = c.th[tier] ?? null, prev = tier ? c.th[tier - 1] : 0;
@@ -41,5 +56,6 @@ export function checkTrophies() {
   LSs('trophSeen', cur);
   up.forEach(k => { for (let i = (seen[k] || 0) + 1; i <= cur[k]; i++) grantPack(i >= 4 ? 'a' : 'p', 't:' + k + ':' + i); });
   const c = CATS.find(x => x.k === up[0]);
+  try { tierFx({ tier: cur[up[0]], icon: TICO[c.k], title: t('Trophée {n}', { n: t(TIERS[cur[up[0]] - 1]) }), sub: t(c.t) + ' · ' + t('un pack premium t\'attend') }); } catch (e) { /* effet facultatif */ }
   app.toast(t('Trophée {n} : {c}', { n: t(TIERS[cur[up[0]] - 1]), c: t(c.t) }) + ' · ' + t('un pack premium t\'attend'), null, 6000);
 }

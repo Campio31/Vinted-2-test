@@ -1,10 +1,11 @@
 import { app } from '../state.js';
-import { $, LSg, LSs, esc, eur, ok, sold, today } from './core.js';
+import { $, LSg, LSs, addDays, days, esc, eur, ok, sold, today } from './core.js';
 import { sheetHead, showSheet } from './tools-index.js';
-import { FLAME, MOIS, streakInfo } from './gamification.js';
+import { FLAME, MOIS, WDAYS, streakInfo } from './gamification.js';
 import { defiDone, defiProg, defiTxt, defisOf } from './challenges.js';
 import { cartesBody, cartesClick, cartesTilt, checkUniques, packsLeft } from './cartes.js';
-import { CATS, TIERS, checkTrophies, trophyData } from './trophees.js';
+import { CATS, TICO, TIERS, checkTrophies, trophyData } from './trophees.js';
+import { confetti } from './fx.js';
 import { rangBody, rangClick, rangInit } from './rang.js';
 
 /* ---------- Défis, cartes, trophées, classement : un seul écran, 4 onglets ---------- */
@@ -32,26 +33,67 @@ export function openProgress(t0) { if (t0) tab = t0 === 'amis' ? 'classement' : 
 app.openTrophees = () => openProgress('trophees');
 app.openDefis = () => openProgress('now');
 
-const defiCard = d => {
-  const g = defiProg(d), done = defiDone(d), pc = done ? 1 : Math.min(1, g / d.target), pack = d.scope === 'month' ? t('pack premium') : t('pack');
-  return `<div class="card dfi${done ? ' ok' : ''}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b>${esc(defiTxt(d))}</b><div class="dfs">${d.src === 'common' ? t('Pour tout le monde') : t('Pour toi')} · ${t('récompense : {p}', { p: pack })}</div></div><span class="gp gc-${done ? 'g' : 'o'}">${Math.round(pc * 100)} %</span></div><div class="rl"><b class="gc-${done ? 'g' : 'o'}" style="width:${(pc * 100).toFixed(1)}%"></b></div><div class="gl2">${t('{a} sur {b}', { a: d.type === 'ca' ? eur(g) : g, b: d.type === 'ca' ? eur(d.target) : d.target })}${done ? ' · ' + t('défi réussi, +5 points') : ''}</div></div>`;
+/* v94 : une couleur et une icône par type de défi */
+const sv = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const DTYPE = {
+  pub: ['#2F6FDE', sv('<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l2-3h4l2 3"/>')],
+  sold: ['#1B7A46', sv('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.4"/>')],
+  ca: ['#E07B12', sv('<circle cx="9" cy="9" r="5"/><path d="M15.5 9.5a5 5 0 1 1-6 6"/>')],
+  add: ['#7B5BD6', sv('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>')],
+  colis: ['#0E8C8C', sv('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>')],
+  buyers: ['#C2417A', sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/>')],
+  live: ['#D93636', sv('<circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/>')],
 };
+const CHECK = sv('<path d="m5 12 4.5 4.5L19 7"/>'), GIFT = sv('<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8c2 0 6 1 6-1.5S14 4 12 8"/>');
+/** « 3 j restants », « Dernier jour » ou « Terminé ». */
+export function countdown(d) {
+  if (!d.to) return '';
+  const n = days(today(), d.to);
+  return n < 0 ? t('Terminé') : n === 0 ? t('Dernier jour') : n === 1 ? t('Encore 1 jour') : t('{n} j restants', { n });
+}
+const defiCard = d => {
+  const g = defiProg(d), done = defiDone(d), pc = done ? 1 : Math.min(1, g / d.target), pack = d.scope === 'month' ? t('pack premium') : t('pack'), [col, ico] = DTYPE[d.type] || DTYPE.add;
+  return `<div class="card dfi dfx${done ? ' ok' : ''}" style="--dc:${col}"><div class="dfh"><span class="dfi-i">${done ? CHECK : ico}</span><div class="dfm"><b>${esc(defiTxt(d))}</b><div class="dfs">${d.src === 'common' ? t('Pour tout le monde') : t('Pour toi')}</div></div><span class="dfc">${done ? t('Réussi') : esc(countdown(d))}</span></div>
+   <div class="dfb"><b style="width:${(pc * 100).toFixed(1)}%"></b></div>
+   <div class="dff"><span>${t('{a} sur {b}', { a: d.type === 'ca' ? eur(g) : g, b: d.type === 'ca' ? eur(d.target) : d.target })} · ${Math.round(pc * 100)} %</span><span class="dfr">${GIFT}${pack}${done ? '' : ' · +5'}</span></div></div>`;
+};
+/** Anneau de niveau : le cercle se remplit vers le niveau suivant. */
+function ringHTML(L, xp) {
+  const C = 2 * Math.PI * 52, off = C * (1 - L.pct);
+  return `<svg class="lvr" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${off.toFixed(1)}"/><text x="60" y="56" text-anchor="middle" class="n">${L.i + 1}</text><text x="60" y="78" text-anchor="middle" class="p">${esc(t('{n} pts', { n: xp }))}</text></svg>`;
+}
+/** Semaine en cours, du lundi au dimanche : publié, jour sans publication, aujourd'hui, à venir. */
+function weekHTML() {
+  const t0 = today(), mon = addDays(t0, -((new Date(t0 + 'T12:00:00').getDay() + 6) % 7)), pub = new Set(app.P.filter(p => !p.ex && ok(p.pub)).map(p => p.pub)), W = WDAYS();
+  return `<div class="wkc">${W.map((w, i) => { const d = addDays(mon, i), on = pub.has(d), cls = on ? 'on' : d === t0 ? 'now' : d > t0 ? 'fut' : 'off';
+    return `<span class="${cls}" title="${esc(d)}"><small>${esc(w)}</small><i>${on ? FLAME : ''}</i></span>`; }).join('')}</div>`;
+}
 function nowBody() {
   const x = xpData(), L = levelOf(x.xp), st = streakInfo(), m = today().slice(0, 7);
-  const lvl = `<div class="gcard" style="margin-bottom:10px"><div class="gh2"><span>${t('Niveau')}</span><span>${t('{n} points', { n: x.xp })}</span></div><div class="gbig cd">${t(L.cur.n)}</div><div class="rl"><b class="gc-g" style="width:${(L.pct * 100).toFixed(1)}%"></b></div><div class="gl2">${L.next ? t('Encore {n} points pour devenir {l}.', { n: L.left, l: t(L.next.n) }) : t('Niveau maximum atteint.')}</div><div class="gl2" style="margin-top:4px">${t('Publier une pièce 1 point · vendre 3 · préparer un colis 1 · réussir un défi 5')}</div></div>`;
-  const ser = `<div class="gcard" style="margin-bottom:10px"><div class="gh2"><span>${t('Série de publication')}</span><span>${t('record {n} j', { n: st.best })}</span></div><div class="gbig cd" style="display:flex;align-items:center;gap:12px"><span class="flm${st.n ? ' on' : ''}">${FLAME}</span>${st.n}<small> ${t(st.n > 1 ? 'jours' : 'jour')}</small></div><div class="gl2">${t(st.today ? 'Tu as déjà publié aujourd\'hui.' : st.pending ? 'Hier était ton jour de repos : publie aujourd\'hui pour continuer.' : st.n ? 'Publie aujourd\'hui pour garder ta série.' : 'Publie une pièce aujourd\'hui pour lancer une série.')}</div><div class="gl2" style="margin-top:4px">${t('Un jour de repos par semaine est permis sans casser la série.')}${st.n ? ' ' + t(st.restLeft ? 'Ton jour de repos de cette semaine est encore disponible.' : 'Ton jour de repos de cette semaine est utilisé.') : ''}</div></div>`;
+  const lvl = `<div class="gcard lvh">${ringHTML(L, x.xp)}<div class="lvt"><span class="l">${t('Niveau')}</span><b class="cd">${t(L.cur.n)}</b><div class="gl2">${L.next ? t('Encore {n} points pour devenir {l}.', { n: L.left, l: t(L.next.n) }) : t('Niveau maximum atteint.')}</div><div class="gl2">${t('Publier une pièce 1 point · vendre 3 · préparer un colis 1 · réussir un défi 5')}</div></div></div>`;
+  const ser = `<div class="gcard srh${st.n ? ' hot' : ''}"><div class="srt"><span class="flm big${st.n ? ' on' : ''}">${FLAME}</span><div><b class="cd">${st.n}<small> ${t(st.n > 1 ? 'jours' : 'jour')}</small></b><span class="l">${t('Série de publication')} · ${t('record {n} j', { n: st.best })}</span></div></div>${weekHTML()}
+   <div class="gl2">${t(st.today ? 'Tu as déjà publié aujourd\'hui.' : st.pending ? 'Hier était ton jour de repos : publie aujourd\'hui pour continuer.' : st.n ? 'Publie aujourd\'hui pour garder ta série.' : 'Publie une pièce aujourd\'hui pour lancer une série.')} ${t('Un jour de repos par semaine est permis sans casser la série.')}${st.n ? ' ' + t(st.restLeft ? 'Ton jour de repos de cette semaine est encore disponible.' : 'Ton jour de repos de cette semaine est utilisé.') : ''}</div></div>`;
   const W = defisOf('week'), M = defisOf('month'), packs = packsLeft();
-  const sec = (h, sub, L) => `<h3 style="margin:16px 0 2px">${h}</h3><p class="sub" style="margin:0 0 8px">${sub}</p>${L.length ? L.map(defiCard).join('') : `<div class="card empty">${t('Tes défis arrivent dans un instant.')}</div>`}`;
-  return lvl + ser + (packs ? `<button type="button" class="btn mint" data-ptab="cartes" style="margin-bottom:6px">${t('{n} pack à ouvrir', { n: packs })}</button>` : '')
+  const sec = (h, sub, L) => `<h3 class="dsec">${h}<small>${L.filter(defiDone).length} / ${L.length}</small></h3><p class="sub" style="margin:0 0 8px">${sub}</p>${L.length ? `<div class="dfg">${L.map(defiCard).join('')}</div>` : `<div class="card empty">${t('Tes défis arrivent dans un instant.')}</div>`}`;
+  return lvl + ser + (packs ? `<button type="button" class="btn mint pkb" data-ptab="cartes">${GIFT}${t('{n} pack à ouvrir', { n: packs })}</button>` : '')
     + sec(t('Cette semaine'), t('1 défi commun et 2 pour toi. Chaque défi réussi offre un pack de cartes.'), W)
     + sec(t('Ce mois-ci'), MOIS[+m.slice(5) - 1] + ' ' + m.slice(0, 4) + ' · ' + t('3 défis communs et 3 pour toi. Un défi du mois offre un pack premium.'), M);
 }
+/* confettis à la première ouverture après un défi réussi */
+function celebrate() {
+  const done = [...defisOf('week'), ...defisOf('month')].filter(defiDone).map(d => d.id), seen = LSg('defiFx', []);
+  const nw = done.filter(id => !seen.includes(id));
+  if (nw.length) { LSs('defiFx', [...new Set([...seen, ...done])].slice(-60)); confetti(); }
+}
+const medal = (c, big) => `<span class="tvm m${c.tier}${c.tier ? '' : ' lock'}${big ? ' big' : ''}">${TICO[c.k] || ''}${c.tier ? '' : '<em class="lk"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/></svg></em>'}</span>`;
 function tropheesBody() {
-  const D = trophyData(), tot = D.reduce((a, c) => a + c.tier, 0);
-  return `<p class="sub">${t('{a} paliers sur {b}', { a: tot, b: CATS.length * TIERS.length })} · ${t('Chaque palier atteint offre un pack premium.')}</p>`
-    + D.map(c => `<div class="card tro t${c.tier}"><div class="th2"><span class="medal m${c.tier}">${c.tier ? esc(t(TIERS[c.tier - 1])[0]) : '·'}</span><div><b>${t(c.t)}</b><small>${t(c.d)}</small></div><span class="tt2">${c.tier ? t(TIERS[c.tier - 1]) : t('à débloquer')}</span></div>
+  const D = trophyData(), tot = D.reduce((a, c) => a + c.tier, 0), cnt = TIERS.map((_, i) => D.filter(c => c.tier === i + 1).length);
+  const near = D.filter(c => c.next).sort((a, b) => b.pct - a.pct)[0];
+  const head = `<div class="gcard tvh"><div class="tvc">${TIERS.map((n, i) => `<span><i class="tvd m${i + 1}"></i><b>${cnt[i]}</b><small>${esc(t(n))}</small></span>`).join('')}</div><div class="gl2">${t('{a} paliers sur {b}', { a: tot, b: CATS.length * TIERS.length })} · ${t('Chaque palier atteint offre un pack premium.')}</div></div>`;
+  const nearH = near ? `<div class="card tvn"><span class="l">${t('Le plus proche')}</span><div class="tvnr">${medal(near, true)}<div><b>${t(near.t)} · ${t(TIERS[near.tier])}</b><div class="gl2">${t('Plus que {n} pour ce palier', { n: near.show(near.next - near.val) })}</div><div class="dfb" style="--dc:var(--acc)"><b style="width:${(near.pct * 100).toFixed(1)}%"></b></div></div></div></div>` : '';
+  return head + nearH + `<div class="tvg">${D.map(c => `<div class="card tro t${c.tier}">${medal(c)}<b>${t(c.t)}</b><span class="tt2">${c.tier ? t(TIERS[c.tier - 1]) : t('à débloquer')}</span>
      <div class="pips">${TIERS.map((n, i) => `<i class="m${i + 1}${c.tier > i ? ' on' : ''}" title="${esc(t(n))}"></i>`).join('')}</div>
-     <div class="rl"><b class="gc-g" style="width:${(c.pct * 100).toFixed(1)}%"></b></div><div class="gl2">${c.next ? t('{a} sur {b} pour le palier {p}', { a: c.show(c.val), b: c.show(c.next), p: t(TIERS[c.tier]) }) : t('Palier Diamant atteint : {a}', { a: c.show(c.val) })}</div></div>`).join('');
+     <div class="dfb" style="--dc:var(--acc)"><b style="width:${(c.pct * 100).toFixed(1)}%"></b></div><small>${c.next ? t('{a} sur {b}', { a: c.show(c.val), b: c.show(c.next) }) : t('Palier Diamant atteint : {a}', { a: c.show(c.val) })}</small></div>`).join('')}</div>`;
 }
 function draw() {
   const body = tab === 'trophees' ? tropheesBody() : tab === 'cartes' ? cartesBody() : tab === 'classement' ? rangBody() : nowBody();
@@ -63,6 +105,7 @@ function draw() {
     if (tab === 'classement') { const r = await rangClick(e); if (r) draw(); }
   };
   if (tab === 'classement') rangInit();
+  if (tab === 'now') try { celebrate(); } catch (e) { /* effet facultatif */ }
   if (tab === 'cartes') cartesTilt($('shc'));
 }
 

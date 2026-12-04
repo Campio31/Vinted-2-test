@@ -2,6 +2,7 @@ import { app } from '../state.js';
 import { $, LSg, LSs, age, avail, dj, esc, eur, idn, isnum, profit, sold, title } from './core.js';
 import { hydrate, phImg } from './photos.js';
 import { activeChips, activeCount, facet, filterLabel, openFilters } from './filters.js';
+import './stock-board.js';
 
 app.renderList = renderList;
 
@@ -52,7 +53,7 @@ function renderList(){
  if(app.filt==='Vendu')app.filt='Tous';
  const stock=app.P.filter(p=>!sold(p)),nAdv=activeCount(adv,ADVK)+(app.filt!=='Tous'?1:0);
  /* seuls « Tous » et « Filtres » restent à l'écran (plus « Sélection », ajoutée par selection.js) : statut, catégorie, marque… sont dans la fenêtre Filtres */
- $('flt').innerHTML=`<button class="chip sm${nAdv?'':' on'}" type="button" data-flt="Tous">${t('Tous')} · ${stock.length}</button>`+`<button type="button" class="chip sm fbtn${nAdv?' on':''}" data-fadv="1">${filterLabel(nAdv)}</button><span class="vt"><button type="button" data-lm="grid" aria-label="${t('Grille')}"${lmode==='grid'?' class="on"':''}><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button><button type="button" data-lm="list" aria-label="${t('Liste')}"${lmode==='list'?' class="on"':''}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></span>`;
+ $('flt').innerHTML=`<button class="chip sm${nAdv?'':' on'}" type="button" data-flt="Tous">${t('Tous')} · ${stock.length}</button>`+`<button type="button" class="chip sm fbtn${nAdv?' on':''}" data-fadv="1">${filterLabel(nAdv)}</button><span class="vt"><button type="button" data-lm="grid" aria-label="${t('Grille')}"${lmode==='grid'?' class="on"':''}><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button><button type="button" data-lm="list" aria-label="${t('Liste')}"${lmode==='list'?' class="on"':''}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>${app.hasComptes()?`<button type="button" data-lm="cpt" aria-label="${t('Ranger par compte')}" title="${t('Ranger par compte')}"${lmode==='cpt'?' class="on"':''}><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="4.5" height="16" rx="1.2"/><rect x="9.75" y="4" width="4.5" height="11" rx="1.2"/><rect x="16" y="4" width="4.5" height="13.5" rx="1.2"/></svg></button>`:''}</span>`;
  /* v93 : filtre rapide par compte, sous les filtres */
  {const r=app.cptQuickRow&&app.cptQuickRow('flt','flt_cpt',app.cptQuick(adv.stk==='none'?'':adv.stk,'kcf'));if(r)r.onclick=e=>{const b=e.target.closest('[data-kcf]');if(!b)return;adv.stk=b.dataset.kcf;advSave();app.lim=60;renderList()}}
  $('lst').className=lmode==='grid'?'grid':'';
@@ -68,6 +69,7 @@ function renderList(){
  /* ligne « N résultats » avec un bouton pour effacer la recherche */
  const srh=q?`<div class="hint srh" style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 4px"><span>${t(tot>1?'{n} résultats pour « {q} »':'{n} résultat pour « {q} »',{n:tot,q:esc($('q').value.trim())})}</span><button type="button" class="lnk" id="q_clr">${t('Effacer')}</button></div>`:'';
  const act=activeChips(Object.assign({},adv,{st:app.filt!=='Tous'?app.filt:''}),['st'].concat(ADVK),{st:v=>t(app.FLAB[v]||STAT[v]),cat:v=>tv(v),genre:v=>tv(v),taille:v=>t('Taille {s}',{s:v}),bac:v=>t('Bac {b}',{b:v}),age:v=>({30:t('Moins de 30 jours'),90:t('30 à 90 jours'),91:t('Plus de 90 jours')})[v],photo:v=>v==='sans'?t('Sans photo'):t('Avec photo'),stk:v=>v==='none'?t('Sans compte'):v==='*'?t('Tous les comptes'):((app.comptes().find(c=>c.id===v)||{}).n||v),grp:()=>t('Regroupé par compte')});
+ if(lmode==='cpt'&&app.hasComptes()&&app.stockBoardHTML){$('lst').className='sbd';$('lst').innerHTML=act+srh+app.stockBoardHTML(full);hydrate();return}
  $('lst').innerHTML=act+srh+(ps.length?ps.map((p,i)=>hd(i)+(p=>{if(lmode==='grid')return app.pieceTile(p,app.qSel===p.id);if(avail(p))return app.pieceRow(p,app.qSel===p.id);const a=age(p),pr=sold(p)?`<div class="p ${profit(p)>=0?'g':'b'}">${profit(p)>=0?'+':''}${eur(profit(p))}<small>${t('vendu {p}',{p:eur(p.pv)})}</small></div>`:`<div class="p">${isnum(p.achat)?eur(p.achat):''}<small>${avail(p)?dj(a):''}</small></div>`;
   return`<button type="button" class="li" data-id="${esc(p.id)}">${p.photo?phImg(p.photo,'th'):`<div class="th">${catSvg(p)}</div>`}<div class="m"><b>${esc(title(p))}${p.ex?'<span class="ex">'+t('exemple')+'</span>':''}</b><small>${esc([p.taille,tv(p.cat),tv(p.genre)].filter(Boolean).join(' · '))} ${tagOf(p)}</small></div>${pr}</button>`})(p)).join('')+(tot>app.lim?`<button type="button" class="btn sec" id="more">${t('Afficher plus ({n})',{n:tot-app.lim})}</button>`:''):'<div class="empty">'+t('Aucune pièce.')+'</div>');
  hydrate();
@@ -97,6 +99,7 @@ function iconKey(p){const c=app.nrm(p.cat),s=app.nrm(p.sub);
  if(/pantalon|jean|jogging/.test(c))return'pantalon';if(/short/.test(c))return'short';if(/maillot/.test(c))return'maillot';
  if(/robe|jupe/.test(c))return'robe';if(/pyjama/.test(s))return'tshirt';return'cintre'}
 export const catSvg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[iconKey(p)]}</svg>`;
+app.catSvg=catSvg;
 export const fmtP=v=>Number.isInteger(v)?v+' €':app.fN(v)+' €';
 
 $('flt').onclick=e=>{if(e.target.closest('[data-fadv]'))return openStockFilters();const m=e.target.closest('[data-lm]');if(m){lmode=m.dataset.lm;LSs('lmode',lmode);app.qSel=null;app.renderList();return}const b=e.target.closest('[data-flt]');if(b){app.filt=b.dataset.flt;if(app.filt==='Tous'){ADVK.concat('tri').forEach(k=>{adv[k]=''});advSave()}app.lim=60;app.renderList()}};

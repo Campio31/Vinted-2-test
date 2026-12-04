@@ -51,6 +51,11 @@ export function createScene(T, OC, host, cb) {
   let quality = 'high', envTex = null, pmrem = null; let shellG = null, piecesG = null, pinsG = null, labelsG = null, pinSprites = [], pieceList = [], pieceById = new Map(), townMeshes = [], itemGroups = new Map(), selBox = null, gridH = null, shellSig = '';
   const transit = new Map(), tasks = [], agents = [];
   let prevBoxes = new Map(), firstPlace = true;
+  /* v94 : étiquettes au survol, faisceau de recherche, caméra qui vole vers une pièce, « Vendu ! » qui s'envole */
+  const hoverOK = (() => { try { return matchMedia('(hover:hover)').matches; } catch (e) { return false; } })();
+  const calm = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+  let labelById = new Map(), hoverLabel = '', beamsG = null, beams = [], hotMeshes = [], fly = null;
+  const floatG = new T.Group(); const floaters = []; scene.add(floatG);
 
   /* ----- atlas de photos : une vignette par pièce (photo, ou couleur de catégorie avec le code) ----- */
   const atlas = document.createElement('canvas'); atlas.width = atlas.height = TILE * COLS; const actx = atlas.getContext('2d');
@@ -183,11 +188,13 @@ export function createScene(T, OC, host, cb) {
 
   /* ----- les colis ----- */
   const infoOf = id => cb.info(id) || {};
+  const hotMat = new T.MeshStandardMaterial({ color: 0xd23a3a, roughness: 0.7, emissive: 0xd23a3a, emissiveIntensity: 0.25 }); hotMat.userData.own = false;
   const makePiece = (b, at) => {
     const info = infoOf(b.id), idx = tileOf(b.id), sc = b.sc || 1, hang = b.hang, cc = catColor(info.cat);
     const gw = hang ? 0.34 : 0.5 * sc, gh = hang ? 0.74 : 0.45 * sc, gd = hang ? 0.05 : 0.6 * sc, geo = rgeo(gw, gh, gd, hang ? 0.012 : 0.035 * sc);
     if (idx >= 0) { faceUV(geo, 4, idx, gw, gh, false); if (hang) faceUV(geo, 5, idx, gw, gh, true); }
-    const side = b.dim ? std(0xdcdfe2) : std(cc), top = b.dim ? std(0xdcdfe2) : std(STAGE_COL[b.stage] || 0x888888), front = b.dim || idx < 0 ? std(b.dim ? 0xdcdfe2 : cc) : photoMat;
+    const ov = info.col != null ? info.col : null, hot = !b.dim && info.hot;
+    const side = b.dim ? std(0xdcdfe2) : hot ? hotMat : std(ov != null ? ov : cc), top = b.dim ? std(0xdcdfe2) : hot ? hotMat : std(ov != null ? ov : (STAGE_COL[b.stage] || 0x888888)), front = b.dim || idx < 0 ? std(b.dim ? 0xdcdfe2 : ov != null ? ov : cc) : photoMat;
     const mesh = new T.Mesh(geo, hang ? [side, side, side, side, front, front] : [side, side, top, side, front, side]);
     const p = at || b; mesh.position.set(p.x, hang ? p.y - 0.1 : p.y, p.z); mesh.rotation.y = p.rot || 0; mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.pieceId = b.id; mesh.userData.box = b;
     if (hang) { const hk = new T.Mesh(new T.BoxGeometry(0.3, 0.02, 0.02), std(0x9aa1a8)); hk.position.set(0, 0.4, 0); mesh.add(hk); }
@@ -200,12 +207,32 @@ export function createScene(T, OC, host, cb) {
     data.placed.boxes.forEach(b => { const tr = transit.get(b.id); if (tr && tr.state === 'carried') return; const m = makePiece(b, tr ? tr.from : null); piecesG.add(m); pieceList.push(m); pieceById.set(b.id, m); });
     if (pinsG) { scene.remove(pinsG); pinsG.traverse(o => { if (o.material && o.material.map) { o.material.map.dispose(); o.material.dispose(); } }); }
     if (labelsG) { scene.remove(labelsG); freeGeo(labelsG); } labelsG = new T.Group(); scene.add(labelsG); labels();
+    if (beamsG) { scene.remove(beamsG); beamsG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } beamsG = new T.Group(); scene.add(beamsG); beams = [];
+    if (data.beam) data.placed.boxes.filter(b => !b.dim).slice(0, 40).forEach(b => {
+      const m = new T.Mesh(new T.CylinderGeometry(0.16, 0.3, 7, 16, 1, true), beamMat); m.position.set(b.x, b.y + 3.8, b.z); m.renderOrder = 3; beamsG.add(m); beams.push(m);
+      const r = new T.Mesh(new T.RingGeometry(0.32, 0.46, 24), beamMat); r.rotation.x = -Math.PI / 2; r.position.set(b.x, b.y + 0.3, b.z); beamsG.add(r); beams.push(r);
+    });
+    hotMeshes = pieceList.filter(m => (Array.isArray(m.material) ? m.material : [m.material]).includes(hotMat));
     pinsG = new T.Group(); scene.add(pinsG); pinSprites = [];
     data.placed.pins.forEach(p => { const s = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(pinTexture(PIN_COL[p.kind] || PIN_COL.custom, p.text)), depthTest: false, fog: false })); s.center.set(0.5, 0); s.scale.set(1.0, 1.33, 1); s.position.set(p.x, p.y, p.z); s.renderOrder = 5; s.userData = p; pinsG.add(s); pinSprites.push(s); });
   };
+  const beamMat = new T.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.4, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending });
   const labels = () => {
-    data.plan.items.forEach(it => { const k = TYPES[it.type].kind, u = data.placed.usage[it.id]; if (k === 'decor' || !u) return; const nm = k === 'store' ? (it.bac === undefined ? (it.name || typeLabel(it.type)) : (it.bac || t('Sans bac'))) : (data.stageNames[it.stage] || it.name || typeLabel(it.type)); label(labelsG, nm, u.n + '/' + u.cap, it.x, (TYPES[it.type].h || 0.2) + 0.9, it.z, spans > 30 ? 3.2 : 2.2); });
+    labelById = new Map(); hoverLabel = '';
+    const sum = {}; data.placed.boxes.forEach(b => { const s = sum[b.where] || (sum[b.where] = { n: 0, v: 0 }); s.n++; s.v += +infoOf(b.id).val || 0; });
+    data.plan.items.forEach(it => { const k = TYPES[it.type].kind, u = data.placed.usage[it.id]; if (k === 'decor' || !u) return; const nm = k === 'store' ? (it.bac === undefined ? (it.name || typeLabel(it.type)) : (it.bac || t('Sans bac'))) : (data.stageNames[it.stage] || it.name || typeLabel(it.type)), s = sum[it.id] || { n: u.n, v: 0 };
+      const sub = cb.countLabel ? cb.countLabel(s.n, s.v) : u.n + '/' + u.cap, sp = label(labelsG, nm, sub, it.x, (TYPES[it.type].h || 0.2) + 0.9, it.z, spans > 30 ? 3.2 : 2.2);
+      if (hoverOK && !editing) sp.visible = false; labelById.set(it.id, sp); });
   };
+  /** Sur ordinateur, l'étiquette d'un meuble n'apparaît qu'au survol (du meuble ou d'une de ses pièces). */
+  const showLabel = id => { if (!hoverOK || editing || id === hoverLabel) return; const o = labelById.get(hoverLabel); if (o) o.visible = false; hoverLabel = id || ''; const n = labelById.get(hoverLabel); if (n) n.visible = true; };
+  /** La caméra glisse vers une pièce, puis on ouvre sa fiche. */
+  const flyTo = (x, y, z, done) => {
+    if (calm) { if (done) done(); return; }
+    const dir = cam.position.clone().sub(ctl.target), dist = Math.min(dir.length(), Math.max(4.5, spans * 0.25)); dir.normalize();
+    const tgt = new T.Vector3(x, y, z); fly = { t: 0, dur: 0.7, p0: cam.position.clone(), t0: ctl.target.clone(), p1: tgt.clone().add(dir.multiplyScalar(dist)), t1: tgt, done };
+  };
+  const pickBox = h => { const m = h.box && pieceById.get(h.box.id); if (m) flyTo(m.position.x, m.position.y, m.position.z, () => cb.onPick(h)); else cb.onPick(h); };
 
   /* ----- les personnages ----- */
   const person = (role, idx) => {
@@ -334,7 +361,7 @@ export function createScene(T, OC, host, cb) {
     tip.style.display = 'block'; placeTip(id);
   };
   const hideTip = () => { tip.style.display = 'none'; tipId = ''; };
-  tip.addEventListener('pointerdown', e => e.stopPropagation()); tip.addEventListener('click', e => { if (e.target.closest('[data-tipopen]') && tipId) { const id = tipId; hideTip(); cb.onPick({ box: { id } }); } });
+  tip.addEventListener('pointerdown', e => e.stopPropagation()); tip.addEventListener('click', e => { if (e.target.closest('[data-tipopen]') && tipId) { const id = tipId; hideTip(); pickBox({ box: { id } }); } });
 
   /* ----- choisir, glisser ----- */
   const setRay = ev => { const r = dom.getBoundingClientRect(); ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam); };
@@ -368,7 +395,7 @@ export function createScene(T, OC, host, cb) {
       return;
     }
     if (!down) {
-      if (ev.pointerType === 'mouse' && mode === 'wh' && !editing && ev.timeStamp - lastMove > 60) { lastMove = ev.timeStamp; const h = pick(ev); dom.style.cursor = h ? 'pointer' : 'default'; if (h && h.box) { if (tipId !== h.box.id) showTip(h.box.id, false); } else if (tipId && !tip.matches(':hover')) hideTip(); }
+      if (ev.pointerType === 'mouse' && mode === 'wh' && !editing && ev.timeStamp - lastMove > 60) { lastMove = ev.timeStamp; const h = pick(ev); dom.style.cursor = h ? 'pointer' : 'default'; if (h && h.box) { if (tipId !== h.box.id) showTip(h.box.id, false); showLabel(h.box.where || ''); } else { if (tipId && !tip.matches(':hover')) hideTip(); showLabel(h ? '' : pickItem(ev)); } }
       return;
     }
     if (Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 6) { down.moved = true; if (!drag && down.box && ev.pointerType === 'mouse') startDrag(); else if (!drag) clearTimeout(timer); }
@@ -381,7 +408,8 @@ export function createScene(T, OC, host, cb) {
     if (g) { setRay(ev); if (ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -0.6), hit)) { const t = dropOn(hit.x, hit.z); if (t) cb.onDrop(g.id, t); } return; }
     if (editing || d.moved) return;
     const h = pick(ev); if (!h) { hideTip(); return; }
-    if (h.box && d.type !== 'mouse') { if (tipId === h.box.id) { hideTip(); return cb.onPick(h); } return showTip(h.box.id, true); }
+    if (h.box && d.type !== 'mouse') { if (tipId === h.box.id) { hideTip(); return pickBox(h); } return showTip(h.box.id, true); }
+    if (h.box) return pickBox(h);
     cb.onPick(h);
   });
   dom.addEventListener('pointercancel', reset); dom.addEventListener('contextmenu', e => e.preventDefault());
@@ -398,6 +426,10 @@ export function createScene(T, OC, host, cb) {
     if (mode === 'wh' && data) agents.forEach((a, i) => stepAgent(a, i, dt));
     if (dirty && ts - upd > 250) { atex.needsUpdate = true; dirty = false; upd = ts; }
     if (tipId) placeTip(tipId);
+    if (fly) { fly.t += dt; const k = Math.min(1, fly.t / fly.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; cam.position.lerpVectors(fly.p0, fly.p1, e); ctl.target.lerpVectors(fly.t0, fly.t1, e); if (k >= 1) { const f = fly; fly = null; if (f.done) f.done(); } }
+    if (beams.length) beamMat.opacity = 0.28 + 0.16 * Math.sin(ts / 260);
+    if (hotMeshes.length) hotMat.emissiveIntensity = 0.2 + 0.25 * (0.5 + 0.5 * Math.sin(ts / 380));
+    for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.t += dt; f.s.position.y = f.y + f.t * 0.7; f.s.material.opacity = Math.max(0, 1 - f.t / 2.6); if (f.t > 2.6) { floatG.remove(f.s); f.s.material.map.dispose(); f.s.material.dispose(); floaters.splice(i, 1); } }
     ctl.update(); renderer.render(scene, cam);
   };
   requestAnimationFrame(loop);
@@ -411,12 +443,16 @@ export function createScene(T, OC, host, cb) {
       /* mouvements : on ne fait marcher quelqu'un que pour un vrai changement d'étape (pas quand on déplace un meuble) */
       const moves = d.quiet || firstPlace || rebuild ? [] : diffMoves(prevBoxes, d.placed.boxes);
       prevBoxes = new Map(d.placed.boxes.map(b => [b.id, b])); firstPlace = false;
+      moves.filter(m => m.to && m.to.stage === 'envoyer' && m.from && ['brouillon', 'ligne', 'offre'].includes(m.from.stage)).slice(0, 6).forEach(m => {
+        const i = infoOf(m.id), s = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(labelTexture(cb.soldLabel || 'Vendu !', i.price || '')), depthTest: false, transparent: true, fog: false }));
+        s.scale.set(2.6, 0.78, 1); s.position.set(m.to.x, (m.to.y || 0) + 1.6, m.to.z); s.renderOrder = 6; floatG.add(s); floaters.push({ s, y: s.position.y, t: 0 });
+      });
       moves.slice(0, 14).forEach(m => { if (transit.has(m.id)) return; const t = { id: m.id, from: m.from, to: m.to, role: '', state: 'pending' }; t.role = roleOfTask(t); transit.set(m.id, t); tasks.push(t); });
       rebuildPieces(); if (rebuild) { agents.forEach(a => { a.w.path = []; if (a.carry) { a.g.remove(a.carry); a.carry = null; } a.task = null; a.state = 'idle'; }); tasks.length = 0; transit.clear(); if (editing) gridOn(); outline(); }
       if (framed !== 'wh|' + d.tpl.place) { frame(d.tpl.bounds); framed = 'wh|' + d.tpl.place; }
     },
     setTown(d) { mode = 'town'; town = d; agents.forEach(a => { a.g.visible = false; }); if (labelsG) { scene.remove(labelsG); freeGeo(labelsG); labelsG = null; } hideTip(); buildTown(); if (framed !== 'town') { frame(d.bounds); framed = 'town'; } },
-    setEdit(on) { editing = !!on; if (!on) selected = ''; gridOn(); outline(); },
+    setEdit(on) { editing = !!on; if (!on) selected = ''; gridOn(); outline(); if (data) rebuildPieces(); },
     select(id) { selected = id; outline(); },
     setQuality(q) {
       quality = q === 'low' ? 'low' : 'high'; const hi = quality === 'high';
