@@ -75,9 +75,9 @@ export function createScene(T, OC, host, cb) {
   const pump = () => { while (loading < 4 && photoQ.length) { const id = photoQ.shift(); loading++; Promise.resolve(cb.photoFor ? cb.photoFor(id) : null).then(img => { if (img) { const i = tiles.get(id); if (i != null) drawTile(i, id, img); } }).catch(() => {}).finally(() => { loading--; pump(); }); } };
   const wantPhoto = id => { if (photoDone.has(id)) return; photoDone.add(id); photoQ.push(id); pump(); };
   const faceUV = (geo, face, idx, w, h, mirror) => {
-    const uv = geo.attributes.uv, pos = geo.attributes.position, g = geo.groups[face], ix = geo.index; if (!g || !ix) return;
+    const uv = geo.attributes.uv, pos = geo.attributes.position, g = geo.groups[face], ix = geo.index; if (!g) return; /* les colis arrondis (RoundedBoxGeometry) n'ont pas d'index */
     const u0 = (idx % COLS) / COLS, v0 = 1 - (Math.floor(idx / COLS) + 1) / COLS, seen = new Set();
-    for (let i = g.start; i < g.start + g.count; i++) { const v = ix.getX(i); if (seen.has(v)) continue; seen.add(v); let u = pos.getX(v) / w + 0.5; if (mirror) u = 1 - u; uv.setXY(v, u0 + Math.max(0, Math.min(1, u)) / COLS, v0 + Math.max(0, Math.min(1, pos.getY(v) / h + 0.5)) / COLS); }
+    for (let i = g.start; i < g.start + g.count; i++) { const v = ix ? ix.getX(i) : i; if (seen.has(v)) continue; seen.add(v); let u = pos.getX(v) / w + 0.5; if (mirror) u = 1 - u; uv.setXY(v, u0 + Math.max(0, Math.min(1, u)) / COLS, v0 + Math.max(0, Math.min(1, pos.getY(v) / h + 0.5)) / COLS); }
     uv.needsUpdate = true;
   };
 

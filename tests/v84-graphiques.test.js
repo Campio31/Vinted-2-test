@@ -22,7 +22,7 @@ describe('v84 : pastilles, qualité des achats, Finance', () => {
   });
   it('qualité des achats : une barre par mois d\'achat, avec une légende claire', () => {
     const c = card('cohorte'); expect(c.closest('.bgrid.bt-s')).toBeTruthy();
-    expect(c.querySelectorAll('.qrow .qb').length).toBeGreaterThan(0);
+    expect(c.querySelectorAll('.cqr .qb').length).toBeGreaterThan(0);
     expect(c.querySelectorAll('.qlg span')).toHaveLength(5);
   });
   it('Finance : « Par plateforme » avant « Bénéfice cumulé du mois » ; 4 barres par mois dans « Ce qu\'il te reste vraiment »', () => {

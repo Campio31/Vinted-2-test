@@ -3250,3 +3250,8 @@ K('Plus de 60 jours : stock qui dort','Over 60 days: sleeping stock','Oltre 60 g
 K('Vendu !','Sold!','Venduto!','¡Vendido!','Verkauft!');
 K('{n} pièces · {v}','{n} items · {v}','{n} articoli · {v}','{n} prendas · {v}','{n} Artikel · {v}');
 K('{n} pièces','{n} items','{n} articoli','{n} prendas','{n} Artikel');
+K('Niveau {n}','Level {n}','Livello {n}','Nivel {n}','Level {n}');
+K('jour de série','day streak','giorno di serie','día de racha','Tag Serie');
+K('record','best','record','récord','Rekord');
+K('défis réussis','challenges done','sfide riuscite','retos logrados','Challenges geschafft');
+K('Comment gagner des points ?','How do I earn points?','Come guadagnare punti?','¿Cómo ganar puntos?','Wie sammle ich Punkte?');

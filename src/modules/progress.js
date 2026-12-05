@@ -66,16 +66,21 @@ function ringHTML(L, xp) {
 function weekHTML() {
   const t0 = today(), mon = addDays(t0, -((new Date(t0 + 'T12:00:00').getDay() + 6) % 7)), pub = new Set(app.P.filter(p => !p.ex && ok(p.pub)).map(p => p.pub)), W = WDAYS();
   return `<div class="wkc">${W.map((w, i) => { const d = addDays(mon, i), on = pub.has(d), cls = on ? 'on' : d === t0 ? 'now' : d > t0 ? 'fut' : 'off';
-    return `<span class="${cls}" title="${esc(d)}"><small>${esc(w)}</small><i>${on ? FLAME : ''}</i></span>`; }).join('')}</div>`;
+    return `<span class="w-${cls}" title="${esc(d)}"><small>${esc(w)}</small><i>${on ? FLAME : ''}</i></span>`; }).join('')}</div>`;
 }
+const STAR = sv('<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>');
+/* v95 : un seul bloc en haut — niveau, trois chiffres clés, la semaine */
 function nowBody() {
   const x = xpData(), L = levelOf(x.xp), st = streakInfo(), m = today().slice(0, 7);
-  const lvl = `<div class="gcard lvh">${ringHTML(L, x.xp)}<div class="lvt"><span class="l">${t('Niveau')}</span><b class="cd">${t(L.cur.n)}</b><div class="gl2">${L.next ? t('Encore {n} points pour devenir {l}.', { n: L.left, l: t(L.next.n) }) : t('Niveau maximum atteint.')}</div><div class="gl2">${t('Publier une pièce 1 point · vendre 3 · préparer un colis 1 · réussir un défi 5')}</div></div></div>`;
-  const ser = `<div class="gcard srh${st.n ? ' hot' : ''}"><div class="srt"><span class="flm big${st.n ? ' on' : ''}">${FLAME}</span><div><b class="cd">${st.n}<small> ${t(st.n > 1 ? 'jours' : 'jour')}</small></b><span class="l">${t('Série de publication')} · ${t('record {n} j', { n: st.best })}</span></div></div>${weekHTML()}
-   <div class="gl2">${t(st.today ? 'Tu as déjà publié aujourd\'hui.' : st.pending ? 'Hier était ton jour de repos : publie aujourd\'hui pour continuer.' : st.n ? 'Publie aujourd\'hui pour garder ta série.' : 'Publie une pièce aujourd\'hui pour lancer une série.')} ${t('Un jour de repos par semaine est permis sans casser la série.')}${st.n ? ' ' + t(st.restLeft ? 'Ton jour de repos de cette semaine est encore disponible.' : 'Ton jour de repos de cette semaine est utilisé.') : ''}</div></div>`;
-  const W = defisOf('week'), M = defisOf('month'), packs = packsLeft();
+  const W = defisOf('week'), M = defisOf('month'), packs = packsLeft(), all = [...W, ...M], got = all.filter(defiDone).length;
+  const tile = (cls, ico, n, lab) => `<div class="dst${cls}">${ico}<b>${n}</b><small>${lab}</small></div>`;
+  const hero = `<div class="gcard dhero"><div class="dhl">${ringHTML(L, x.xp)}<div class="dht"><span class="dhk">${t('Niveau {n}', { n: L.i + 1 })}</span><b class="dhn">${t(L.cur.n)}</b>
+     <div class="dhb"><i style="width:${(L.pct * 100).toFixed(1)}%"></i></div><div class="dhm">${L.next ? t('Encore {n} points pour devenir {l}.', { n: L.left, l: t(L.next.n) }) : t('Niveau maximum atteint.')}</div></div></div>
+   <div class="dhs">${tile(st.n ? ' hot' : '', `<span class="flm${st.n ? ' on' : ''}">${FLAME}</span>`, st.n, t(st.n > 1 ? 'jours de série' : 'jour de série'))}${tile('', `<span class="dsi">${STAR}</span>`, esc(t('{n} j', { n: st.best })), t('record'))}${tile('', `<span class="dsi">${CHECK}</span>`, got + '<span> / ' + all.length + '</span>', t('défis réussis'))}</div>
+   <div class="dwk">${weekHTML()}<p class="dhx">${t(st.today ? 'Tu as déjà publié aujourd\'hui.' : st.pending ? 'Hier était ton jour de repos : publie aujourd\'hui pour continuer.' : st.n ? 'Publie aujourd\'hui pour garder ta série.' : 'Publie une pièce aujourd\'hui pour lancer une série.')} ${t('Un jour de repos par semaine est permis sans casser la série.')}${st.n ? ' ' + t(st.restLeft ? 'Ton jour de repos de cette semaine est encore disponible.' : 'Ton jour de repos de cette semaine est utilisé.') : ''}</p></div>
+   <details class="dhr"><summary>${t('Comment gagner des points ?')}</summary><p>${t('Publier une pièce 1 point · vendre 3 · préparer un colis 1 · réussir un défi 5')}</p></details></div>`;
   const sec = (h, sub, L) => `<h3 class="dsec">${h}<small>${L.filter(defiDone).length} / ${L.length}</small></h3><p class="sub" style="margin:0 0 8px">${sub}</p>${L.length ? `<div class="dfg">${L.map(defiCard).join('')}</div>` : `<div class="card empty">${t('Tes défis arrivent dans un instant.')}</div>`}`;
-  return lvl + ser + (packs ? `<button type="button" class="btn mint pkb" data-ptab="cartes">${GIFT}${t('{n} pack à ouvrir', { n: packs })}</button>` : '')
+  return hero + (packs ? `<button type="button" class="btn mint pkb" data-ptab="cartes">${GIFT}${t('{n} pack à ouvrir', { n: packs })}</button>` : '')
     + sec(t('Cette semaine'), t('1 défi commun et 2 pour toi. Chaque défi réussi offre un pack de cartes.'), W)
     + sec(t('Ce mois-ci'), MOIS[+m.slice(5) - 1] + ' ' + m.slice(0, 4) + ' · ' + t('3 défis communs et 3 pour toi. Un défi du mois offre un pack premium.'), M);
 }
