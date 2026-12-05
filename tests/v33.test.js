@@ -127,7 +127,7 @@ describe('Réglages : Confort et Aide ne sont plus des outils', () => {
     for (const x of ['aide', 'confort', 'seuil', 'fourn']) expect(k, x).not.toContain(x);
     localStorage.removeItem('setOpen');
     nav.go('set'); app.renderSet(); await tick(30);
-    expect($('cfc').classList.contains('shut')).toBe(true);
+    expect($('affc').classList.contains('shut')).toBe(true); expect($('affc').contains($('cfc'))).toBe(true);
     expect($('hlp').classList.contains('shut')).toBe(true);
     expect($('cc_o')).toBeTruthy();
     expect($('hlp').querySelector('[data-tool="aide"]')).toBeTruthy();

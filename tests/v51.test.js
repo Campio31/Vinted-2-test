@@ -82,7 +82,7 @@ describe('v51 : tutoriel', () => {
   it('chapitres dans Outils, détail et visite guidée reprenable', async () => {
     /* depuis la v70, le tutoriel est dans les Réglages (carte Configuration), plus dans la liste des outils */
     expect(app.toolsView().list.some(x => x.k === 'tuto')).toBe(false);
-    app.renderHelp(); expect($('otc').querySelector('[data-tool="tuto"]')).not.toBeNull();
+    app.renderHelp(); expect($('tutc').querySelector('[data-tool="tuto"]')).not.toBeNull();
     localStorage.removeItem('tourPos'); localStorage.removeItem('tourDone');
     await app.openTool('tuto'); await tick(10);
     const ch = [...$('shc').querySelectorAll('[data-tc]')].map(b => b.dataset.tc);

@@ -54,29 +54,29 @@
    <div id="dsh"></div>
   </section>
   <section id="v-set" class="view">
-   <h2 class="shd">Compte</h2>
-   <div class="card" id="sy"></div>
-   <div class="card" id="acc"></div>
-   <h2 class="shd">Préférences</h2>
-   <div class="card" id="lgc"></div>
-   <div class="card" id="thc"></div>
-   <div class="card" id="cfgc"></div>
+   <div class="sset"><input type="search" id="setq" placeholder="Chercher un réglage : SIRET, emballage, langue…" aria-label="Chercher un réglage" autocomplete="off"></div>
+   <p class="hint" id="setq0" hidden>Aucun réglage ne correspond.</p>
+   <h2 class="shd">Mon compte</h2>
+   <div class="card sgrp" id="moncpt"><div class="sblk" id="sy"></div><div class="sblk" id="acc"></div></div>
+   <h2 class="shd">Mon activité</h2>
    <div class="card" id="cptc"></div>
+   <div class="card" id="cfgc"></div>
+   <div class="card" id="objc"></div>
+   <h2 class="shd">Impôts et factures</h2>
+   <div class="card" id="fiscc"></div>
+   <div class="card" id="factc"></div>
+   <h2 class="shd">Alertes et rappels</h2>
    <div class="card" id="rlc"></div>
-   <div class="card" id="cfc"></div>
-   <div class="card" id="otc"></div>
-   <h2 class="shd">Mes données</h2>
-   <div class="card" id="bkc"></div>
-   <div class="card" id="trc">
-    <h3>Corbeille</h3>
-    <p class="sub">Récupère une pièce supprimée par erreur (30 jours)</p>
-    <div class="acts"><button class="btn sec" data-tool="trash" type="button">Ouvrir la corbeille</button></div>
-   </div>
+   <div class="card" id="rapc"></div>
+   <h2 class="shd">Affichage</h2>
+   <div class="card sgrp" id="affc"><h3>Langue, apparence et confort</h3><div class="sblk" id="lgc"></div><div class="sblk" id="thc"></div><div class="sblk" id="cfc"></div></div>
    <div class="card" id="inst" hidden>
     <h3>Installer l'application</h3>
     <p class="sub" id="insth">Ajoute l'appli à ton écran d'accueil ou à ton bureau pour l'ouvrir comme une application, même sans connexion.</p>
     <div class="acts"><button class="btn" id="instb" type="button">Installer</button></div>
    </div>
+   <h2 class="shd">Mes données</h2>
+   <div class="card" id="bkc"></div>
    <div class="card xic" id="xic">
     <h3>Exporter et importer</h3>
     <p class="sub">Emporte tes données ou reprends-les depuis un fichier.</p>
@@ -95,8 +95,15 @@
      </details>
      <div class="hint" id="is"></div>
     </div>
-   </div>   <h2 class="shd">Aide et informations</h2>
+   </div>
+   <div class="card" id="trc">
+    <h3>Corbeille</h3>
+    <p class="sub">Récupère une pièce supprimée par erreur (30 jours)</p>
+    <div class="acts"><button class="btn sec" data-tool="trash" type="button">Ouvrir la corbeille</button></div>
+   </div>
+   <h2 class="shd">Aide et informations</h2>
    <div class="card" id="hlp"></div>
+   <div class="card" id="tutc"></div>
    <div class="card" id="abo"></div>
   </section>
  </main>

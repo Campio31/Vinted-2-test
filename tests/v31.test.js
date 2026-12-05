@@ -81,7 +81,7 @@ describe('Réglages : cartes repliées, objectifs et export fusionnés', () => {
   it('tout est replié sauf le compte, et un titre déplie la carte', async () => {
     localStorage.removeItem('setOpen');
     nav.go('set'); app.renderSet(); await tick(30);
-    for (const id of ['lgc', 'thc', 'cfgc', 'cptc', 'bkc', 'xic', 'abo']) expect($(id).classList.contains('shut'), id).toBe(true);
+    for (const id of ['affc', 'cfgc', 'objc', 'cptc', 'bkc', 'xic', 'abo']) expect($(id).classList.contains('shut'), id).toBe(true);
     expect($('acc').classList.contains('shut')).toBe(false);
     expect($('sy').classList.contains('shut')).toBe(false);
     $('cfgc').querySelector('h3').click();
@@ -99,7 +99,7 @@ describe('Réglages : cartes repliées, objectifs et export fusionnés', () => {
   it('Objectifs et coûts : six blocs, mêmes champs, frais d\'exemple', () => {
     app.setCfg({ emb: 0.5, port: 0, comV: 10, pf1: '', pf2: '' });
     nav.go('set'); app.renderSet();
-    expect($('cfgc').querySelectorAll('.cg').length).toBe(6);
+    expect($('cfgc').querySelectorAll('.cg').length).toBe(5); expect($('objc').querySelectorAll('.cg').length).toBe(1);
     for (const id of ['c_goal', 'c_goalY', 'c_emb', 'c_port', 'c_pf1', 'c_pf2', 'c_comV', 'c_comT', 'c_roi', 'c_minM']) expect($(id), id).toBeTruthy();
     expect($('cfgc').querySelector('.cprev').textContent).toMatch(/20/);
   });

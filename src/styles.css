@@ -699,3 +699,10 @@ body.onehand .sh .x{width:48px;height:48px}
 .dhr{margin-top:12px;font-size:13px}.dhr summary{cursor:pointer;opacity:.8;font-weight:600;list-style-position:inside}.dhr p{margin:6px 0 0;opacity:.75}
 @media(max-width:480px){.dhl{gap:14px}.dhl .lvr{width:80px;height:80px}.dhn{font-size:24px}.dst{padding:10px}.dst>b{font-size:20px}}
 @media(prefers-reduced-motion:reduce){.dst.hot .flm{animation:none}}
+/* v97 */
+/* Réglages : recherche, cartes qui en réunissent plusieurs, pastille « à compléter » */
+.sset{position:sticky;top:0;z-index:3;padding:4px 0 8px;background:var(--bg)}.sset input{width:100%;min-height:46px;border-radius:14px;padding:0 14px;font-size:15px}
+#v-set .sqh{display:none!important}
+.sgrp>.sblk>h3{font-size:15px;margin:0 0 4px}.sgrp>.sblk+.sblk{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}.sgrp>h3+.sblk{margin-top:6px}
+.card.cs.shut.sgrp>.sblk{display:none}
+.stodo{display:inline-block;margin-left:8px;vertical-align:middle;font-size:12px;font-weight:700;color:#9A4A12;background:#FBE3D2;border-radius:999px;padding:2px 8px}

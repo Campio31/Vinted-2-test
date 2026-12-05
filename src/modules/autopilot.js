@@ -141,7 +141,7 @@ export function setRule(id, patch) { const o = Object.assign({}, app.cfg.rules),
 /* ---- carte « Règles de Syno » dans Réglages ---- */
 function renderRules() {
   const c = $('rlc'); if (!c || c.contains(document.activeElement)) return;
-  c.innerHTML = `<h3>${t('Règles de Syno')}</h3><p class="sub">${t('Des règles prêtes à activer. Elles proposent des tâches dans les cartes « À faire », jamais d\'action sans ta validation. Évaluées à l\'ouverture de l\'appli.')}</p>`
+  c.innerHTML = `<h3>${t('Alertes automatiques')}</h3><p class="sub">${t('Des règles prêtes à activer. Elles proposent des tâches dans les cartes « À faire », jamais d\'action sans ta validation. Évaluées à l\'ouverture de l\'appli.')}</p>`
     + RULES.map(r => `<div class="rur"><label class="chk cfr"><input type="checkbox" data-ru="${r.id}"${ruleOn(r.id) ? ' checked' : ''}><span><b>${t(r.name)}</b><small>${t(r.d)}</small></span></label>${r.param ? `<div class="cfld rup"><label class="l" for="rp_${r.id}">${r.id === 'dormant' ? t('À partir de') : t('Au-delà de')}</label><span class="uin"><input type="text" inputmode="numeric" id="rp_${r.id}" data-rp="${r.id}" value="${ruleParam(r.id)}"><i aria-hidden="true">${t(r.param.u)}</i></span></div>` : ''}</div>`).join('');
 }
 app.renderRules = renderRules;

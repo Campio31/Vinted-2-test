@@ -12,10 +12,13 @@ afterEach(() => { $('sheet').hidden = true; });
 describe('v70 : outils rangés', () => {
   it('Tutoriel, indicateurs et rappels sont dans les Réglages ; outils retirés absents', async () => {
     const L = app.toolsView().list.map(x => x.k);
-    for (const k of ['tuto', 'setup', 'rappels', 'liveco', 'journee', 'recep', 'cloture']) expect(L).not.toContain(k);
+    for (const k of ['tuto', 'rappels', 'liveco', 'journee', 'recep', 'cloture']) expect(L).not.toContain(k);
     nav.go('set'); await tick(20);
-    expect([...$('otc').querySelectorAll('[data-tool]')].map(b => b.dataset.tool)).toEqual(['tuto', 'setup', 'rappels']);
-    $('otc').querySelector('[data-tool="setup"]').click(); await tick(10);
+    /* v97 : le tutoriel est dans « Aide », les rappels dans « Alertes et rappels », les indicateurs dans la barre du Bilan */
+    expect($('tutc').querySelector('[data-tool="tuto"]')).not.toBeNull();
+    expect($('rapc').querySelector('[data-tool="rappels"]')).not.toBeNull();
+    nav.go('dash'); await tick(10);
+    $('v-dash').querySelector('.tstrip [data-tool="setup"]').click(); await tick(10);
     expect($('sheet').hidden).toBe(false);
   });
   it('v72 : le bilan des lives s\'ouvre depuis la barre du Bilan', async () => {

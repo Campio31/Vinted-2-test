@@ -140,10 +140,10 @@ describe('config.js frais au chargement (service worker)', () => {
 });
 
 describe('Réglages : sections, à propos, légal', () => {
-  it('4 sections, sans texte de développeur', () => {
+  it('7 sections, sans texte de développeur', () => {
     nav.go('set');
     const t = [...document.querySelectorAll('#v-set .shd')].map(h => h.textContent.trim());
-    expect(t).toEqual(['Compte', 'Préférences', 'Mes données', 'Aide et informations'].map(x => window.t(x)));
+    expect(t).toEqual(['Mon compte', 'Mon activité', 'Impôts et factures', 'Alertes et rappels', 'Affichage', 'Mes données', 'Aide et informations'].map(x => window.t(x)));
     expect($('sy').textContent).not.toMatch(/config\.js|SYNCHRONISATION|\.md/);
   });
   it('À propos : version, contact, pages légales', () => {

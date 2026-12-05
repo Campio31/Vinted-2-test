@@ -11,10 +11,10 @@ import { TITLES } from './nav.js';
 export const GROUPS = {
   list: ['qr', 'vintage', 'fiches'],
   sales: ['live', 'colis', 'buyers'],
-  dash: ['rapport', 'wrapped', 'trophees', 'lives'],
+  dash: ['rapport', 'wrapped', 'trophees', 'lives', 'setup'],
   tools: ['vinted', 'tiktok'],
 };
-export const IN_SETTINGS = ['tuto', 'setup', 'rappels'];
+export const IN_SETTINGS = ['tuto', 'rappels'];
 const HOSTS = { list: 'v-list', sales: 'v-sales', dash: 'v-dash' };
 
 /* « Bilan des lives » n'était pas dans la liste des outils (il s'ouvrait depuis le Bilan) ; « Live » devient « Vendre en direct ». */
@@ -61,10 +61,12 @@ app.renderTools = () => {
 };
 
 /* ---- Réglages : carte « Configuration » (v74 : plus de choix mode simple ou avancé, le Bilan complet s'affiche toujours) ---- */
+/* v97 : la carte « Configuration » est éclatée : rappels dans « Alertes et rappels », tutoriel dans « Aide », indicateurs dans le Bilan */
+const toolBtn = x => `<button type="button" class="tool" data-tool="${x.k}"><span class="tic">${x.i}</span><span class="tx"><b>${t(x.t)}</b><small>${t(x.d)}</small></span></button>`;
 function renderConfig() {
-  const c = $('otc'); if (!c) return;
-  c.innerHTML = `<h3>${t('Configuration')}</h3><p class="sub">${t('Tutoriel, indicateurs du Bilan et rappels.')}</p>
-   <div class="tools">${IN_SETTINGS.map(find).filter(Boolean).map(x => `<button type="button" class="tool" data-tool="${x.k}"><span class="tic">${x.i}</span><span class="tx"><b>${t(x.t)}</b><small>${t(x.d)}</small></span></button>`).join('')}</div>
+  const r = $('rapc'), tu = $('tutc');
+  if (r) r.innerHTML = `<h3>${t('Rappels et notifications')}</h3><p class="sub">${t('Colis à déposer, live prévu, temps forts')}</p><div class="tools">${[find('rappels')].filter(Boolean).map(toolBtn).join('')}</div>`;
+  if (tu) tu.innerHTML = `<h3>${t('Tutoriel')}</h3><p class="sub">${t('Découvre chaque écran et chaque outil, reprends quand tu veux')}</p><div class="tools">${[find('tuto')].filter(Boolean).map(toolBtn).join('')}</div>
    <div style="margin:12px 0 0"><button type="button" class="lnk" data-owel="1">${t('Revoir l\'accueil')}</button></div>`;
 }
 const help0 = app.renderHelp;

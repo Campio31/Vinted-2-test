@@ -15,18 +15,20 @@ const IC = {
 };
 const eurS = v => String(Math.round(v * 100) / 100).replace('.', app.DS);
 export function renderCfg() {
-  const c = $('cfgc'); if (!c || c.contains(document.activeElement)) return;
+  const c = $('cfgc'), o = $('objc'); if (!c || c.contains(document.activeElement) || (o && o.contains(document.activeElement))) return;
   const f = (id, l, v, u) => `<div class="cfld"><label class="l" for="${id}">${t(l)}</label><span class="uin"><input type="text" inputmode="decimal" id="${id}" value="${esc(String(v).replace('.', app.DS))}"${u === '€' ? ' placeholder="0"' : ''}><i aria-hidden="true">${u}</i></span></div>`;
   const grp = (ic, h, s, body) => `<section class="cg"><header><span class="cgi">${IC[ic]}</span><div><b>${t(h)}</b><small>${t(s)}</small></div></header>${body}</section>`;
   const modes = [['net', 'Bénéfice net'], ['ca', 'Chiffre d\'affaires'], ['both', 'Les deux']];
   const kinds = goalKinds();
   const pf = i => String(app.cfg['pf' + i] || '').trim() || t('Plateforme {n}', { n: i });
   const ex = 20, prev = i => app.defFrais(ex, i === 1 ? 'Vinted' : 'TikTok Live');
-  c.innerHTML = `<h3>${t('Objectifs et coûts')}</h3><p class="sub">${t('Servent à l\'objectif mensuel, au calcul de marge et aux frais préremplis. Synchronisés entre tes appareils.')}</p>`
+  /* v97 : les objectifs ont leur propre carte (Réglages › Mon activité) */
+  if (o) o.innerHTML = `<h3>${t('Objectifs')}</h3><p class="sub">${t('Ce que tu veux gagner, pour savoir si tu es en avance')}</p>`
     + grp('goal', 'Objectifs', 'Ce que tu veux gagner, pour savoir si tu es en avance',
       `<div class="seg" role="group" aria-label="${esc(t('Objectif à suivre'))}">${modes.map(([k, l]) => `<button type="button" class="${app.cfg.goalMode === k ? 'on' : ''}" data-gm="${k}">${t(l)}</button>`).join('')}</div>`
       + kinds.map(k => `<div class="grow"><b>${t(k === 'net' ? 'Bénéfice net' : 'Chiffre d\'affaires')}</b><div class="row2">${f(k === 'net' ? 'c_goal' : 'c_goalCA', 'Par mois', app.cfg[GKEY[k].m] || '', '€')}${f(k === 'net' ? 'c_goalY' : 'c_goalYCA', 'Par an', app.cfg[GKEY[k].y] || '', '€')}</div></div>`).join('')
-      + `<div class="hint">${t('Laisse un champ vide pour ne pas fixer d\'objectif.')}</div>`)
+      + `<div class="hint">${t('Laisse un champ vide pour ne pas fixer d\'objectif.')}</div>`).replace('<header>', '<header hidden>');
+  c.innerHTML = `<h3>${t('Frais et coûts')}</h3><p class="sub">${t('Servent au calcul de marge et aux frais préremplis. Synchronisés entre tes appareils.')}</p>`
     + grp('box', 'Frais par colis', 'Ajoutés aux frais de chaque vente',
       `<div class="row2">${f('c_emb', 'Emballage par colis (€)', app.cfg.emb, '€')}${f('c_port', 'Envoi à ta charge (€)', app.cfg.port, '€')}</div>`)
     + grp('box', 'Frais de port réels', 'Un barème par transporteur et par poids (estimations de départ, à vérifier)',
@@ -45,8 +47,8 @@ export function renderCfg() {
     + grp('ok', 'Feu vert des pièces', 'À partir de quand une pièce est jugée rentable',
       `<div class="row2">${f('c_roi', 'ROI minimum pour le vert (%)', app.cfg.roi, '%')}${f('c_minM', 'Marge minimum pour le vert (€)', app.cfg.minM, '€')}</div>`);
 }
-$('cfgc').addEventListener('click', e => { const sc = e.target.closest('[data-shc]'); if (sc) { app.setCfg({ shipCar: sc.dataset.shc }); document.activeElement.blur(); renderCfg(); app.renderAll(); return; } const b = e.target.closest('[data-gm]'); if (!b) return; app.setCfg({ goalMode: b.dataset.gm }); document.activeElement.blur(); renderCfg(); app.renderAll(); });
-$('cfgc').addEventListener('change', e => {
+['cfgc', 'objc'].forEach(id => $(id) && $(id).addEventListener('click', e => { const sc = e.target.closest('[data-shc]'); if (sc) { app.setCfg({ shipCar: sc.dataset.shc }); document.activeElement.blur(); renderCfg(); app.renderAll(); return; } const b = e.target.closest('[data-gm]'); if (!b) return; app.setCfg({ goalMode: b.dataset.gm }); document.activeElement.blur(); renderCfg(); app.renderAll(); }));
+const onCfgChange = e => {
   if (e.target.id === 'c_shipOn' || e.target.id === 'c_dropOn') { app.setCfg({ [e.target.id.slice(2)]: e.target.checked }); app.toast(t('Réglage enregistré')); app.renderAll(); return; }
   if (/^c_sh_/.test(e.target.id)) { const kg = e.target.id.slice(5), car = app.cfg.shipCar || 'mr', v = num(e.target.value), T = Object.assign({}, app.cfg.shipT), o = Object.assign({}, T[car]); o[kg] = isNaN(v) || v < 0 ? '' : v; T[car] = o; app.setCfg({ shipT: T }); app.toast(t('Réglage enregistré')); app.renderAll(); return; }
   if (e.target.id === 'c_pf1' || e.target.id === 'c_pf2') { app.setCfg({ [e.target.id.slice(2)]: e.target.value.trim().slice(0, 24) }); app.toast(t('Réglage enregistré')); app.renderAll(); return; }
@@ -56,4 +58,5 @@ $('cfgc').addEventListener('change', e => {
   app.setCfg({ [k]: isNaN(v) || v < 0 ? 0 : v });
   app.toast(t('Réglage enregistré'));
   app.renderAll();
-});
+};
+['cfgc', 'objc'].forEach(id => $(id) && $(id).addEventListener('change', onCfgChange));

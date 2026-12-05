@@ -16,9 +16,9 @@ describe('mode simple et avancé', () => {
       cfg({ mode, onb: { statut: 'micro', canal: 'both', obj: 'vivre' } });
       nav.go('list'); expect(strip('list')).toEqual(['qr', 'vintage', 'fiches']);
       nav.go('sales'); expect(strip('sales')).toEqual(['live', 'colis', 'buyers']);
-      nav.go('dash'); expect(strip('dash')).toEqual(['rapport', 'wrapped', 'trophees', 'lives']);
+      nav.go('dash'); expect(strip('dash')).toEqual(['rapport', 'wrapped', 'trophees', 'lives', 'setup']);
     }
-    expect(app.toolsView().list.map(x => x.k)).toEqual(['qr', 'vintage', 'fiches', 'live', 'colis', 'buyers', 'rapport', 'wrapped', 'trophees', 'lives', 'vinted', 'tiktok']);
+    expect(app.toolsView().list.map(x => x.k)).toEqual(['qr', 'vintage', 'fiches', 'live', 'colis', 'buyers', 'rapport', 'wrapped', 'trophees', 'lives', 'setup', 'vinted', 'tiktok']);
   });
 
   it('l\'onglet Extension : les deux extensions seulement', async () => {
@@ -32,8 +32,8 @@ describe('mode simple et avancé', () => {
   it('les Réglages n\'ont plus le choix mode simple ou avancé', async () => {
     const nav = await import('../src/modules/nav.js');
     nav.go('set'); app.renderHelp();
-    expect(document.querySelector('#otc [data-omode]')).toBeNull();
-    expect(document.querySelector('#otc [data-owel]')).not.toBeNull();
+    expect(document.querySelector('#v-set [data-omode]')).toBeNull();
+    expect(document.querySelector('#tutc [data-owel]')).not.toBeNull();
   });
 });
 describe('Bilan complet, sans « Aujourd\'hui » (v74)', () => {
