@@ -6,11 +6,61 @@
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { fromAddress, parseVintedEmail } from "../_shared/vintedEmailParser.ts";
-import { applyEvent, applySaleToPiece, basicAuthOk, eventPayload, fromDb, gmailConfirmationCode, gmailConfirmationLink, readAnyInbound, toDb, vintedDkimPass } from "../_shared/vintedLogic.ts";
+import { applyEvent, applySaleToPiece, basicAuthOk, eventPayload, fromDb, gmailConfirmationCode, gmailConfirmationLink, mailPhotoUrls, pieceByTitleCode, readAnyInbound, sha256Hex, toDb, vintedDkimPass } from "../_shared/vintedLogic.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const SECRET = Deno.env.get("VINTED_EMAIL_SECRET");
 const ok = (o: unknown = { ok: true }) => new Response(JSON.stringify(o), { status: 200, headers: { "Content-Type": "application/json" } });
+
+/* ---------- vente sans annonce reconnue (extension pas utilisée) ----------
+   1) Le code de la pièce écrit à la fin du titre Vinted désigne la fiche ; la transaction finalisée la passe en « Vendu » (jamais écrasée si elle l'est déjà).
+   2) Sinon, pour une vente, la miniature de l'e-mail est copiée dans les photos du compte : l'appli propose la pièce qui a la même photo et l'utilisateur confirme. */
+async function byTitleCode(uid: string, title: string | null | undefined) {
+  if (!title) return null;
+  const rows: { id: string; code: string | null; statut: string | null }[] = [];
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data, error } = await db.from("pieces").select("id, code:data->>code, statut:data->>statut").eq("user_id", uid).eq("deleted", false).not("data->>code", "is", null).range(from, from + 999);
+    if (error || !data) break; rows.push(...(data as any[])); if (data.length < 1000) break;
+  }
+  return pieceByTitleCode(title, rows);
+}
+async function keepThumbs(uid: string, html: string, msgId: string | null): Promise<string[]> {
+  const urls = mailPhotoUrls(html); if (!urls.length) return [];
+  const key = (await sha256Hex(msgId || crypto.randomUUID())).slice(0, 16), out: string[] = [];
+  for (let i = 0; i < urls.length; i++) {
+    try {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
+      const res = await fetch(urls[i], { signal: ctl.signal }); clearTimeout(tm);
+      const type = res.headers.get("content-type") || "";
+      if (!res.ok || !/^image\/(jpeg|png|webp)$/i.test(type)) continue;
+      const bytes = new Uint8Array(await res.arrayBuffer()); if (bytes.length > 2 * 1024 * 1024) continue;
+      const id = "vtm" + key + i;
+      const up = await db.storage.from("photos").upload(`${uid}/${id}.jpg`, bytes, { contentType: type, upsert: true });
+      if (!up.error) out.push(id);
+    } catch (_e) { /* miniature ignorée */ }
+  }
+  return out;
+}
+async function withoutListing(uid: string, event: any, html: string, msgId: string | null, now: Date): Promise<Record<string, unknown>> {
+  if (event.type !== "item_sold" && event.type !== "sale_completed") return {};
+  const found = await byTitleCode(uid, event.title);
+  if (found && found.id && !found.warn) {
+    const base = { piece_id: found.id, via: "code", code: found.code };
+    if (event.type === "item_sold") return base;
+    const { data: pc } = await db.from("pieces").select("data, deleted").eq("user_id", uid).eq("id", found.id).maybeSingle();
+    if (!pc || pc.deleted) return { ...base, code_warn: "piece_introuvable" };
+    const { data: sold } = await db.from("vinted_evenements").select("payload").eq("user_id", uid).eq("type", "item_sold").contains("payload", { piece_id: found.id }).order("created_at", { ascending: false }).limit(1);
+    const buyer = sold && sold[0] && sold[0].payload ? sold[0].payload.buyer || null : null;
+    const r = applySaleToPiece(pc.data || {}, { soldPrice: event.price ?? null, price: event.price ?? null, completedAt: event.date || now.toISOString(), buyer }, now.getTime());
+    if (r.warn || !r.data) return { ...base, code_warn: r.warn };
+    // Seule écriture dans `pieces` : le JSON data de la pièce désignée par son code.
+    const { error } = await db.from("pieces").update({ data: r.data }).eq("user_id", uid).eq("id", found.id).eq("deleted", false);
+    return error ? { ...base, code_warn: "ecriture" } : { ...base, piece_patch: r.patch };
+  }
+  const extra: Record<string, unknown> = found ? { code: found.code, code_warn: found.warn } : {};
+  if (event.type === "item_sold") { const thumbs = await keepThumbs(uid, html, msgId); if (thumbs.length) extra.thumbs = thumbs; }
+  return extra;
+}
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("méthode non autorisée", { status: 405 });
@@ -68,7 +118,7 @@ Deno.serve(async (req) => {
     const items = (rows || []).map(fromDb);
     const { updates, matched } = applyEvent(event, items, nowIso);
     for (const u of updates) await db.from("vinted_annonces").update(toDb(u.patch)).eq("user_id", uid).eq("vinted_id", u.vintedId);
-    if (!matched.length) await db.from("vinted_evenements").insert({ user_id: uid, type: event.type, message_id: msgId, payload: eventPayload(event) });
+    if (!matched.length) { const extra = await withoutListing(uid, event, mail.html || "", msgId, now); await db.from("vinted_evenements").insert({ user_id: uid, type: event.type, message_id: msgId, payload: { ...eventPayload(event), ...extra } }); }
     else for (const id of matched) await db.from("vinted_evenements").insert({ user_id: uid, type: event.type, vinted_id: id, message_id: msgId, payload: eventPayload(event) });
 
     // Étape 5 : transaction finalisée sur une annonce liée → la fiche Max passe en « Vendu » (jamais écrasée si elle l'est déjà).

@@ -17,10 +17,11 @@ const brandOk=p=>p.marque&&!/^non (identifi|renseign)/i.test(p.marque)?p.marque:
 const collabOk=p=>p.collab&&!/^aucun/i.test(p.collab)?p.collab:'';
 const vCond=p=>t(/^neuf avec/i.test(p.etat||'')?'Neuf avec étiquette':/^neuf/i.test(p.etat||'')?'Neuf sans étiquette':/^(très bon état|bon état|satisfaisant)$/i.test(p.etat||'')?p.etat:p.grade==='A'?'Très bon état':p.grade==='B'?'Bon état':p.grade==='C'?'Satisfaisant':'Bon état');
 app.vCond = vCond;
-function vTitle(p){const type=typeLbl(p),m=brandOk(p),mod=p.modele||'',col=lc(tv((p.coul&&p.coul[0])||'')),tail=p.taille?t(' - Taille {s}',{s:p.taille}):'';
+/* le code de la pièce termine le titre (« … · A123 ») : à chaque vente, l'e-mail de Vinted reprend le titre et l'appli retrouve la pièce sans extension */
+function vTitle(p){const type=typeLbl(p),m=brandOk(p),mod=p.modele||'',col=lc(tv((p.coul&&p.coul[0])||'')),tail=p.taille?t(' - Taille {s}',{s:p.taille}):'',code=p.code?' · '+p.code:'',max=60-code.length;
  const tries=[[type,m,mod,collabOk(p),col],[type,m,mod,'',col],[type,m,'','',col],[type,m,'','','']];
- for(const tr of tries){const s=tr.filter(Boolean).join(' ')+tail;if(s.length<=60)return s}
- return(type+' '+m+tail).slice(0,60)}
+ for(const tr of tries){const s=tr.filter(Boolean).join(' ')+tail;if(s.length<=max)return s+code}
+ return(type+' '+m+tail).slice(0,max).trim()+code}
 function vDesc(p){
  const type=typeLbl(p),m=brandOk(p),cols=(p.coul||[]).map(c=>lc(tv(c))),colTxt=andJoin(cols),genre={Homme:t('Homme'),Femme:t('Femme'),Enfant:t('Enfant'),'Les deux':t('Mixte')}[p.genre]||'';
  const l1=[type,m,p.modele,collabOk(p),colTxt].filter(Boolean).join(' ')+(p.taille?t(', taille {s}',{s:p.taille}):'')+'.';

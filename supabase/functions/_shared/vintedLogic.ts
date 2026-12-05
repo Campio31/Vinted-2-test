@@ -290,3 +290,32 @@ export async function sha256Hex(s: string): Promise<string> {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
+
+/* ---------- sans extension : le code de la pièce en fin de titre Vinted (« … · A123 ») ---------- */
+const normCode = (s: string) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[\s\u00a0\u202f]+/g, " ").trim();
+/** Pièce désignée par le code écrit à la fin du titre de l'annonce. Code d'au moins 4 caractères, précédé d'un séparateur ; le code le plus long l'emporte.
+ *  { id } : une seule pièce non vendue porte ce code ; { id, warn: "deja_vendue" } : seule une pièce déjà vendue le porte ; { warn: "code_ambigu" } : plusieurs ; null : aucun code reconnu. */
+export function pieceByTitleCode(title: string | null | undefined, pieces: { id: string; code?: string | null; statut?: string | null }[]): { id?: string; code: string; warn?: string } | null {
+  const T = normCode(title || "").replace(/[\s.,;:!?)\]»"'…]+$/, "");
+  if (!T) return null;
+  let best = "", hits: { id: string; statut?: string | null }[] = [];
+  for (const p of pieces || []) {
+    const c = normCode(p.code || "");
+    if (c.length < 4 || c.length < best.length || !T.endsWith(c)) continue;
+    const before = T.charAt(T.length - c.length - 1);
+    if (before && /[A-Z0-9]/.test(before)) continue;
+    if (c.length > best.length) { best = c; hits = []; }
+    hits.push(p);
+  }
+  if (!hits.length) return null;
+  const open = hits.filter((p) => p.statut !== "Vendu");
+  if (open.length === 1) return { id: open[0].id, code: best };
+  if (!open.length && hits.length === 1) return { id: hits[0].id, code: best, warn: "deja_vendue" };
+  return { code: best, warn: "code_ambigu" };
+}
+/** Photos de l'article dans un e-mail Vinted (images hébergées par Vinted uniquement), 3 au plus. */
+export function mailPhotoUrls(html = ""): string[] {
+  const out: string[] = [];
+  for (const m of String(html).replace(/&amp;/g, "&").matchAll(/https:\/\/images\d*\.vinted\.net\/t\/[^\s"'<>()]+/gi)) if (!out.includes(m[0]) && m[0].length <= 1000) out.push(m[0]);
+  return out.slice(0, 3);
+}

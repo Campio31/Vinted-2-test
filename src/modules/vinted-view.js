@@ -4,6 +4,7 @@ import { TI, TOOLS, sheetHead, showSheet } from './tools-index.js';
 import * as V from './vinted-core.js';
 import { hashBlob } from './photo-hash.js';
 import { genCode } from './form.js';
+import { CFG0 } from './settings-core.js';
 import './tiktok-view.js';   /* outil « TikTok Live » (même jeton d'extension) : chargé ici pour ne pas toucher à main.js */
 
 /* ---------- Synchro Vinted : écrans ---------- */
@@ -21,6 +22,7 @@ TOOLS.splice(Math.max(0, TOOLS.findIndex(x => x.k === 'rappels')), 0,
   { k: 'vinted', t: 'Vinted', d: 'Ton dressing, tes ventes et tes achats Vinted, lus par l\'extension et tes e-mails', i: TI('<path d="M4 7h16l-2 12H6L4 7z"/><path d="M9 7a3 3 0 0 1 6 0"/>') });
 const openTool0 = app.openTool; app.openTool = k => (k === 'vinted' ? openVinted() : openTool0(k));
 
+Object.assign(CFG0, { vtMail: [] });   /* ventes reçues par e-mail déjà traitées (confirmées, ignorées ou réappliquées) : synchronisé entre appareils */
 let tab = 'reglages', jeton = '', cache = { con: null, ann: [], ev: [], ach: [], at: 0 }, busy = false, err = '';
 const ready = () => !!(app.cloud && app.sb && app.user);
 const pill = (txt, c) => `<span style="display:inline-block;font-size:11px;font-weight:700;color:#fff;background:${c};border-radius:999px;padding:2px 8px;margin-left:6px">${esc(txt)}</span>`;
@@ -49,7 +51,7 @@ export async function openVinted(t) {
 const t_ = (s, o) => t(s, o);
 function render(loading) {
   if (cache.at && setPieceStats(cache.ann) && app.renderList) app.renderList();   /* une association faite ou défaite ici se voit aussitôt sur les cartes du stock */
-  const T = [['reglages', 'Réglages'], ['associer', 'À associer'], ['stats', 'Annonces'], ['porte', 'Porte-monnaie'], ['activite', 'Activité'], ['achats', 'Achats']], n = toAssociate().length;
+  const T = [['reglages', 'Réglages'], ['associer', 'À associer'], ['stats', 'Annonces'], ['porte', 'Porte-monnaie'], ['activite', 'Activité'], ['achats', 'Achats']], n = toAssociate().length + mailTodo().length;
   const tabs = `<div class="chips" style="margin-bottom:12px">${T.map(([k, l]) => `<button type="button" class="chip${tab === k ? ' on' : ''}" data-vt="tab" data-v="${k}">${t(l)}${k === 'associer' && n ? ' · ' + n : ''}</button>`).join('')}</div>`;
   const body = loading && !cache.at ? `<div class="hint">${t('Chargement…')}</div>` : tab === 'masse' && bulk ? bulkHTML() : tab === 'import' && imp ? impHTML() : tab === 'reglages' ? reglagesHTML() : tab === 'associer' ? associerHTML() : tab === 'stats' ? statsHTML() : tab === 'porte' ? walletHTML() : tab === 'activite' ? activiteHTML() : achatsHTML();
   showSheet(sheetHead(t('Vinted')) + tabs + (err ? `<div class="hint" style="color:var(--red);margin-bottom:8px">${esc(err)}</div>` : '') + body);
@@ -123,6 +125,7 @@ function reglagesHTML() {
   ${VINTED_EXTENSION_URL ? `<a class="btn sec" href="${esc(VINTED_EXTENSION_URL)}" target="_blank" rel="noopener" style="display:block;text-align:center">${t('Installer l\'extension')}</a>` : `<div class="hint">${t('Lien d\'installation pas encore disponible.')}</div>`}
   <div class="hint" style="margin-top:6px">${t('Vinted ne publie pas cette interface : elle peut changer ou être interdite par ses conditions. Utilise-la avec modération.')}</div></div>
   ${emailSetupHTML(c, addr)}
+  <div class="card"><h3>${t('Le code de la pièce dans le titre')}</h3><p class="sub">${t('Sans l\'extension, termine tes titres Vinted par le code de la pièce (par exemple « Pull Nike - Taille M · {c} »). À chaque vente, l\'e-mail de Vinted reprend le titre : l\'appli reconnaît la pièce et la passe en « Vendu » quand la transaction est finalisée. Le titre proposé par l\'appli l\'ajoute déjà.', { c: 'A123' })}</p></div>
   <div class="card"><h3>${t('Association automatique')}</h3><p class="sub">${t('Quand une annonce Vinted correspond sans doute possible à une pièce de ton stock (même photo, ou même marque, même taille et prix proche), Max les relie tout seul. Tu peux défaire chaque association dans « À associer ».')}</p>
   <label class="chk cfr" style="margin:0"><input type="checkbox" id="vt_auto"${autoOn() ? ' checked' : ''}><span><b>${t('Associer automatiquement quand c\'est sûr')}</b></span></label></div>
   <div class="card"><h3>${t('Coordonnées des acheteurs')}</h3><p class="sub">${t('Pour les vendeurs Pro, les nom, adresse et e-mail des acheteurs servent uniquement aux factures. Ils sont effacés automatiquement après cette durée.')}</p>
@@ -133,20 +136,89 @@ const linkedIds = () => new Set(cache.ann.filter(a => a.piece_id).map(a => a.pie
 const toAssociate = () => cache.ann.filter(a => !a.piece_id && !a.ignoree && (a.sale_status || !a.is_sold));
 function associerHTML() {
   const L = toAssociate().sort((x, y) => (y.sale_status === 'completed') - (x.sale_status === 'completed') || String(y.last_seen_at).localeCompare(String(x.last_seen_at))), linked = linkedIds();
-  if (!L.length) return autoLogHTML() + `<div class="empty">${t('Rien à associer : toutes tes annonces sont liées ou ignorées.')}</div>`;
+  if (!L.length) { const m = mailHTML(); return autoLogHTML() + m + (m ? '' : `<div class="empty">${t('Rien à associer : toutes tes annonces sont liées ou ignorées.')}</div>`); }
   const props = V.bulkProposals(L, app.P, linked), imps = V.importCandidates(L, app.P, linked);
   const sales = V.salesImportCandidates(cache.ann, app.P, linked);
   const salesCard = sales.length ? `<div class="card" style="border-color:#E07B12"><b>${t('Importer tes ventes passées')}</b><div class="hint">${t('{n} vente(s) Vinted sans fiche dans Max. Chacune devient une fiche vendue (prix, date, acheteur), sauf celles que tu as peut-être déjà notées.', { n: sales.length })}</div><button type="button" class="btn sec" data-vt="impv" style="width:100%;margin-top:6px">${t('Importer mes ventes passées')}</button></div>` : '';
   const impCard = salesCard + (imps.length ? `<div class="card" style="border-color:#1D9E75"><b>${t('Importer ton dressing dans ton stock')}</b><div class="hint">${t('Crée une fiche Max pour chaque annonce Vinted qui n\'en a pas encore ({n}), déjà reliée à l\'annonce : marque, taille, prix, photo et titre. Tu relis la liste avant de valider.', { n: imps.length })}</div><button type="button" class="btn mint" data-vt="imp" style="width:100%;margin-top:6px">${t('Importer dans mon stock')}</button></div>` : '');
   const top = impCard + `<div class="card" style="border-color:#2F6FDE">${props.length ? `<b>${t('{n} association(s) sûre(s) proposée(s)', { n: props.length })}</b><div class="hint">${t('Même marque et même taille, une seule pièce possible. Tu relis la liste, tu décoches ce qui ne va pas, puis tu valides en une fois.')}</div><button type="button" class="btn mint" data-vt="bulk" style="width:100%;margin-top:6px">${t('Revoir et tout associer')}</button>`
     : `<div class="hint">${t('Aucune association sûre pour l\'instant : il faut la même marque et la même taille dans Max que sur Vinted.')}</div>`}</div>`;
-  return autoLogHTML() + top + `<p class="sub">${t('Relie chaque annonce Vinted à sa pièce dans Max. Quand ce n\'est pas sûr, Max propose et tu confirmes.')}</p>` + L.slice(0, 60).map(a => {
+  return autoLogHTML() + mailHTML() + top + `<p class="sub">${t('Relie chaque annonce Vinted à sa pièce dans Max. Quand ce n\'est pas sûr, Max propose et tu confirmes.')}</p>` + L.slice(0, 60).map(a => {
     const sug = V.suggestPieces(a, app.P, linked, 4), opts = sug.map(s => { const p = app.P.find(x => x.id === s.id); return `<option value="${esc(s.id)}">${esc([p.code, p.marque, p.sub || p.cat, p.taille].filter(Boolean).join(' · '))} (${s.why.map(w => t(w)).join(', ')})</option>`; }).join('');
     return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(a.title)}</b><span>${money(a.sold_price != null ? a.sold_price : a.price)}</span></div>
     <div class="hint">${esc([a.brand, a.size].filter(Boolean).join(' · '))}${a.sale_status ? pill(t(V.SALE_STEP[a.sale_status]), a.sale_status === 'completed' ? '#1D9E75' : '#E07B12') : ''}${a.missing ? pill(t('absente du dressing'), '#9AA0A6') : ''}</div>
     ${opts ? `<div class="fld"><select data-pick="${esc(a.vinted_id)}">${opts}</select></div>` : `<div class="hint">${t('Aucune pièce disponible de la même marque. Saisis son code :')}</div><div class="fld"><input type="text" data-code="${esc(a.vinted_id)}" placeholder="${t('Code ou identifiant de la pièce')}" autocomplete="off"></div>`}
     <div class="acts two" style="margin:6px 0 0"><button type="button" class="btn sm mint" data-vt="link" data-v="${esc(a.vinted_id)}">${t('Associer')}</button><button type="button" class="btn sm sec" data-vt="ign" data-v="${esc(a.vinted_id)}">${t('Ignorer')}</button></div></div>`;
   }).join('');
+}
+/* ---- Ventes reçues par e-mail sans annonce reliée : l'appli propose la pièce (même photo, sinon même marque), l'utilisateur confirme ---- */
+const mailDone = () => (app.cfg && Array.isArray(app.cfg.vtMail) ? app.cfg.vtMail : []);
+const mailTodo = () => V.mailSalesToLink(cache.ev, mailDone());
+const mailState = { hashes: {}, urls: {}, busy: false, ph: null };
+/** Empreintes des photos des pièces en stock, gardées sur l'appareil ; au plus `max` calculées par passage. */
+async function stockHashes(max) {
+  const known = LS.get('vtPhH', {}), todo = app.P.filter(p => p.photo && p.statut !== 'Vendu' && !(p.photo in known)).slice(0, max);
+  if (todo.length) {
+    const P = await import('./photos.js');
+    for (const p of todo) {
+      try { let b = await P.phBlob(p.photo); if (!b && app.online !== false) { const r = await app.sb.storage.from('photos').download(app.user.id + '/' + p.photo + '.jpg'); b = r && r.data; } known[p.photo] = b ? await hashBlob(b) : ''; } catch (e) { known[p.photo] = ''; }
+    }
+    LS.set('vtPhH', known);
+  }
+  const out = {}; app.P.forEach(p => { if (p.photo && known[p.photo]) out[p.id] = known[p.photo]; }); return out;
+}
+/* miniatures copiées par le serveur dans les photos du compte : affichées et comparées aux photos du stock */
+async function prepMail(L) {
+  mailState.busy = true;
+  try {
+    for (const e of L) {
+      const id = String(e.id); if (id in mailState.hashes) continue; const hs = [];
+      for (const n of (e.payload && e.payload.thumbs) || []) {
+        try { const r = await app.sb.storage.from('photos').download(app.user.id + '/' + n + '.jpg'), b = r && r.data; if (!b) continue; if (!mailState.urls[n]) mailState.urls[n] = URL.createObjectURL(b); hs.push(await hashBlob(b)); } catch (er) { /* miniature illisible */ }
+      }
+      mailState.hashes[id] = hs;
+    }
+    if (Object.values(mailState.hashes).some(h => h.length)) mailState.ph = await stockHashes(500);
+  } finally { mailState.busy = false; }
+  if (tab === 'associer') render();
+}
+function mailHTML() {
+  const L = mailTodo(); if (!L.length) return '';
+  if (!mailState.busy && L.some(e => !(String(e.id) in mailState.hashes))) prepMail(L).catch(() => { mailState.busy = false; });
+  return `<div class="card" style="border-color:#E07B12"><b>${t('Ventes Vinted à relier ({n})', { n: L.length })}</b><div class="hint">${t('Ces ventes sont arrivées par e-mail sans que l\'appli sache de quelle pièce il s\'agit. Vérifie la pièce proposée puis confirme : elle passe en « Vendu ». Astuce : termine tes titres Vinted par le code de la pièce, l\'appli s\'en chargera toute seule.')}</div></div>` + L.slice(0, 30).map(e => {
+    const p = e.payload || {}, id = String(e.id), H = mailState.hashes[id], ph = H ? V.photoMatches(H, app.P, mailState.ph || {}) : [];
+    const txt = V.suggestPieces({ title: p.title, price: p.price }, app.P, new Set(ph.map(x => x.id)), 3);
+    const opts = [...ph.map(x => [x.id, t('même photo')]), ...txt.map(s => [s.id, s.why.map(w => t(w)).join(', ')])].map(([pid, why]) => { const q = app.P.find(z => z.id === pid); return q ? `<option value="${esc(pid)}">${esc(pieceLabel(q))} (${esc(why)})</option>` : ''; }).join('');
+    const img = (p.thumbs || []).map(n => (mailState.urls[n] ? `<img src="${mailState.urls[n]}" alt="" style="width:56px;height:74px;object-fit:cover;border-radius:8px;flex:none">` : '')).join('');
+    return `<div class="card"><div style="display:flex;gap:10px;align-items:flex-start">${img ? `<div style="display:flex;gap:4px">${img}</div>` : ''}<div style="min-width:0;flex:1"><div style="display:flex;justify-content:space-between;gap:8px"><b style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(p.title || t('Article'))}</b><span>${money(p.price)}</span></div><div class="hint">${t('Vendue le {d}', { d: dt(e.created_at) })}${p.buyer ? ' · ' + esc(p.buyer) : ''}${p.code_warn === 'code_ambigu' ? ' · ' + t('code {c} porté par plusieurs pièces', { c: esc(p.code) }) : ''}</div></div></div>
+    ${opts ? `<div class="fld"><select data-mpick="${esc(id)}">${opts}</select></div>` : `<div class="hint">${H ? t('Aucune pièce ressemblante trouvée. Saisis son code :') : t('Recherche de la pièce…')}</div>`}
+    <div class="fld"><input type="text" data-mcode="${esc(id)}" placeholder="${t('Code ou identifiant de la pièce')}" autocomplete="off"></div>
+    <div class="acts two" style="margin:6px 0 0"><button type="button" class="btn sm mint" data-vt="msale" data-v="${esc(id)}">${t('C\'est cette pièce : vendue')}</button><button type="button" class="btn sm sec" data-vt="mign" data-v="${esc(id)}">${t('Ignorer')}</button></div></div>`;
+  }).join('');
+}
+/** Vente traitée : plus proposée, sur aucun appareil ; ses miniatures (copies temporaires) sont effacées. */
+function mailMark(id) {
+  app.setCfg({ vtMail: [...mailDone(), String(id)].slice(-400) });
+  const e = cache.ev.find(x => String(x.id) === String(id)), th = (e && e.payload && e.payload.thumbs) || [];
+  if (th.length && ready()) Promise.resolve(app.sb.storage.from('photos').remove(th.map(n => app.user.id + '/' + n + '.jpg'))).catch(() => {});
+}
+function mailSale(id) {
+  const e = cache.ev.find(x => String(x.id) === String(id)); if (!e) return;
+  const sel = [...document.querySelectorAll('#shc [data-mpick]')].find(x => x.dataset.mpick === String(id)), inp = [...document.querySelectorAll('#shc [data-mcode]')].find(x => x.dataset.mcode === String(id));
+  const q = inp ? inp.value.trim() : '';
+  const piece = q ? app.P.find(x => x.id === q || (x.code && x.code.toLowerCase() === q.toLowerCase())) : sel ? app.P.find(x => x.id === sel.value) : null;
+  if (!piece) { app.toast(t('Pièce introuvable')); return; }
+  const r = V.sellPiece(piece, V.mailSalePatch(e));
+  if (!r.piece) { app.toast(t('Cette pièce est déjà vendue : rien n\'a été modifié.')); return; }
+  app.save(r.piece); mailMark(id); app.toast(t('Pièce passée en « Vendu »')); render();
+}
+/* toutes les 2 minutes : une nouvelle vente à relier est signalée une fois */
+async function mailNotice() {
+  if (!ready()) return;
+  const r = await app.sb.from('vinted_evenements').select('id, type, vinted_id, auth_ok, payload, created_at').eq('type', 'item_sold').order('created_at', { ascending: false }).limit(30);
+  if (!r || r.error || !r.data) return;
+  const seen = new Set(LS.get('vtMailSeen', [])), nw = V.mailSalesToLink(r.data, mailDone()).filter(e => !seen.has(String(e.id)));
+  if (nw.length) { LS.set('vtMailSeen', [...seen, ...nw.map(e => String(e.id))].slice(-300)); app.toast(t('{n} vente(s) Vinted à relier : Outils › Vinted › À associer', { n: nw.length })); }
 }
 /* ---- Association en masse : relecture puis validation en une fois ---- */
 let bulk = null;
@@ -227,7 +299,7 @@ function activiteHTML() {
   const sales = cache.ann.filter(a => a.sale_status && a.sale_status !== 'completed');
   const s = sales.length ? `<div class="card"><h3>${t('Ventes en cours')}</h3>${sales.map(a => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;margin:4px 0"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.title)}</span><b>${t(V.SALE_STEP[a.sale_status])}</b></div>${a.ship_before && a.sale_status !== 'shipped' && a.sale_status !== 'awaiting_buyer_pickup' ? `<div class="hint">${t('À expédier avant le {d}', { d: new Date(a.ship_before).toLocaleString(app.LOC) })}</div>` : ''}`).join('')}</div>` : '';
   const title = id => { const a = cache.ann.find(x => x.vinted_id === id); return a ? a.title : ''; };
-  const ev = cache.ev.map(e => { const p = e.payload || {}, det = e.type === 'offer_received' ? money(p.offer) : e.type === 'payout' ? (p.amount != null ? money(p.amount) : t('montant non indiqué')) : e.type === 'avertissement' ? t(p.motif === 'deja_vendue' ? 'pièce déjà vendue : rien n\'a été écrasé' : 'pièce introuvable') : (p.title || title(e.vinted_id) || '');
+  const ev = cache.ev.map(e => { const p = e.payload || {}, det = e.type === 'offer_received' ? money(p.offer) : e.type === 'payout' ? (p.amount != null ? money(p.amount) : t('montant non indiqué')) : e.type === 'avertissement' ? t(p.motif === 'deja_vendue' ? 'pièce déjà vendue : rien n\'a été écrasé' : 'pièce introuvable') : (p.title || title(e.vinted_id) || '') + (p.via === 'code' && p.code ? ' · ' + t('pièce {c} reconnue par son code', { c: p.code }) : '');
     return `<div style="padding:6px 0;border-top:1px solid var(--soft);font-size:14px"><b>${t(V.EVENT_LABEL[e.type] || e.type)}</b>${e.auth_ok === false ? pill(t('non authentifié, sans effet'), '#E24B4A') : ''} <span class="hint">${new Date(e.created_at).toLocaleString(app.LOC)}</span><div class="hint" style="margin:0">${esc(det)}</div></div>`; }).join('');
   return s + `<div class="card"><h3>${t('Derniers événements')}</h3>${ev || `<div class="hint">${t('Aucun e-mail Vinted reçu pour l\'instant.')}</div>`}</div>`;
 }
@@ -400,9 +472,16 @@ export async function guard() {
     if (d === 'apply') { app.save(Object.assign({}, local, row.piece_patch)); n++; }
     if (d === 'apply' || d === 'ack') await app.sb.from('vinted_annonces').update({ app_ack: true }).eq('vinted_id', row.vinted_id);
   }
+  /* ventes passées en « Vendu » par le serveur grâce au code du titre (sans annonce) */
+  let ev = null; try { ev = await app.sb.from('vinted_evenements').select('id, payload').eq('type', 'sale_completed').gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString()).limit(200); } catch (e) { ev = null; }
+  if (ev && !ev.error && ev.data) {
+    const G = V.mailGuard(ev.data, app.P, mailDone());
+    G.forEach(g => { const p = g.apply && app.P.find(x => x.id === g.pieceId); if (p) { app.save(Object.assign({}, p, g.patch)); n++; } });
+    if (G.length) app.setCfg({ vtMail: [...mailDone(), ...G.map(g => g.id)].slice(-400) });
+  }
   return n;
 }
-let gT = 0; const tick = () => { if (ready() && !document.hidden) guard().then(() => autoTick()).then(() => loadPieceStats()).catch(() => {}); };
+let gT = 0; const tick = () => { if (ready() && !document.hidden) guard().then(() => autoTick()).then(() => loadPieceStats()).then(() => mailNotice()).catch(() => {}); };
 if (typeof window !== 'undefined') { gT = setInterval(tick, 120000); setTimeout(tick, 8000); setTimeout(() => loadPieceStats().catch(() => {}), 2500); window.addEventListener('online', tick); }
 export const stopGuard = () => clearInterval(gT);
 
@@ -477,6 +556,8 @@ async function onClick(e) {
   if (a === 'ign') { const r = await sb.from('vinted_annonces').update({ ignoree: true }).eq('vinted_id', v); if (!r.error) cache.ann.forEach(x => { if (x.vinted_id === v) x.ignoree = true; }); return render(); }
   if (a === 'retire') { const r = await sb.from('vinted_achats').update({ retire: true }).eq('id', +v); if (!r.error) cache.ach = cache.ach.filter(x => String(x.id) !== String(v)); return render(); }
   if (a === 'link') return link(v);
+  if (a === 'msale') return mailSale(v);
+  if (a === 'mign') { mailMark(v); return render(); }
 }
 /** Association confirmée par l'utilisateur. Si la vente est déjà terminée, la fiche passe en « Vendu » (jamais si elle l'est déjà). */
 async function link(vid) {
@@ -630,4 +711,18 @@ if (typeof window !== 'undefined' && window.K) {
     ["{n} offre(s)", "{n} offer(s)", "{n} offerta/e", "{n} oferta(s)", "{n} Angebot(e)"], ["{n} favori(s)", "{n} favourite(s)", "{n} preferito/i", "{n} favorito(s)", "{n} Favorit(en)"], ["{n} message(s)", "{n} message(s)", "{n} messaggio/i", "{n} mensaje(s)", "{n} Nachricht(en)"], ["Copié", "Copied", "Copiato", "Copiado", "Kopiert"], ["Sélectionné : copie-le", "Selected: copy it", "Selezionato: copialo", "Seleccionado: cópialo", "Markiert: kopiere es"],
     ["Génération impossible : {e}", "Cannot generate: {e}", "Generazione impossibile: {e}", "Generación imposible: {e}", "Erzeugen nicht möglich: {e}"], ["Entre 1 et 120 mois", "Between 1 and 120 months", "Tra 1 e 120 mesi", "Entre 1 y 120 meses", "Zwischen 1 und 120 Monaten"], ["Durée enregistrée", "Period saved", "Durata salvata", "Plazo guardado", "Dauer gespeichert"], ["Pièce introuvable", "Piece not found", "Pezzo non trovato", "Pieza no encontrada", "Teil nicht gefunden"], ["Cette pièce est déjà liée à une autre annonce", "This piece is already linked to another listing", "Questo pezzo è già collegato a un altro annuncio", "Esta pieza ya está vinculada a otro anuncio", "Dieses Teil ist bereits mit einer anderen Anzeige verknüpft"],
     ["Association impossible : {e}", "Cannot link: {e}", "Collegamento impossibile: {e}", "Asociación imposible: {e}", "Verknüpfung nicht möglich: {e}"], ["Associée. La pièce était déjà vendue : rien n'a été écrasé.", "Linked. The piece was already sold: nothing was overwritten.", "Collegato. Il pezzo era già venduto: nulla è stato sovrascritto.", "Asociada. La pieza ya estaba vendida: no se ha sobrescrito nada.", "Verknüpft. Das Teil war bereits verkauft: nichts überschrieben."], ["Associée : pièce passée en « Vendu »", "Linked: piece marked “Sold”", "Collegato: pezzo segnato «Venduto»", "Asociada: pieza marcada «Vendida»", "Verknüpft: Teil als „Verkauft“ markiert"], ["Associée", "Linked", "Collegato", "Asociada", "Verknüpft"]].forEach(a => K(...a));
+  [["Le code de la pièce dans le titre", "The item code in the title", "Il codice del capo nel titolo", "El código de la prenda en el título", "Der Artikelcode im Titel"],
+    ["Sans l'extension, termine tes titres Vinted par le code de la pièce (par exemple « Pull Nike - Taille M · {c} »). À chaque vente, l'e-mail de Vinted reprend le titre : l'appli reconnaît la pièce et la passe en « Vendu » quand la transaction est finalisée. Le titre proposé par l'appli l'ajoute déjà.", "Without the extension, end your Vinted titles with the item code (for example “Nike jumper - Size M · {c}”). With each sale, Vinted's e-mail repeats the title: the app recognises the item and marks it “Sold” when the transaction is completed. The title suggested by the app already adds it.", "Senza l'estensione, termina i titoli Vinted con il codice del capo (ad esempio «Maglione Nike - Taglia M · {c}»). A ogni vendita, l'e-mail di Vinted riprende il titolo: l'app riconosce il capo e lo segna «Venduto» quando la transazione è conclusa. Il titolo proposto dall'app lo aggiunge già.", "Sin la extensión, termina tus títulos de Vinted con el código de la prenda (por ejemplo «Jersey Nike - Talla M · {c}»). En cada venta, el correo de Vinted repite el título: la app reconoce la prenda y la marca «Vendida» cuando la transacción se finaliza. El título propuesto por la app ya lo añade.", "Ohne die Erweiterung beende deine Vinted-Titel mit dem Artikelcode (zum Beispiel „Nike Pullover - Größe M · {c}“). Bei jedem Verkauf wiederholt die Vinted-E-Mail den Titel: Die App erkennt den Artikel und markiert ihn als „Verkauft“, sobald die Transaktion abgeschlossen ist. Der von der App vorgeschlagene Titel enthält ihn bereits."],
+    ["Ventes Vinted à relier ({n})", "Vinted sales to link ({n})", "Vendite Vinted da collegare ({n})", "Ventas de Vinted por vincular ({n})", "Vinted-Verkäufe zuzuordnen ({n})"],
+    ["Ces ventes sont arrivées par e-mail sans que l'appli sache de quelle pièce il s'agit. Vérifie la pièce proposée puis confirme : elle passe en « Vendu ». Astuce : termine tes titres Vinted par le code de la pièce, l'appli s'en chargera toute seule.", "These sales arrived by e-mail without the app knowing which item they are. Check the suggested item, then confirm: it is marked “Sold”. Tip: end your Vinted titles with the item code and the app will handle it by itself.", "Queste vendite sono arrivate via e-mail senza che l'app sappia di quale capo si tratti. Verifica il capo proposto e conferma: passa a «Venduto». Consiglio: termina i titoli Vinted con il codice del capo, l'app se ne occuperà da sola.", "Estas ventas llegaron por correo sin que la app sepa de qué prenda se trata. Comprueba la prenda propuesta y confirma: pasa a «Vendida». Consejo: termina tus títulos de Vinted con el código de la prenda y la app lo hará sola.", "Diese Verkäufe kamen per E-Mail, ohne dass die App weiß, um welchen Artikel es geht. Prüfe den vorgeschlagenen Artikel und bestätige: Er wird „Verkauft“. Tipp: Beende deine Vinted-Titel mit dem Artikelcode, dann erledigt die App das selbst."],
+    ["Article", "Item", "Articolo", "Artículo", "Artikel"],
+    ["Vendue le {d}", "Sold on {d}", "Venduto il {d}", "Vendida el {d}", "Verkauft am {d}"],
+    ["code {c} porté par plusieurs pièces", "code {c} used by several items", "codice {c} usato da più capi", "código {c} usado por varias prendas", "Code {c} von mehreren Artikeln verwendet"],
+    ["Aucune pièce ressemblante trouvée. Saisis son code :", "No similar item found. Enter its code:", "Nessun capo simile trovato. Inserisci il codice:", "No se encontró ninguna prenda parecida. Introduce su código:", "Kein ähnlicher Artikel gefunden. Gib seinen Code ein:"],
+    ["Recherche de la pièce…", "Looking for the item…", "Ricerca del capo…", "Buscando la prenda…", "Artikel wird gesucht…"],
+    ["C'est cette pièce : vendue", "This is the item: sold", "È questo capo: venduto", "Es esta prenda: vendida", "Dieser Artikel: verkauft"],
+    ["Cette pièce est déjà vendue : rien n'a été modifié.", "This item is already sold: nothing was changed.", "Questo capo è già venduto: nulla è stato modificato.", "Esta prenda ya está vendida: no se ha cambiado nada.", "Dieser Artikel ist bereits verkauft: nichts wurde geändert."],
+    ["Pièce passée en « Vendu »", "Item marked “Sold”", "Capo segnato «Venduto»", "Prenda marcada «Vendida»", "Artikel als „Verkauft“ markiert"],
+    ["{n} vente(s) Vinted à relier : Outils › Vinted › À associer", "{n} Vinted sale(s) to link: Tools › Vinted › To link", "{n} vendita/e Vinted da collegare: Strumenti › Vinted › Da collegare", "{n} venta(s) de Vinted por vincular: Herramientas › Vinted › Por asociar", "{n} Vinted-Verkauf/Verkäufe zuzuordnen: Werkzeuge › Vinted › Zuzuordnen"],
+    ["pièce {c} reconnue par son code", "item {c} recognised by its code", "capo {c} riconosciuto dal codice", "prenda {c} reconocida por su código", "Artikel {c} am Code erkannt"]].forEach(a => K(...a));
 }

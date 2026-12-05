@@ -280,3 +280,32 @@ export const EVENT_LABEL = { item_sold: 'Vente', shipping_label: 'Bordereau', pa
 /** Adresse de réception. Base « @domaine.fr » (Cloudflare, adresse catch-all) → <inbox_id>@domaine.fr ; base « boite@domaine » (Postmark) → boite+<inbox_id>@domaine.
     Base vide = réception pas encore configurée. */
 export const inboxAddress = (base, inboxId) => { if (!base || !inboxId || base.indexOf('@') < 0) return ''; const [l, d] = base.split('@'); return (l ? l + '+' : '') + inboxId + '@' + d; };
+
+/* ---------- ventes reçues par e-mail sans annonce reliée (extension pas utilisée) ---------- */
+/** Ventes « Ton article s'est vendu » sans pièce reconnue et pas encore traitées (confirmées ou ignorées), sur 90 jours. */
+export function mailSalesToLink(events, done, nowMs = Date.now()) {
+  const D = new Set((done || []).map(String));
+  return (events || []).filter(e => e && e.type === 'item_sold' && !e.vinted_id && e.auth_ok !== false && !D.has(String(e.id)) && !(e.payload && e.payload.piece_id) && nowMs - Date.parse(e.created_at) < 90 * 864e5);
+}
+/** Miniature d'e-mail recadrée par Vinted : tolérance plus large qu'entre deux photos entières (proposition seulement, l'utilisateur confirme). */
+export const MAIL_PHOTO = 12;
+/** Pièces en stock dont la photo ressemble à une miniature de l'e-mail, les plus proches d'abord. */
+export function photoMatches(thumbHashes, pieces, pieceHashes, max = 3) {
+  const T = (thumbHashes || []).filter(usableHash), H = pieceHashes || {}, out = [];
+  if (!T.length) return out;
+  (pieces || []).forEach(p => { if (p.statut === 'Vendu' || !usableHash(H[p.id])) return; const d = Math.min(...T.map(h => hamming(h, H[p.id]))); if (d <= MAIL_PHOTO) out.push({ id: p.id, d }); });
+  return out.sort((a, b) => a.d - b.d).slice(0, max);
+}
+/** Champs de vente d'une vente reçue par e-mail et confirmée par l'utilisateur. */
+export function mailSalePatch(e) {
+  const p = (e && e.payload) || {}, pv = p.price != null && isFinite(Number(p.price)) ? Number(p.price) : null, o = { statut: 'Vendu', pv, dv: parisDate(e.created_at), canal: 'Vinted' };
+  if (p.buyer) o.acheteur = p.buyer; return o;
+}
+/** Ventes passées en « Vendu » par le serveur grâce au code du titre : à réappliquer si une modification locale les a écrasées (une seule fois par vente). */
+export function mailGuard(events, pieces, done) {
+  const D = new Set((done || []).map(String)), out = [];
+  (events || []).forEach(e => { const p = e && e.payload; if (!p || !p.piece_patch || !p.piece_id || D.has(String(e.id))) return; const local = (pieces || []).find(x => x.id === p.piece_id); if (!local) return; out.push({ id: String(e.id), pieceId: p.piece_id, apply: local.statut !== 'Vendu', patch: p.piece_patch }); });
+  return out;
+}
+/** Titre terminé par le code de la pièce (« … · A123 »), sans dépasser la longueur permise. */
+export const withCode = (title, code, max = 60) => { const c = code ? ' · ' + code : ''; return c ? String(title || '').slice(0, Math.max(0, max - c.length)).trim() + c : String(title || '').slice(0, max); };
