@@ -161,11 +161,12 @@ const PFCOL = ['#C2456B', '#2F6FDE', '#1D9E75', '#E07B12', '#7B5CD6', '#9AA0A6']
 const ckey = (v, l) => `<div class="ckey"><b>${v}</b><span>${l}</span></div>`;
 const csay = s => `<p class="csay">${s}</p>`;
 /** Carte anneau + tableau : keyOf(x) donne le groupe d'une vente, label(k) son nom, dg(k) le filtre de détail (ou ''). */
-function groupCard(title, keyOf, label, dg, extra) {
+function groupCard(title, keyOf, label, dg, extra, pre) {
+  pre = pre || '';
   const L = bilCtx.inP || [], sub = t('Chiffre d\'affaires et bénéfice net {l}', { l: bilCtx.lbl || '' }), g = {};
   L.forEach(x => { const k = keyOf(x); if (k != null) (g[k] = g[k] || []).push(x); });
   const rows = Object.entries(g).map(([k, xs]) => { const S = stats(xs); return { k, ca: S.ca, ben: S.ben, n: S.n, marge: S.ca ? S.ben / S.ca * 100 : 0, fr: S.n ? S.fr / S.n : 0 }; }).sort((a, b) => b.ca - a.ca), tot = sum(rows, r => r.ca);
-  if (!tot) return card(title, sub, `<div class="hint">${t('Pas encore de données.')}</div>`);
+  if (!tot) return card(title, sub, pre + `<div class="hint">${t('Pas encore de données.')}</div>`);
   const R = 42, C = 2 * Math.PI * R; let off = 0;
   const arcs = rows.map((r, i) => { const len = r.ca / tot * C, s = `<circle${dg(r.k) ? ` data-dg="${esc(dg(r.k))}"` : ''} data-tip="${esc(label(r.k) + ' · ' + t('Chiffre d\'affaires') + ' ' + eurR(r.ca) + ' · ' + t('Bénéfice net') + ' ' + eurR(r.ben))}" class="arc" cx="60" cy="60" r="${R}" fill="none" stroke="${PFCOL[i % PFCOL.length]}" stroke-width="16" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 60 60)"/>`; off += len; return s; }).join('');
   const donut = `<svg viewBox="0 0 120 120" width="150" height="150" role="img" aria-label="${esc(t(title))}" style="display:block;flex:none;margin:0 auto"><circle cx="60" cy="60" r="${R}" fill="none" style="stroke:${G.track}" stroke-width="16"/>${arcs}<text x="60" y="64" text-anchor="middle" style="font-size:15px;font-weight:800;fill:${G.ink}">${eurR(tot)}</text></svg>`;
@@ -173,14 +174,21 @@ function groupCard(title, keyOf, label, dg, extra) {
   const head = `<div class="pgh"><span></span><span>${t('Chiffre d\'affaires')}</span><span>${t('Bénéfice net')}</span><span>${t('Marge')}</span><span>${t('Frais / vente')}</span></div>`;
   const leg = rows.map((r, i) => `<div class="pgr"${dg(r.k) ? ` data-dg="${esc(dg(r.k))}"` : ''} data-tip="${esc(label(r.k) + ' · ' + tn(r.n, 'vente', 'ventes') + ' · ' + Math.round(r.ca / tot * 100) + ' %')}"><span class="pgn"><i style="background:${PFCOL[i % PFCOL.length]}"></i><b>${esc(label(r.k))}</b><small>${tn(r.n, 'vente', 'ventes')} · ${Math.round(r.ca / tot * 100)} %${extra ? extra(r.k) : ''}</small></span><span class="pgv"><b>${eurR(r.ca)}</b><em><u class="c" style="width:${(r.ca / mx * 100).toFixed(1)}%"></u></em></span><span class="pgv"><b${r.ben < 0 ? ' style="color:var(--red)"' : ''}>${eurR(r.ben)}</b><em><u class="p" style="width:${(Math.max(0, r.ben) / mx * 100).toFixed(1)}%"></u></em></span><span class="pgm">${Math.round(r.marge)} %</span><span class="pgm">${eurR(r.fr)}</span></div>`).join('');
   const best = rows.filter(r => r.n >= 2).sort((a, b) => b.marge - a.marge)[0] || rows[0];
-  return card(title, sub, ckey(label(rows[0].k), t('{p} % du chiffre d\'affaires', { p: Math.round(rows[0].ca / tot * 100) })) + `<div class="pgw">${donut}<div class="pgt">${head}${leg}</div></div>`
+  return card(title, sub, pre + ckey(label(rows[0].k), t('{p} % du chiffre d\'affaires', { p: Math.round(rows[0].ca / tot * 100) })) + `<div class="pgw">${donut}<div class="pgt">${head}${leg}</div></div>`
     + (rows.length > 1 ? csay(t('{k} garde le plus de marge : {m} % de ce que tu y encaisses.', { k: label(best.k), m: Math.round(best.marge) })) : ''));
 }
-const pfRingCard = () => groupCard('Par plateforme', x => x.canal || 'Vinted', k => tv(k), k => 'canal|' + k);
-function compteCard() {
-  const CP = app.hasComptes && app.hasComptes() ? app.comptes() : []; if (CP.length < 2) return '';
+/* v96 : « Par plateforme » et « Par compte » réunis en une carte : deux pastilles pour passer de l'un à l'autre */
+const PGB = [['pf', 'Plateforme'], ['cpt', 'Compte']];
+function pfRingCard() {
+  const CP = app.hasComptes && app.hasComptes() ? app.comptes() : [], pf = pre => groupCard('Par plateforme', x => x.canal || 'Vinted', k => tv(k), k => 'canal|' + k, null, pre);
+  if (CP.length < 2) return pf('');
+  const by = LSg('pgBy', 'pf') === 'cpt' ? 'cpt' : 'pf';
+  const chips = `<div class="chips csv" role="group" aria-label="${esc(t('Classer par'))}">${PGB.map(([k, l]) => `<button type="button" class="chip sm${k === by ? ' on' : ''}" data-pgb="${k}">${t(l)}</button>`).join('')}</div>`;
+  return by === 'cpt' ? compteCard(CP, chips) : pf(chips);
+}
+function compteCard(CP, chips) {
   const nm = id => (CP.find(c => c.id === id) || {}).n || id;
-  return groupCard('Par compte', x => { const c = app.compteOf(x); return c ? c.id : null; }, nm, id => 'cpt|' + id, id => ((CP.find(c => c.id === id) || {}).fiscal === false ? ' · ' + t('hors déclaration') : ''));
+  return groupCard('Par compte', x => { const c = app.compteOf(x); return c ? c.id : null; }, nm, id => 'cpt|' + id, id => ((CP.find(c => c.id === id) || {}).fiscal === false ? ' · ' + t('hors déclaration') : ''), chips);
 }
 /* v80 : « Ce qui se vend » remplace « Par catégorie » et « Meilleures marques » : un classement par catégorie, marque ou taille */
 const CSV = [['cat', 'Catégorie'], ['marque', 'Marque'], ['taille', 'Taille']];
@@ -217,11 +225,18 @@ function objHistCard() {
 /* ===== branchement dans le Bilan ===== */
 const safe = f => () => { try { return f(); } catch (e) { return ''; } };
 const charts0 = app.bilanChartsHTML, month0 = app.bilanMonthHTML;
-app.bilanChartsHTML = () => (charts0 ? charts0() : '') + safe(scoreHistCard)() + safe(pfRingCard)() + safe(compteCard)() + safe(sellCard)() + safe(objHistCard)() + safe(compareCard)() + safe(seasonCard)();
+app.bilanChartsHTML = () => (charts0 ? charts0() : '') + safe(scoreHistCard)() + safe(pfRingCard)() + safe(sellCard)() + safe(objHistCard)() + safe(compareCard)() + safe(seasonCard)();
 app.bilanMonthHTML = () => (month0 ? month0() : '') + safe(objCard)() + safe(sumCard)() + safe(noteCard)();
 $('dsh').addEventListener('click', e => {
   if (e.target.closest('[data-obj]')) return openObjectifs();
   const cv = e.target.closest('[data-csv]'); if (cv) { const go = () => { LSs('csvBy', cv.dataset.csv); app.renderDash(); }; if (app.keepDashPos) app.keepDashPos(cv, go); else go(); return; }
+  const pg = e.target.closest('[data-pgb]'); if (pg) {
+    /* la carte change de titre (plateforme / compte) : on la retrouve par ses pastilles pour qu'elle reste au même endroit */
+    const y0 = pg.getBoundingClientRect().top; LSs('pgBy', pg.dataset.pgb); app.renderDash();
+    const n = document.querySelector('#dsh [data-pgb]'), d = n ? n.getBoundingClientRect().top - y0 : 0;
+    if (Math.abs(d) > 1 && typeof scrollBy === 'function') try { scrollBy(0, d); } catch (er) { /* jsdom */ }
+    return;
+  }
   const nx = e.target.closest('[data-bnx]'); if (nx) { markSeen(nx.dataset.bnx); const c = nx.closest('.bnote'); if (c) c.remove(); return; }
   const bl = e.target.closest('[data-ballot]'); if (bl) openBallot(bl.dataset.ballot);
 });

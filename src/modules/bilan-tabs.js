@@ -504,7 +504,7 @@ app.renderDash = function () {
   /* v82 : « Qualité de tes achats » ouvre l'onglet Stock (à la place de « À relancer ») */
   { const gs = box.querySelector(':scope > .bgrid.bt-s'), q = gs && gs.querySelector(':scope > [data-ck="cohorte"]'); if (q) gs.prepend(q); }
   /* v84 : Finance : « Par plateforme » et « Bénéfice cumulé du mois » échangent leur place */
-  { const gm = box.querySelector(':scope > .bgrid.bt-m'), a = gm && gm.querySelector(':scope > [data-bk="Par plateforme"]'), b = gm && gm.querySelector(':scope > [data-bk="Bénéfice cumulé du mois"]');
+  { const gm = box.querySelector(':scope > .bgrid.bt-m'), a = gm && gm.querySelector(':scope > [data-bk="Par plateforme"], :scope > [data-bk="Par compte"]'), b = gm && gm.querySelector(':scope > [data-bk="Bénéfice cumulé du mois"]');
     if (a && b) { const m = document.createElement('i'); a.before(m); b.before(a); m.replaceWith(b); } }
   /* « En cours » : une phrase d'explication au-dessus des graphiques en attente de rangement */
   const gc = box.querySelector(':scope > .bgrid.bt-c');

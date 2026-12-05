@@ -142,7 +142,13 @@ describe('comptes de vente : Vente et Bilan', () => {
     $('per').querySelector('[data-badv]').click();
     expect($('shc').querySelectorAll('[data-fg="cf"]').length).toBe(2);
     document.getElementById('fl_ok').click();
-    expect($('dsh').textContent).toMatch(/Par compte|By account/);
+    expect($('dsh').querySelector('[data-pgb="cpt"]')).not.toBeNull();
+    /* v96 : une seule carte ; la pastille « Compte » la fait passer des plateformes aux comptes */
+    expect($('dsh').querySelectorAll('[data-pgb]').length).toBe(2);
+    $('dsh').querySelector('[data-pgb="cpt"]').click(); await tick(10);
+    expect($('dsh').querySelector('[data-pgb="cpt"]').classList.contains('on')).toBe(true);
+    expect($('dsh').querySelector('[data-pgb]').closest('.card').querySelector('h3').textContent).toBe(t('Par compte'));
+    $('dsh').querySelector('[data-pgb="pf"]').click(); await tick(10);
     const hero = () => $('dsh').querySelector('.hero .s').textContent;
     const tout = hero();
     $('per').querySelector('[data-badv]').click(); $('shc').querySelector('[data-fg="cf"][data-fv="cperso"]').click(); await tick(20); document.getElementById('fl_ok').click();
